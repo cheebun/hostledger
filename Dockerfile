@@ -13,6 +13,26 @@ COPY web/ ./
 # Prerender fetches its own preview server on "localhost"; in the BuildKit sandbox the listener and the
 # fetch otherwise resolve it to different loopback families (ECONNREFUSED). Pin both to IPv4.
 RUN NODE_OPTIONS=--dns-result-order=ipv4first pnpm build
+# Licence notices for the web dependencies; fails on a licence outside the about.toml allow-list.
+COPY about.toml /app/about.toml
+RUN pnpm licenses list --prod --json > /tmp/licenses.json \
+ && node scripts/web-notices.mjs /tmp/licenses.json /app/about.toml > /app/web-notices.md
+
+# Third-party notices: Rust graph (cargo-about) plus the web notices from the web stage.
+FROM --platform=$BUILDPLATFORM rust:1.100.1-slim-trixie AS notices
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    cargo install cargo-about --version 0.9.3 --locked --features cli
+WORKDIR /app
+COPY rust-toolchain.toml Cargo.toml Cargo.lock about.toml about.hbs ./
+COPY crates ./crates
+COPY --from=web /app/web-notices.md /tmp/web-notices.md
+# cargo-about exits non-zero on a licence outside the about.toml allow-list.
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    set -eu; \
+    cargo about generate --fail about.hbs > /tmp/rust-notices.md; \
+    mkdir -p /out; \
+    { printf '# Third-party notices\n\nhostledger includes the following third-party software.\n\n'; \
+      cat /tmp/rust-notices.md; printf '\n'; cat /tmp/web-notices.md; } > /out/THIRD_PARTY_NOTICES.md
 
 # Cross-compile on the build host; rustc under QEMU is far too slow.
 FROM --platform=$BUILDPLATFORM rust:1.100.1-slim-trixie AS build
@@ -75,6 +95,7 @@ LABEL org.opencontainers.image.title="hostledger" \
 COPY --from=build /out/hostledger /usr/local/bin/hostledger
 COPY --from=build --chown=65532:65532 /out/rootfs/ /
 COPY LICENSE /usr/share/doc/hostledger/LICENSE
+COPY --from=notices /out/THIRD_PARTY_NOTICES.md /usr/share/doc/hostledger/THIRD_PARTY_NOTICES.md
 USER 65532:65532
 EXPOSE 8080
 ENV HOSTLEDGER_ADDR=[::]:8080 \

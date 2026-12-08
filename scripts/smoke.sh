@@ -95,4 +95,11 @@ db_mode=$(field_of data/hostledger.db 1)
 [[ $db_mode == -rw------- ]] || fail "/data/hostledger.db mode '$db_mode', want -rw------- (0600)"
 echo "ok: /data 0700, hostledger.db 0600"
 
+docker cp "$name:/usr/share/doc/hostledger" - | tar -tvf - >"$tmp/doc.list"
+for f in LICENSE THIRD_PARTY_NOTICES.md; do
+  size=$(awk -v p="hostledger/$f" '$NF == p { print $3 }' "$tmp/doc.list")
+  [[ ${size:-0} -gt 0 ]] || fail "/usr/share/doc/hostledger/$f missing or empty"
+  echo "ok: /usr/share/doc/hostledger/$f ($size bytes)"
+done
+
 echo "smoke passed: $image ($platform)"

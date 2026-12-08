@@ -1,0 +1,34 @@
+# Licences accepted for third-party code shipped in the image. Anything else fails the build.
+# web/scripts/web-notices.mjs reads this same list for the web dependencies.
+# Rust graph: MIT, Apache-2.0, ISC, BSD-3-Clause, Zlib, Unicode-3.0, CDLA-Permissive-2.0.
+# Web prod graph adds: MPL-2.0 (lightningcss), Python-2.0 (argparse), CC-BY-4.0 (caniuse-lite),
+# Unlicense (isbot).
+accepted = [
+    "MIT",
+    "Apache-2.0",
+    "ISC",
+    "BSD-3-Clause",
+    "Zlib",
+    "Unicode-3.0",
+    "CDLA-Permissive-2.0",
+    "MPL-2.0",
+    "Python-2.0",
+    "CC-BY-4.0",
+    "Unlicense",
+]
+# The six image platforms; platform-specific crates for other targets are left out.
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "armv7-unknown-linux-gnueabihf",
+    "riscv64gc-unknown-linux-gnu",
+    "powerpc64le-unknown-linux-gnu",
+    "s390x-unknown-linux-gnu",
+]
+# Only code linked into the release binary.
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+
+# hostledger itself (publish = false) is covered by /usr/share/doc/hostledger/LICENSE.
+[private]
+ignore = true
