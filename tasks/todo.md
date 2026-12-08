@@ -144,12 +144,12 @@ Cargo, Makefile, `.gitignore`, `.dockerignore`, Dockerfile, CI, smoke.sh, notice
 SPEC-deploy. Behaviour unchanged otherwise (still embedded at this step).
 
 **Acceptance criteria:**
-- [ ] `git grep` finds no `crates/hostledger/`, `web/`, `hostledger::` or bare `hostledger` binary references outside
-      `docs/spec/SPEC-core-dashboard.md` and `tasks/` history
-- [ ] `git mv` used (history follows the files)
+- [x] `git grep` finds no `crates/hostledger/`, `web/`, `hostledger::` or bare `hostledger` binary references outside
+      `docs/spec/SPEC-core-dashboard.md` and `tasks/` history (dated spike notes in `docs/spec/spikes/` kept as written)
+- [x] `git mv` used (history follows the files)
 
 **Verification:**
-- [ ] `make test && make lint`; CI rust + image jobs green
+- [x] `make test && make lint`; CI rust + image jobs green
 
 **Dependencies:** Task 6
 **Scope:** M (many files, mechanical)
