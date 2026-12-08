@@ -85,10 +85,13 @@ echo "ok: /api/nope 404 JSON"
 
 # Distroless has no shell; read modes from the tar stream docker cp produces.
 docker cp "$name:/data" - | tar -tvf - >"$tmp/data.list"
-mode_of() { awk -v p="$1" '$NF == p { print $1 }' "$tmp/data.list"; }
-dir_mode=$(mode_of data/)
-db_mode=$(mode_of data/hostledger.db)
+# GNU tar -tv columns: mode owner/group size date time name.
+field_of() { awk -v p="$1" -v f="$2" '$NF == p { print $f }' "$tmp/data.list"; }
+dir_mode=$(field_of data/ 1)
+dir_owner=$(field_of data/ 2)
+db_mode=$(field_of data/hostledger.db 1)
 [[ $dir_mode == drwx------ ]] || fail "/data mode '$dir_mode', want drwx------ (0700)"
+[[ $dir_owner == 65532/65532 ]] || fail "/data owner '$dir_owner', want 65532/65532"
 [[ $db_mode == -rw------- ]] || fail "/data/hostledger.db mode '$db_mode', want -rw------- (0600)"
 echo "ok: /data 0700, hostledger.db 0600"
 

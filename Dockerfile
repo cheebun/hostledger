@@ -59,7 +59,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     HOSTLEDGER_VERSION="$HOSTLEDGER_VERSION" cargo build --release --locked --target "$t"; \
     # target/ is a cache mount and vanishes after this RUN, so copy the binary out.
     install -D "target/$t/release/hostledger" /out/hostledger; \
-    install -d -m 0700 -o 65532 -g 65532 /out/data
+    # COPY of a directory creates the target dir 0755, so ship /data as an entry of a staging root
+    # to keep its 0700 mode.
+    install -d -m 0700 /out/rootfs/data
 
 # Same Debian 13 glibc as the builder, so no GLIBC version mismatch at startup.
 FROM gcr.io/distroless/cc-debian13:nonroot AS runtime
@@ -71,7 +73,7 @@ LABEL org.opencontainers.image.title="hostledger" \
       org.opencontainers.image.version="$HOSTLEDGER_VERSION" \
       org.opencontainers.image.revision="$HOSTLEDGER_REVISION"
 COPY --from=build /out/hostledger /usr/local/bin/hostledger
-COPY --from=build --chown=65532:65532 /out/data /data
+COPY --from=build --chown=65532:65532 /out/rootfs/ /
 COPY LICENSE /usr/share/doc/hostledger/LICENSE
 USER 65532:65532
 EXPOSE 8080
