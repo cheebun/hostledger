@@ -22,3 +22,22 @@ rustc-ice-*.txt
 #  and can be added to the global gitignore or merged into this file.  For a more nuclear
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
+
+# Frontend
+web/node_modules/
+web/dist/
+web/.output/
+web/.tanstack/
+web/.vinxi/
+
+# Local config and data — never commit
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-shm
+*.db-wal
+
+
+.DS_Store
