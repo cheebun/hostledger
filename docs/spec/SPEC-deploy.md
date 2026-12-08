@@ -28,11 +28,11 @@ by commit SHA when the workflows are written.
 
 | Item | Version |
 |---|---|
-| Builder image | `rust:1.100-slim-trixie` (amd64, arm64, arm/v7, riscv64, ppc64le, s390x) |
+| Builder image | `rust:1.100.1-slim-trixie` (matches `rust-toolchain.toml`) (amd64, arm64, arm/v7, riscv64, ppc64le, s390x) |
 | Web build image | `node:26.14.0-trixie-slim`, run on `$BUILDPLATFORM` only (no arm/v7 or riscv64 images needed) |
 | Runtime image | `gcr.io/distroless/cc-debian13:nonroot` (same glibc as the builder) |
-| pnpm | 12.26.0 (via `corepack`, pinned in `web/package.json` `packageManager`) |
-| cargo-about (third-party notices) | 0.9.3 (2026-10-26) |
+| pnpm | 12.26.0, pinned by `web/package.json` `packageManager` (pnpm 12 also records it in `pnpm-lock.yaml`). Node 26 ships no corepack, so the image installs it with `npm install -g pnpm@12.26.0` and CI with pnpm/action-setup |
+| cargo-about (third-party notices) | 0.9.3 (2026-10-26); the binary needs `--features cli` at install |
 | Helm | v4.3.3 (2026-12-06) |
 | kind / node image | v0.33.0 / `kindest/node:v1.37.0` |
 | release-please-action | v5.0.0 |
@@ -48,11 +48,19 @@ by commit SHA when the workflows are written.
 
 1. **web** (`--platform=$BUILDPLATFORM`, node): `pnpm install --frozen-lockfile`, `pnpm build`
    → `web/dist/client` (shell, assets, `csp-script-hashes.txt`). Platform-independent output.
-2. **notices** (`$BUILDPLATFORM`, rust): `cargo about generate` over the Rust dependency graph plus a
-   small script over `pnpm licenses list --prod --json` for the bundled web dependencies
-   → `THIRD_PARTY_NOTICES.md`. An `about.toml` allow-list of licences (MIT, Apache-2.0, BSD-2/3-Clause,
-   ISC, Zlib, Unicode-3.0, CDLA-Permissive-2.0, MPL-2.0 — adjusted to what the graph actually needs)
-   makes the build **fail** on any licence not on the list.
+   The build runs with `NODE_OPTIONS=--dns-result-order=ipv4first`: prerender fetches its own preview server on
+   `localhost`, and in the BuildKit sandbox the listener and the fetch resolved it to different loopback families
+   (ECONNREFUSED on 127.0.0.1). The CI `rust` job builds on the runner host and does not need it.
+   The same stage runs `web/scripts/web-notices.mjs` over `pnpm licenses list --prod --json` (licence text from each
+   package's LICENSE/COPYING file). The `--prod` graph includes `@tanstack/react-start`'s build tooling, so the web
+   notices cover more than the bundle.
+2. **notices** (`$BUILDPLATFORM`, rust): `cargo about generate --fail about.hbs` (Markdown) over the Rust graph of
+   the six image targets, normal dependencies only, the private `hostledger` crate skipped (its own `LICENSE` ships
+   next to the notices), concatenated with the web notices from stage 1 → `THIRD_PARTY_NOTICES.md`.
+   One `about.toml` `accepted` list, read by both cargo-about and `web-notices.mjs`, makes the build **fail** on any
+   licence not on it. It holds only what the graphs need: Rust needs MIT, Apache-2.0, ISC, BSD-3-Clause, Zlib,
+   Unicode-3.0, CDLA-Permissive-2.0; the web `--prod` graph adds MPL-2.0 (lightningcss), Python-2.0 (argparse),
+   CC-BY-4.0 (caniuse-lite), Unlicense (isbot). BSD-2-Clause is not needed.
 3. **build** (`$BUILDPLATFORM`, rust): cross-compile for `$TARGETPLATFORM` like `ip`, plus C:
    install `gcc-<triple>` + `libc6-dev-<arch>-cross` and set `CC_<target>`, `AR_<target>`,
    `CARGO_TARGET_<TARGET>_LINKER` so `libsqlite3-sys` (bundled) and `ring` compile.
@@ -60,7 +68,8 @@ by commit SHA when the workflows are written.
    Registry and `target/` are cache mounts.
 4. **runtime** (`distroless/cc-debian13:nonroot`):
    - `/usr/local/bin/hostledger`; `/usr/share/doc/hostledger/{LICENSE,THIRD_PARTY_NOTICES.md}`
-   - `/data` created owned by `65532:65532`, mode `0700`; `USER 65532:65532`; `EXPOSE 8080`
+   - `/data` created owned by `65532:65532`, mode `0700` (copied as an entry of a staging root: `COPY dir /data`
+     would create the target directory `0755`); `USER 65532:65532`; `EXPOSE 8080`
    - `ENV HOSTLEDGER_ADDR=[::]:8080 DATABASE_URL=sqlite:///data/hostledger.db`
    - `ENTRYPOINT ["/usr/local/bin/hostledger"]`
    - OCI labels: source, licenses=MIT, version, revision.
@@ -71,12 +80,15 @@ Tags: `X.Y.Z` and `sha-<short>` only. **Never `latest`.**
 `.dockerignore`: `target`, `.git`, `.github`, `web/node_modules`, `web/dist`, `docs`, `tasks`, `data`, `.env*` (except
 `.env.example`), `*.db*`, `legacy-go`.
 
-### `scripts/smoke.sh <image> <platform>` (run per platform, QEMU for foreign ones)
+### `scripts/smoke.sh <image> <platform> [version]` (run per platform, QEMU for foreign ones)
 
-Container run with `--read-only --tmpfs /tmp` and an anonymous volume on `/data`, then:
+Container run with `--read-only --tmpfs /tmp`, a named volume on `/data` (removed afterwards) and 8080 published
+on a random `127.0.0.1` port; `/healthz` gets up to 120 s. Then:
 `/healthz` = `ok`; `/` returns the HTML shell (`<title>hostledger</title>`) with a CSP header that contains
-`'sha256-`; `/api/nope` = 404 JSON; `docker run … version` prints `hostledger X.Y.Z`; image user is `65532`;
-image arch/variant match the platform; the DB file inside the volume is mode `0600`. Logs are printed on failure.
+`'sha256-`; `/api/nope` = 404 JSON `error`; `docker run … version` prints `hostledger X.Y.Z` (only the `hostledger `
+prefix without the version argument); image user is `65532:65532`; image arch/variant match the platform;
+`/data` is `0700` owned by `65532:65532` and the DB file is `0600` (read from `docker cp` tar output, distroless has
+no shell); `/usr/share/doc/hostledger/{LICENSE,THIRD_PARTY_NOTICES.md}` are non-empty. Logs are printed on failure.
 
 ## Helm chart (`charts/hostledger/`, `apiVersion: v2`)
 
@@ -129,9 +141,9 @@ No HPA, ServiceMonitor, NetworkPolicy.
 
 ## CI (`ci.yml`, push and PR)
 
-- `rust`: setup-node + pnpm, `pnpm --dir web install --frozen-lockfile && pnpm --dir web build`,
+- `rust`: pnpm/action-setup (version from `packageManager`) + setup-node (Node from `mise.toml`, pnpm store cache), `pnpm --dir web install --frozen-lockfile && pnpm --dir web build`,
   `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`,
-  `pnpm --dir web exec tsc --noEmit`.
+  `pnpm --dir web exec tsc --noEmit`. No cargo cache, as in `ip`.
 - `image`: 6-platform matrix build (`load`, no push), `scripts/smoke.sh`; GHA cache per platform.
 - `chart`: `helm lint` + `--strict`; `helm template` assertions for defaults (Deployment, PVC, Recreate, no HTTPRoute/
   Ingress/PDB, `sqlite:///data/` URL), each toggle (HTTPRoute, Ingress, PDB, LoadBalancer, digest pinning,
