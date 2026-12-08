@@ -1,236 +1,231 @@
-# Tasks: foundation
+# Tasks: deploy
 
-Spec: [docs/spec/SPEC-foundation.md](../docs/spec/SPEC-foundation.md) · Plan: [tasks/plan.md](plan.md)
+Spec: [docs/spec/SPEC-deploy.md](../docs/spec/SPEC-deploy.md) · Plan: [tasks/plan.md](plan.md)
 
-Definition of done for every task: tests pass on SQLite,
-`cargo clippy --workspace --all-targets -- -D warnings` and `cargo fmt --all -- --check` clean.
-PG: code paths and PG tests are written, but PG tests **skip** while `TEST_DATABASE_URL` is unset
-(decided 2026-12-08). PG deferred until cluster deployment (decided 2026-12-08): PG verification is NOT required for Checkpoint C.
+Definition of done for every task: the existing Rust/web checks still pass (`make test && make lint`),
+the relevant CI job is green on the `deploy` branch, actions are pinned by SHA (version from the spec table
+in a trailing comment), no `latest` tags, no secrets in any file.
 
 ---
 
-## Task 0: Repo init
+## Task 1: Spike — Dockerfile cross-compiles all 6 platforms
 
-**Description:** Make the working directory a git repo with ignores, and check toolchains.
+**Description:** Write the `web`, `build` and `runtime` stages from the spec (notices come in Task 4), plus
+`.dockerignore`, and a CI `image` job that builds every platform with `load: true`, no push. Proves C
+cross-compilation for `libsqlite3-sys` (bundled) and `ring`.
 
 **Acceptance criteria:**
-- [ ] `git init` done; `.gitignore` covers `target/`, `web/node_modules/`, `web/dist/`, `web/.output/`, `.env`, `.env.*` (except `.env.example`), `data/`, `*.db*`, `.DS_Store`
-- [ ] Toolchain versions recorded in plan Risks if they differ from spec (rustc, node, pnpm, docker)
+- [ ] All 6 platforms build: amd64, arm64, arm/v7, riscv64, ppc64le, s390x
+- [ ] Runtime image is distroless `cc-debian13:nonroot`, `USER 65532:65532`, `/data` owned 65532 mode 0700, env and labels per spec
+- [ ] `HOSTLEDGER_VERSION` build arg reaches the binary
 
 **Verification:**
-- [ ] `git status` shows only `docs/`, `tasks/`, `.gitignore`
-- [ ] `rustc --version`, `node --version`, `pnpm --version`, `docker --version` printed
+- [ ] CI `image` job green for all 6 platforms on the `deploy` branch
+- [ ] If any platform still fails after 2 approaches: stop, report the error, ask the owner (spec Open Question 3)
 
 **Dependencies:** None
-**Files:** `.gitignore`
+**Files:** `Dockerfile`, `.dockerignore`, `.github/workflows/ci.yml`
+**Scope:** M
+
+---
+
+## Task 2: Smoke test per platform
+
+**Description:** `scripts/smoke.sh <image> <platform>` as in the spec, called by the `image` job after each build.
+
+**Acceptance criteria:**
+- [ ] Runs the container `--read-only --tmpfs /tmp` with a volume on `/data`
+- [ ] Checks: `/healthz` = `ok`; `/` shell with `<title>hostledger</title>` and CSP containing `'sha256-`; `/api/nope` 404 JSON;
+      `version` output; user 65532; arch/variant; DB file mode 0600
+- [ ] Prints container logs and exits non-zero on any failure
+
+**Verification:**
+- [ ] CI `image` job green with smoke on all 6 platforms
+- [ ] `shellcheck scripts/smoke.sh` clean
+
+**Dependencies:** Task 1
+**Files:** `scripts/smoke.sh`, `.github/workflows/ci.yml`
+**Scope:** S
+
+---
+
+## Task 3: CI `rust` job
+
+**Description:** setup-node + pnpm, web install (`--frozen-lockfile`) and build, `cargo fmt --check`,
+`cargo clippy -D warnings`, `cargo test --workspace`, `tsc --noEmit`, with cargo/pnpm caches.
+
+**Acceptance criteria:**
+- [ ] Same checks as `make test && make lint`
+- [ ] `packageManager` pinned in `web/package.json` so CI and local pnpm match
+
+**Verification:**
+- [ ] CI `rust` job green
+
+**Dependencies:** Task 2 (shares `ci.yml`)
+**Files:** `.github/workflows/ci.yml`, `web/package.json`
+**Scope:** S
+
+---
+
+## Task 4: Third-party notices
+
+**Description:** `notices` stage: cargo-about 0.9.3 with `about.toml` allow-list + `about.hbs`, plus
+`web/scripts/web-notices.mjs` over `pnpm licenses list --prod --json`; result at
+`/usr/share/doc/hostledger/THIRD_PARTY_NOTICES.md` next to `LICENSE`.
+
+**Acceptance criteria:**
+- [ ] Notices list every Rust crate in the target graph and every bundled web package with its licence text
+- [ ] A licence outside the allow-list fails the build
+- [ ] smoke.sh also checks both files exist in the image
+
+**Verification:**
+- [ ] CI `image` job green; notices file non-empty in the smoke output
+- [ ] Local: `cargo about generate about.hbs` runs if cargo-about is installed
+
+**Dependencies:** Task 3
+**Files:** `Dockerfile`, `about.toml`, `about.hbs`, `web/scripts/web-notices.mjs`, `scripts/smoke.sh`
+**Scope:** M
+
+---
+
+## Checkpoint A: image
+- [ ] CI green: rust + 6 × (build, smoke, notices)
+- [ ] Review with the owner if any platform or licence decision came up
+
+---
+
+## Task 5: Chart core
+
+**Description:** `charts/hostledger` with `Chart.yaml` (`# x-release-please-version` markers), `values.yaml`,
+`.helmignore`, `_helpers.tpl`, Deployment, PVC, Service, `NOTES.txt`, per the spec tables.
+
+**Acceptance criteria:**
+- [ ] Defaults: SQLite, PVC 1Gi on `/data`, `Recreate`, 1 replica; `replicaCount: 2` without `database.existingSecret` fails rendering
+- [ ] PG mode: `DATABASE_URL` from the Secret, no PVC, `RollingUpdate`
+- [ ] Security contexts, probes, `/tmp` emptyDir, `automountServiceAccountToken: false`, digest wins over tag; no secret values in values/ConfigMaps
+
+**Verification:**
+- [ ] `helm lint --strict charts/hostledger` and `helm template` for both modes (locally if Helm is installed, else in Task 7)
+
+**Dependencies:** None (parallel with Tasks 2–4)
+**Files:** `charts/hostledger/{Chart.yaml,values.yaml,.helmignore}`, `templates/{_helpers.tpl,deployment.yaml,pvc.yaml,service.yaml,NOTES.txt}`
+**Scope:** M
+
+---
+
+## Task 6: Chart optional resources + assertion script
+
+**Description:** HTTPRoute, Ingress, PDB (all off by default), and `scripts/chart-test.sh` with the
+`helm template` assertions listed in the spec CI section.
+
+**Acceptance criteria:**
+- [ ] Each toggle renders the expected resource; defaults render none of them
+- [ ] `chart-test.sh` asserts defaults, every toggle, PG mode, digest pinning, admin secret, and the replica failure
+
+**Verification:**
+- [ ] `scripts/chart-test.sh` passes; `helm lint --strict` clean
+
+**Dependencies:** Task 5
+**Files:** `charts/hostledger/templates/{httproute.yaml,ingress.yaml,pdb.yaml}`, `scripts/chart-test.sh`
+**Scope:** M
+
+---
+
+## Task 7: CI `chart` job
+
+**Description:** lint + `chart-test.sh`, then kind: build amd64 image, `kind load`, install with persistence,
+rollout, port-forward, `/healthz` and `/`, `kubectl rollout restart`, confirm the DB file survived.
+
+**Acceptance criteria:**
+- [ ] Job fails if any assertion, rollout or curl fails; dumps pod logs and events on failure
+- [ ] Restart check proves the same volume (e.g. a row/marker created before restart is still there, or the DB file inode/mtime check)
+
+**Verification:**
+- [ ] CI `chart` job green
+
+**Dependencies:** Tasks 4, 6
+**Files:** `.github/workflows/ci.yml`
+**Scope:** S
+
+---
+
+## Checkpoint B: chart
+- [ ] CI green on rust, image, chart
+- [ ] Review with the owner
+
+---
+
+## Task 8: Spike — release-please config
+
+**Description:** Write `release-please-config.json` + `.release-please-manifest.json` (`0.0.0`), then
+`release-please release-pr --dry-run --target-branch deploy` to see which files a release PR would change.
+
+**Acceptance criteria:**
+- [ ] Dry run bumps `crates/hostledger/Cargo.toml`, `Cargo.lock`, `web/package.json`, `Chart.yaml` `version` + `appVersion`, and proposes `0.1.0`
+- [ ] Chosen config (`rust` vs `simple` + `extra-files`) recorded in the spec Open Question 1
+
+**Verification:**
+- [ ] Dry-run output saved in this file as evidence
+
+**Dependencies:** Task 5
+**Files:** `release-please-config.json`, `.release-please-manifest.json`, `docs/spec/SPEC-deploy.md`
+**Scope:** S
+
+---
+
+## Task 9: `release.yml`
+
+**Description:** release-please → test → image (push by digest, smoke) → publish (`:X.Y.Z`, `:sha-<short>`) →
+chart (pin digest, lint, version check, package, `helm push` OCI, Release assets, `gh-pages` `index.yaml` merge with retry).
+
+**Acceptance criteria:**
+- [ ] Least-privilege `permissions` per job; nothing runs unless a release was created
+- [ ] Chart job refuses to publish if `Chart.yaml` version ≠ release version or the digest is empty
+
+**Verification:**
+- [ ] `actionlint` clean on both workflows
+- [ ] Full run happens at Task 11
+
+**Dependencies:** Tasks 7, 8
+**Files:** `.github/workflows/release.yml`
+**Scope:** M
+
+---
+
+## Task 10: README deploy docs
+
+**Description:** "Run with Docker" and "Install with Helm" sections per spec Success Criterion 4.
+
+**Acceptance criteria:**
+- [ ] Both chart sources, key values, HTTPRoute example, `behindTlsProxy`, SQLite single-replica note
+
+**Verification:**
+- [ ] Commands in the README match `values.yaml` keys and the published names
+
+**Dependencies:** Task 9
+**Files:** `README.md`
 **Scope:** XS
 
 ---
 
-## Task 1: Spike — Cargo workspace + sqlx `Any` round-trip
-
-**Description:** Create the workspace and binary crate with the spec's Rust dependencies, then prove
-sqlx 0.9.1 `Any` handles our portable schema on both backends. Kept as a regression test.
-
-**Acceptance criteria:**
-- [ ] Test creates a table with BIGINT id, BOOLEAN/INTEGER flag, BIGINT cents, TEXT date, BIGINT unix ts; inserts with `$N` placeholders + `RETURNING id`; upserts with `ON CONFLICT`; reads back exact values as `i64`, `bool`, `String`
-- [ ] Runs against SQLite temp file; PG variant written and skipped unless `TEST_DATABASE_URL` is set (PG run deferred)
-- [ ] `sqlx::migrate!` with two dirs, selected at runtime, runs on an `AnyPool`
-- [ ] Written result: "Any works" or "fallback to typed pools" + reason, appended to spec Open Question 2
-
-**Verification:**
-- [ ] `cargo test -p hostledger --test any_types` green on SQLite
-- [ ] `TEST_DATABASE_URL=postgres://… cargo test -p hostledger --test any_types` green on PG
-
-**Dependencies:** Task 0
-**Files:** `Cargo.toml`, `crates/hostledger/Cargo.toml`, `crates/hostledger/src/main.rs`, `crates/hostledger/tests/any_types.rs`, `crates/hostledger/migrations/{sqlite,postgres}/0001_init.sql`
-**Scope:** M
+## Checkpoint C: merge
+- [ ] Owner reviews the PR; merge to `master`
+- [ ] CI green on `master`; release-please opens the `0.1.0` release PR
 
 ---
 
-## Task 2: Spike — TanStack Start SPA build + CSP
+## Task 11: First release (ask the owner before each step)
 
-**Description:** Scaffold `web/` as a TanStack Start app in SPA mode (`spa.enabled: true`) with one
-placeholder route; build it and inspect `_shell.html` for inline scripts/styles.
-
-**Acceptance criteria:**
-- [ ] `pnpm --dir web build` emits `_shell.html` + hashed assets under one output dir
-- [ ] Inventory of inline `<script>`/`<style>` in the shell, and whether their content is stable across two builds
-- [ ] Decision written into spec Open Question 1: build-time hash, nonce, or no inline at all
-- [ ] Any version that had to deviate from the spec table (TS 7, Vite 8…) recorded in the spec
-
-**Verification:**
-- [ ] Build succeeds twice; diff of the two `_shell.html` files saved in the spike notes
-- [ ] Serving the output with a static server under the base CSP (`script-src 'self'` + chosen hash) shows no CSP errors in the browser console
-
-**Dependencies:** Task 0
-**Files:** `web/package.json`, `web/vite.config.ts`, `web/tsconfig.json`, `web/src/routes/__root.tsx`, `web/src/routes/index.tsx`
-**Scope:** M
-
----
-
-## Checkpoint A: spike decisions
-- [ ] Both spike outcomes written into the spec
-- [ ] If either fallback was chosen, spec updated and re-approved by the human
-- [ ] Human review before Phase 2
-
----
-
-## Task 3: Config loading and validation
-
-**Description:** `config.rs` per spec Configuration table: `.env` then process env (env wins),
-defaults, `HOSTLEDGER_DB_USER/PASSWORD` override for PG, redacted `Debug`.
+**Description:** One-time setup and the first release.
 
 **Acceptance criteria:**
-- [ ] Every variable in the table parsed; invalid `DATABASE_URL` scheme, bad `HOSTLEDGER_ADDR`, `HOSTLEDGER_DB_*` with SQLite → error naming the variable
-- [ ] `format!("{config:?}")` never contains any password
-- [ ] Bool parsing: `1/true/yes` (case-insensitive) is true, anything else false
+- [ ] (ask) create `gh-pages` with an empty `index.yaml`; (ask) enable Pages from `gh-pages`
+- [ ] (ask) merge the release PR → tag `v0.1.0`, image 0.1.0 on 6 platforms, chart in OCI and HTTP repo, notices on the Release
+- [ ] (ask) make `ghcr.io/cheebun/hostledger` and `ghcr.io/cheebun/charts/hostledger` public
 
 **Verification:**
-- [ ] `cargo test -p hostledger config::` covers each bullet above
+- [ ] Anonymous `helm pull` from both sources; `helm install` of the pulled chart on kind serves `/healthz` (spec Success Criteria 2–3)
 
-**Dependencies:** Task 1
-**Files:** `crates/hostledger/src/config.rs`, `crates/hostledger/src/main.rs`
+**Dependencies:** Checkpoint C
+**Files:** none in the repo (GitHub settings, `gh-pages` branch)
 **Scope:** S
-
----
-
-## Task 4: DB pool, SQLite file safety, PG retry, migrations
-
-**Description:** `db/` module: open `AnyPool` from config, `Backend` enum, `DbBool` newtype (moved from `tests/any_types.rs`),
-SQLite pragmas via `after_connect` (WAL, FK, busy_timeout)
-and file/dir permissions, PG pool limits and 30 s startup retry, per-backend migration runner, `ping()`.
-
-**Acceptance criteria:**
-- [ ] New SQLite dir `0700` (only when it didn't exist), file `0600`; existing dir permissions untouched
-- [ ] `PRAGMA journal_mode` = wal, `foreign_keys` = 1 verified in a test
-- [ ] PG unreachable → retries with backoff, fails after ~30 s with a message containing the host (not the password)
-- [ ] Migrations apply on empty DB and are a no-op on second start, both backends
-
-**Verification:**
-- [ ] `cargo test -p hostledger --test db` on SQLite and PG
-- [ ] Manual: start with PG stopped, observe retry logs then clean exit code ≠ 0
-
-**Dependencies:** Tasks 1, 3
-**Files:** `crates/hostledger/src/db/mod.rs`, `src/db/sqlite.rs`, `src/db/migrate.rs`, `tests/db.rs`
-**Scope:** M
-
----
-
-## Task 5: HTTP core
-
-**Description:** axum router with `AppState`, `AppError` → JSON error envelope, `/healthz` (2 s timeout),
-`/api` fallback 404 JSON, panic → 500 JSON, security headers, graceful shutdown (10 s drain).
-
-**Acceptance criteria:**
-- [ ] `/healthz` → `200 ok\n`; with closed pool → `503 unhealthy\n` within 2.5 s
-- [ ] `/api/nope` → `404 {"error":"not found"}`; a test handler that panics → `500` JSON
-- [ ] Headers on every response: nosniff, DENY, same-origin, no-store (non-assets), CSP; HSTS only with `HOSTLEDGER_BEHIND_TLS_PROXY`
-
-**Verification:**
-- [ ] `cargo test -p hostledger --test http` on both backends
-- [ ] Manual: `curl -i localhost:8080/healthz` with each `DATABASE_URL`
-
-**Dependencies:** Task 4
-**Files:** `crates/hostledger/src/http/mod.rs`, `src/http/error.rs`, `src/http/middleware.rs`, `src/main.rs`, `tests/http.rs`
-**Scope:** M
-
----
-
-## Checkpoint B: server runs on both backends
-- [ ] Spec Success Criteria 1, 2, 4, 6 pass
-- [ ] All tests green on SQLite (PG deferred); clippy/fmt clean
-
----
-
-## Task 6: Embed SPA
-
-**Description:** `rust-embed` `web/dist/client/` (not `dist/server/`); the web build (`web/scripts/csp-hashes.mjs`) hashes every inline
-`<script>` in `_shell.html` into `csp-script-hashes.txt`, which the binary validates and appends to the CSP at startup (no `build.rs`); serve existing files (`/assets/*` immutable),
-everything else non-`/api` → `_shell.html` (`no-store`); CSP gets the build-time script hash per Checkpoint A decision.
-
-**Acceptance criteria:**
-- [ ] `GET /` and `GET /servers/123` → shell HTML 200
-- [ ] `GET /assets/<hashed>.js` → 200 with `Cache-Control: public, max-age=31536000, immutable`
-- [ ] Shell loads in a browser with zero CSP violations
-- [ ] `cargo build` without a web build gives a clear compile error or placeholder shell (decide, document)
-
-**Verification:**
-- [ ] `cargo test -p hostledger --test spa`
-- [ ] Manual: open `http://127.0.0.1:8080/servers/123`, DevTools console clean
-
-**Dependencies:** Tasks 2, 5
-**Files:** `crates/hostledger/src/http/spa.rs`, `crates/hostledger/build.rs`, `src/http/middleware.rs`, `tests/spa.rs`
-**Scope:** M
-
----
-
-## Task 7: CLI
-
-**Description:** clap CLI with
-`serve` (default) and `version`/`--version` printing `HOSTLEDGER_VERSION` (build-time, default `dev`).
-
-**Acceptance criteria:**
-- [ ] `hostledger version` and `hostledger --version` print the version; no args → serve
-- [ ] Unknown subcommand → usage error, exit code 2
-
-**Verification:**
-- [ ] `cargo test -p hostledger --test cli`
-
-**Dependencies:** Task 5
-**Files:** `crates/hostledger/src/cli.rs`, `src/main.rs`, `Cargo.toml`, `tests/cli.rs`
-**Scope:** M
-
----
-
-## Task 8: Makefile, dev proxy, success-criteria run
-
-**Description:** `Makefile` targets `build`, `test`, `lint` (`test-pg` deferred with PG);
-Vite dev server proxies `/api` and `/healthz` to `127.0.0.1:8080`; run every spec Success Criterion.
-
-**Acceptance criteria:**
-- [x] `make build` produces a release binary that runs with no Node on PATH
-- [x] `pnpm --dir web dev` shows the placeholder page with `/healthz` proxied
-
-**Verification:**
-- [x] `make build && make test && make lint`
-- [x] Spec Success Criteria 1–6 checked off with evidence (commands + output) in this file (SQLite only; PG parts deferred)
-
-**Dependencies:** Tasks 6, 7
-**Files:** `Makefile`, `web/vite.config.ts`, `.env.example`
-**Scope:** S
-
-**Evidence (2026-12-08):**
-
-```
-$ make build; make test; make lint        # exit 0 / 0 / 0
-build: Finished `release` profile [optimized]
-test:  9 test binaries, 44 passed, 0 failed (PG tests skip: TEST_DATABASE_URL unset)
-lint:  cargo fmt --check OK; clippy -D warnings OK; pnpm --dir web exec tsc --noEmit OK
-
-# SC 1, 3, 5, 6 — release binary, no Node on PATH, fresh scratch dir
-$ env -i PATH=/usr/bin:/bin HOME=$HOME DATABASE_URL=sqlite://<scratch>/newdir/x.db \
-    HOSTLEDGER_ADDR=127.0.0.1:18089 ./target/release/hostledger &
-$ env -i PATH=/usr/bin:/bin sh -c 'command -v node'   → (none)
-GET /healthz              → HTTP/1.1 200 OK, body "ok"
-GET /servers/123          → 200, content-type: text/html; charset=utf-8, cache-control: no-store, <title>hostledger</title>
-GET /assets/index-BfrhyCW-.js → 200, cache-control: public, max-age=31536000, immutable
-GET /api/nope             → 404 {"error":"not found"}
-$ stat -f "%Sp" newdir newdir/x.db  → drwx------ / -rw-------
-$ kill -TERM <pid>; wait   → exit=0 ("shutdown signal received, draining" … "server stopped")
-
-# Dev proxy — release binary on 127.0.0.1:8080, then `pnpm --dir web dev --strictPort`
-GET :3000/healthz   → 200 "ok"         (proxied)
-GET :3000/api/nope  → 404 {"error":"not found"} (proxied)
-GET :3000/          → 200, <title>hostledger</title>
-```
-
-- SC 2 (PG down / unreachable) and the PG half of SC 1 / SC 5: deferred with PG.
-- SC 4 (header set): covered by the http integration tests inside `make test`.
-
----
-
-## Checkpoint C: foundation complete
-- [ ] All spec Success Criteria met
-- [ ] Spec status → implemented; capability map updated
-- [ ] Human review before `frontend-shell` spec

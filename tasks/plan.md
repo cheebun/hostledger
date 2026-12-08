@@ -1,72 +1,71 @@
-# Implementation Plan: foundation
+# Implementation Plan: deploy
 
-Source spec: [docs/spec/SPEC-foundation.md](../docs/spec/SPEC-foundation.md)
-Module: `foundation` of [docs/spec/capability-map.md](../docs/spec/capability-map.md)
-Task list: [tasks/todo.md](todo.md)
+Source spec: [docs/spec/SPEC-deploy.md](../docs/spec/SPEC-deploy.md)
+Previous plan (foundation, complete): see git history of this file before 2026-12-08's deploy plan.
 
 ## Overview
 
-Build the runnable skeleton: one Rust binary that loads `.env`, opens SQLite or PG via
-sqlx `Any`, runs per-backend migrations, serves `/healthz`, a JSON `/api` stub and the
-embedded TanStack Start SPA shell, with security-header middleware. No business features.
+Ship hostledger as a 6-platform container image and a Helm chart published to both an OCI registry and a
+Helm HTTP repository, with CI on every push/PR and release-please cutting one shared version. Modelled on
+the owner's `ip` project; new parts are the web build stage, C cross-compilation (bundled SQLite, `ring`),
+third-party notices, persistent storage and secrets in the chart.
 
 ## Architecture Decisions
 
-- **Two spikes first** (tasks 1–2). Both decide the shape of everything after them:
-  - sqlx `Any` round-trip on both backends → if it fails, switch to two typed pools (spec Open Question 2).
-  - TanStack Start SPA shell vs. strict CSP → build-time script hash, fallback nonce (spec Open Question 1).
-  Spike code stays as regression tests, not thrown away.
-- Workspace layout and commands exactly as the spec's Project Structure / Commands.
-- `web/` in this module is a bare TanStack Start SPA (one placeholder route). coss ui, Tailwind theme,
-  Query client, Zod schemas belong to `frontend-shell`.
-- PG: code paths compiled, tests skip without `TEST_DATABASE_URL`. PG deferred until cluster deployment (decided 2026-12-08).
-
-## Dependency Graph
-
-```
-0 repo init
-└─ 1 spike: workspace + sqlx Any ──┬─ 3 config
-                                   └─ 4 db (pool, perms, retry, migrations) ── 5 http core ──┐
-   2 spike: web SPA + CSP ─────────────────────────────────────────────────── 6 SPA embed ──┤
-                                                                               7 legal + CLI ┤
-                                                                               8 make/dev/e2e ┘
-```
-
-Tasks 1 and 2 are independent (parallel). 3 can run beside 4. 6 and 7 can run in parallel after 5.
+- **Work on a `deploy` branch with a PR to `master`.** CI is the only place Docker, QEMU and kind run (no Docker
+  locally), so every image/chart task is verified by pushing the branch and reading the workflow run.
+  Pushing this branch and opening the PR are part of the approved spec work; merging to `master` waits for
+  Checkpoint C.
+- **Riskiest first.** Task 1 cross-compiles all 6 targets before anything else is built on the Dockerfile.
+- **One owner per file.** `Dockerfile` and `.github/workflows/ci.yml` are shared across tasks, so the tasks that
+  touch them run sequentially. Chart tasks (5–6) touch only `charts/` and `scripts/chart-test.sh` and can run
+  in parallel with Tasks 2–4.
+- **release-please is proven with `--dry-run` before it lands.** The CLI dry run against the `deploy` branch
+  shows exactly which files a release PR would bump, with no side effects on the repo.
+- **Admin password in the chart** comes only from `admin.existingSecret`. The "app generates one and logs it once"
+  behaviour belongs to `auth` (not built yet); `NOTES.txt` describes it as such and is revisited in `auth`.
 
 ## Task List
 
-### Phase 1: De-risk
-- [x] Task 0: Repo init
-- [x] Task 1: Spike — Cargo workspace + sqlx `Any` round-trip on SQLite and PG
-- [x] Task 2: Spike — TanStack Start SPA build + CSP compatibility
+### Phase 1: Image
+- [ ] Task 1: Spike — Dockerfile cross-compiles all 6 platforms (CI build only)
+- [ ] Task 2: `scripts/smoke.sh` run per platform in CI
+- [ ] Task 3: CI `rust` job
+- [ ] Task 4: Third-party notices in the image
 
-### Checkpoint A: spike decisions (human review)
+### Checkpoint A: image
+- [ ] CI green: rust job + 6 platforms build and smoke, notices present
 
-### Phase 2: Core skeleton
-- [x] Task 3: Config loading and validation
-- [x] Task 4: DB pool, SQLite file safety, PG retry, migrations
-- [x] Task 5: HTTP core — router, error envelope, `/healthz`, middleware, graceful shutdown
+### Phase 2: Chart
+- [ ] Task 5: Chart core (Deployment, PVC, Service, SQLite/PG modes)
+- [ ] Task 6: Chart optional resources + `scripts/chart-test.sh`
+- [ ] Task 7: CI `chart` job with kind install and restart-keeps-data
 
-### Checkpoint B: server runs on both backends
+### Checkpoint B: chart
+- [ ] CI green on all three jobs
 
-### Phase 3: Complete the module
-- [x] Task 6: Embed SPA — assets, shell fallback, CSP hash
-- [x] Task 7: CLI (`serve`, `version`)
-- [x] Task 8: Makefile, Vite dev proxy, success-criteria run
+### Phase 3: Release
+- [ ] Task 8: Spike — release-please config proven by dry run
+- [ ] Task 9: `release.yml` (image push, manifest, chart OCI + HTTP)
+- [ ] Task 10: README "Run with Docker" / "Install with Helm"
 
-### Checkpoint C: all spec Success Criteria met (human review)
+### Checkpoint C: merge
+- [ ] Human review, merge PR to `master`, CI green on `master`, release PR opened by release-please
+
+### Phase 4: First release (every step asks first)
+- [ ] Task 11: gh-pages, Pages, first release 0.1.0, package visibility, pull-and-install check
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| sqlx `Any` mis-decodes bool/BIGINT/TEXT on one backend | High | Task 1 proves it before any real code; fallback design already in spec |
-| SPA shell has inline scripts that change per build | Med | Task 2 inspects output; hash computed at build time by `build.rs`; nonce fallback |
-| PG never run; PG deferred until cluster deployment (decided 2026-12-08) | Med | PG tests written but skip without `TEST_DATABASE_URL`; `Any` verdict is SQLite-only; first PG run happens in the `deploy` module |
-| TypeScript 7 / Vite 8 incompatible with TanStack Start 1.170 | Med | Task 2 scaffolds with the official template first; pin whatever versions it accepts and record deviations in the spec |
-| Rust 1.100 not installed locally | Low | Task 0 checks `rustup`; install stable |
+| `ring` / bundled SQLite fail to cross-compile on riscv64, ppc64le or s390x | High | Task 1 first; if a target fails after 2 attempts, stop and ask (drop the platform, or change the PG TLS backend) |
+| QEMU smoke runs are slow (riscv64, s390x) | Med | Matrix per platform, `timeout-minutes`, cache mounts; smoke checks are a few curls |
+| release-please does not bump `Cargo.lock` for a member crate under `crates/` | High | Task 8 dry run; fall back to `simple` + `extra-files` (TOML updater on `Cargo.lock` jsonpath) |
+| cargo-about finds a licence not on the allow-list | Low | Build fails loudly; add the licence to the list only after checking it is permissive, and say so in the PR |
+| SQLite on network storage in someone's cluster | Med | values comment + NOTES warning; single replica + `Recreate` enforced by the chart |
+| `fsGroup` with some CSI drivers doesn't chown the volume | Low | kind test covers default StorageClass; `fsGroupChangePolicy: OnRootMismatch` documented |
 
 ## Open Questions
 
-- None beyond the two spike questions, which Checkpoint A resolves.
+- None blocking. Spec Open Questions 1 and 3 are answered by Tasks 8 and 1; any decision they force goes back to the owner.
