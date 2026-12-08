@@ -9,26 +9,27 @@ spec `docs/spec/SPEC-<module-id>.md`, written in build order.
 | Module id | Responsibility | Depends on |
 |---|---|---|
 | `foundation` | Cargo/pnpm workspace, `.env` config, dual SQLite/PG pool + migrations, error model, `/healthz`, CLI skeleton (`version`), embedded SPA, security headers | — |
-| `frontend-shell` | TanStack Start app, layout/nav, coss ui + Tailwind v4 theme (dark/light, accent), TanStack Query client, Zod API schemas, auth-gated routes | `foundation` |
+| `frontend-shell` | TanStack Start app, responsive layout/nav (mobile drawer, no-overflow test harness), coss ui + Tailwind v4 theme (dark/light, accent), TanStack Query client, Zod API schemas, auth-gated routes | `foundation` |
 | `auth` | Users, login/logout, sessions, CSRF, login log + throttling, fail2ban-compatible log line, first-run admin from `HOSTLEDGER_ADMIN_EMAIL`/`HOSTLEDGER_ADMIN_PASSWORD`, `passwd` CLI, API tokens | `foundation`, `frontend-shell` |
 | `catalogs` | Providers, locations, OS, labels CRUD with in-use guards | `auth` |
 | `pricing` | Currencies, exchange-rate fetch, term annualization, conversion, due-date rollover, **original price + discount ratio + yearly savings**, `initial_price` (servers) | `foundation` |
-| `servers` | Server CRUD, dense list (search/sort/status tabs/column prefs/drag-resize/short hostnames), detail, **Promo + Flash** | `catalogs`, `pricing` |
-| `services` | Shared/reseller hosting, seedboxes, domains, misc — same pattern as `servers`, **Promo + Flash** where Promo exists | `servers` |
-| `extras` | Label assign, notes, IPs (+ whois via ipwho.is), DNS records, attached to every service | `services` |
+| `servers` | Server CRUD, dense list (search/sort/status tabs/column prefs/drag-resize/short hostnames), detail, **plan** field, **Promo + Flash**, Keep flag + **Keep stat card** (active ∧ keep); shared Labels / Notes / IPs storage, **edited in the create/edit form** | `catalogs`, `pricing` |
+| `services` | Domains and misc services (no seedboxes, shared or reseller hosting) — same pattern as `servers`, **Promo + Flash** where Promo exists, **Labels / Notes / IPs in the create/edit form** | `servers` |
+| `extras` | IP whois (via ipwho.is), DNS records, attached to every service | `services` |
 | `dashboard` | Monthly/yearly cost, due-soon, recently added, spec summary | `services`, `pricing` |
 | `settings` | App settings (currencies, due-soon window, theme), account/password change, token management UI, user prefs | `auth`, `pricing` |
 | `api` | `/api` Bearer-token JSON, **stable JSON contract** (read everything, CRUD servers, pagination) | `services`, `extras` |
-| `data-transfer` | JSON/CSV export; `import` CLI for own JSON, my-idlers JSON/CSV, **previous inventory `.db`** (benchmark data skipped) into SQLite or PG | `services`, `extras` |
+| `data-transfer` | JSON/CSV export; `import` CLI for own JSON, my-idlers JSON/CSV, **previous inventory `.db`** (benchmark, seedbox, shared and reseller rows skipped) into SQLite or PG | `services`, `extras` |
 | `monitoring` | Prometheus instant-query client, live metrics on server detail (cached, singleflight), ping tool | `servers`, `settings` |
 | `public-page` | Optional unauthenticated `/public` server list, cached, invalidated on writes | `servers`, `settings` |
-| `deploy` | Dockerfile (multi-arch), systemd unit, fail2ban config, CI, release; **first PG verification** (deferred until cluster deployment) | all |
+| `deploy` | Multi-arch image, Helm chart (OCI + HTTP repo), CI, release-please, third-party notices; **first PG verification** at cluster deployment ([SPEC-deploy](SPEC-deploy.md)) | `foundation` |
 
 
 ## Build order
 
 ```
 foundation
+  → deploy                         (pulled forward 2026-12-08: every later module ships through CI + image + chart)
   → frontend-shell
     → auth
       → catalogs, pricing            (parallel)
@@ -36,7 +37,6 @@ foundation
           → services
             → extras, dashboard, settings   (parallel)
               → api, data-transfer, monitoring, public-page   (parallel)
-                → deploy
 ```
 
 `pricing` only needs `foundation`, so it can start right after `foundation`.
@@ -55,3 +55,14 @@ foundation
 4. **Dual DB**: one migrations dir per backend (`migrations/sqlite`, `migrations/postgres`),
    portable SQL by default; per-backend queries only where dialects differ. Every repository test runs on both.
 5. **Acceptance**: each module spec has a feature checklist; tests are written from the spec.
+6. **Mobile-first, no overflow** (added 2026-12-08). Applies to `frontend-shell` and every module with UI:
+   - Viewports tested: 320, 360, 390, 768, 1024, 1440 px wide. On every route, at every width,
+     `document.documentElement.scrollWidth <= clientWidth` (no horizontal page scroll) — a Playwright test per route.
+   - Dense lists (servers, services, domains…) become stacked cards below the `md` breakpoint; column
+     choice/resize applies to the desktop table only. Nothing is hidden behind horizontal scrolling.
+   - Long unbroken values (hostnames, IPv6, URLs, tokens) wrap (`overflow-wrap: anywhere`) or truncate with the
+     full value available (tooltip/tap); they never widen their container.
+   - Navigation collapses into a drawer/sheet on small screens; dialogs become full-height sheets.
+   - Touch targets ≥ 44 × 44 px; forms are single-column on mobile with correct `inputmode`/`type`
+     (numeric prices, dates); no hover-only interactions.
+   - Respect safe-area insets and `prefers-reduced-motion`.

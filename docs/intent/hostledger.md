@@ -29,7 +29,8 @@ The owner, tracking a personal inventory of hosting services and comparing how m
      A password changed later in Settings wins; env never overwrites it.
 3. **Data**:
    - `import` command reads the owner's previous SQLite inventory database into either backend;
-     benchmark data is skipped; its `was_promo` flag maps to Promo.
+     benchmark data and seedbox / shared / reseller hosting rows are skipped (reported as counts);
+     its `was_promo` flag maps to Promo.
    - Moving data between SQLite and PG in the new version uses JSON export/restore; no dedicated migration tool.
 4. **Flash** (flash sale): a checkbox right **after** Promo on every service type that has Promo.
    - Flash is a kind of Promo: checking Flash checks Promo; unchecking Promo unchecks Flash.
@@ -41,6 +42,24 @@ The owner, tracking a personal inventory of hosting services and comparing how m
 6. **Initial price** (`initial_price`, first purchase price, to see whether the price went up):
    servers only.
 
+7. **Mobile and responsive** (added 2026-12-08): every page works on phones, tablets and desktops.
+   No content ever overflows the viewport horizontally; layouts adapt instead of shrinking or clipping.
+
+8. **Keep** (added 2026-12-08): servers have a Keep flag (you intend to renew; new servers default to on).
+   The servers page stat row shows Total · Active · **Keep** · Monthly · Yearly · Locations, where
+   Keep = servers that are Active **and** marked Keep. Active − Keep is how many you plan to drop.
+
+9. **Labels, Notes, IPs in the form** (added 2026-12-08): the create and edit pages of every service type
+   include Labels (pick from the labels catalog), Notes and IPs, saved together with the item —
+   no need to create first and attach them afterwards on the detail page.
+
+10. **Service types** (decided 2026-12-08): servers, domains and misc services only.
+    Seedboxes, shared hosting and reseller hosting are removed.
+
+11. **Plan on servers** (added 2026-12-08): an optional text field in the create/edit form and on
+    the detail page — the provider's product name (e.g. "CX22", "RS 2000 G12"). Searchable and available
+    as an optional list column. The CPU model stays in the existing CPU field; no separate field.
+
 ## Success
 
 After importing the owner's existing data, every capability-map feature works on SQLite
@@ -49,6 +68,7 @@ After importing the owner's existing data, every capability-map feature works on
 ## Out of scope
 
 - Benchmark (YABS) ingest, history and comparison
+- Seedboxes, shared hosting and reseller hosting (pages, API, stats, import)
 - Price change history (multiple increases with dates) — deferred
 - OpenBao or any secret-manager integration
 - "Equivalent config" top-up calculations (e.g. per-GB disk adjustment); original price is entered by hand

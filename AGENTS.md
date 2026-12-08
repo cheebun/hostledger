@@ -4,8 +4,7 @@ Instructions for AI-assisted development on this repository.
 
 ## Project Overview
 
-hostledger is a self-hosted inventory of servers, shared/reseller hosting, seedboxes, domains
-and misc services: prices, due dates, exchange-rate conversion, and how much each deal saves
+hostledger is a self-hosted inventory of servers, domains and misc services: prices, due dates, exchange-rate conversion, and how much each deal saves
 (Promo / Flash flags, original price → discount ratio).
 
 One Rust binary (axum + sqlx) serves a JSON `/api` and an embedded React SPA
