@@ -1,4 +1,4 @@
-//! HTTP surface: router, middleware, error envelope, and the dashboard from
+//! HTTP surface: router, middleware, error envelope, `/api/version`, and the dashboard from
 //! `HOSTLEDGER_DASHBOARD_DIR` (SPEC-core-dashboard).
 
 pub mod error;
@@ -12,7 +12,7 @@ use axum::extract::{Request, State};
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use axum::{Router, middleware as mw};
+use axum::{Json, Router, middleware as mw};
 use tower_http::catch_panic::CatchPanicLayer;
 
 use crate::config::Config;
@@ -60,6 +60,7 @@ pub fn router(state: AppState) -> Router {
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/healthz", get(healthz))
+        .route("/api/version", get(version))
         .fallback(fallback)
 }
 
@@ -70,6 +71,11 @@ async fn fallback(State(app): State<AppState>, req: Request) -> Response {
         return AppError::NotFound.into_response();
     }
     spa::serve(app.dashboard.as_deref(), req).await
+}
+
+/// Public (also once `auth` lands): the dashboard checks compatibility before login.
+async fn version() -> Json<serde_json::Value> {
+    Json(serde_json::json!({ "name": "hostledger-core", "version": crate::VERSION }))
 }
 
 /// Outermost first: security headers (so panic 500s get them too), then panic -> 500 JSON.

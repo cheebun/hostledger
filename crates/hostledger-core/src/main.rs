@@ -21,7 +21,7 @@ async fn main() -> ExitCode {
     // Usage errors exit 2 and `--version` exits 0 inside `parse`.
     match Cli::parse().command {
         Some(Command::Version) => {
-            println!("hostledger-core {}", cli::VERSION);
+            println!("hostledger-core {}", hostledger_core::VERSION);
             ExitCode::SUCCESS
         }
         Some(Command::Serve) | None => serve_cmd().await,
