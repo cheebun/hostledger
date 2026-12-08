@@ -182,12 +182,12 @@ version verified, pinned by digest) with files at `/dashboard`, `USER 65532:6553
 packages only + busybox GPL-2.0 notice; smoke split (core alone; core + dashboard); CI builds both × 6 platforms.
 
 **Acceptance criteria:**
-- [ ] Core smoke: `/` 404 hint, `/api/version`, `/healthz`, notices, user, arch, `/data` 0700, DB 0600
-- [ ] Dashboard smoke: files present, user 65532, arch; core with it mounted serves the shell with `'sha256-` CSP
-- [ ] Web notices list only packages in the shipped bundle; licence outside the allow-list fails
+- [x] Core smoke: `/` 404 hint, `/api/version`, `/healthz`, notices, user, arch, `/data` 0700, DB 0600
+- [x] Dashboard smoke: files present, user 65532, arch; core with it mounted serves the shell with `'sha256-` CSP
+- [x] Web notices list only packages in the shipped bundle; licence outside the allow-list fails
 
 **Verification:**
-- [ ] CI image jobs green for both images on 6 platforms
+- [x] CI image jobs green for both images on 6 platforms
 
 **Dependencies:** S2
 **Scope:** M
