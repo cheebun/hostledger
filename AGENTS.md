@@ -7,8 +7,9 @@ Instructions for AI-assisted development on this repository.
 hostledger is a self-hosted inventory of servers, domains and misc services: prices, due dates, exchange-rate conversion, and how much each deal saves
 (Promo / Flash flags, original price → discount ratio).
 
-One Rust binary (axum + sqlx) serves a JSON `/api` and an embedded React SPA
-(TanStack Start in SPA mode). Storage is SQLite or PostgreSQL, chosen at runtime by `DATABASE_URL`.
+One Rust binary, `hostledger-core` (axum + sqlx), serves a JSON `/api`; the React SPA
+(TanStack Start in SPA mode, `dashboard/`) is built separately and served from the directory in
+`HOSTLEDGER_DASHBOARD_DIR` (unset → API only). Storage is SQLite or PostgreSQL, chosen at runtime by `DATABASE_URL`.
 
 Source of truth for scope and decisions: `docs/intent/`, `docs/spec/` (start at
 `docs/spec/capability-map.md`), and the active plan in `tasks/`.
@@ -16,14 +17,14 @@ Source of truth for scope and decisions: `docs/intent/`, `docs/spec/` (start at
 ## Repository Structure
 
 ```
-crates/hostledger/            → the binary + library crate
+crates/hostledger-core/       → the binary + library crate
   src/config.rs               → env / .env loading and validation
   src/db/                     → AnyPool, Backend, DbBool, migrations runner
   src/http/                   → router, middleware, error envelope, SPA serving
   migrations/sqlite/          → SQLite migrations
   migrations/postgres/        → PostgreSQL migrations (same version numbers, lockstep)
   tests/                      → integration tests
-web/                          → TanStack Start SPA (pnpm)
+dashboard/                    → TanStack Start SPA (pnpm)
 charts/hostledger/            → Helm chart
 docs/intent/ docs/spec/       → intent, capability map, module specs, spike notes
 tasks/                        → plan.md + todo.md for the module in progress
@@ -71,7 +72,7 @@ are specified as data contracts in `docs/spec/`.
 
 ## Testing
 
-- Rust unit tests next to the code; integration tests in `crates/hostledger/tests/`.
+- Rust unit tests next to the code; integration tests in `crates/hostledger-core/tests/`.
 - Each test uses its own temporary SQLite file; clean up afterwards.
 - Frontend: vitest; browser checks with Playwright.
 
@@ -81,7 +82,7 @@ are specified as data contracts in `docs/spec/`.
 <type>(<scope>): <description>
 
 type:  feat | fix | refactor | docs | test | ci | chore
-scope: config | db | http | web | chart | ci | repo | <capability-map module id>
+scope: config | db | http | core | dashboard | chart | ci | repo | <capability-map module id>
 ```
 
 ## Parallel Work
@@ -96,7 +97,7 @@ Prefix shell commands with `eval "$(mise env -s zsh)"` so the Rust and Node vers
 in `mise.toml` / `rust-toolchain.toml` are used.
 
 ```bash
-pnpm --dir web install && pnpm --dir web build   # SPA build (must run before cargo build)
+pnpm --dir dashboard install && pnpm --dir dashboard build   # SPA build → dashboard/dist/client
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check

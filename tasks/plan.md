@@ -1,6 +1,7 @@
 # Implementation Plan: deploy
 
-Source spec: [docs/spec/SPEC-deploy.md](../docs/spec/SPEC-deploy.md)
+Source specs: [docs/spec/SPEC-deploy.md](../docs/spec/SPEC-deploy.md) and the delta
+[docs/spec/SPEC-core-dashboard.md](../docs/spec/SPEC-core-dashboard.md) (approved 2026-12-08)
 Previous plan (foundation, complete): see git history of this file before 2026-12-08's deploy plan.
 
 ## Overview
@@ -16,6 +17,8 @@ third-party notices, persistent storage and secrets in the chart.
   locally), so every image/chart task is verified by pushing the branch and reading the workflow run.
   Pushing this branch and opening the PR are part of the approved spec work; merging to `master` waits for
   Checkpoint C.
+- **Split before kind and release.** Tasks 7–11 depend on the final artifact shape, so Phase S runs first;
+  Tasks 1–6 are reused and adapted inside S1–S4. S1 (rename) runs alone because it touches almost every file.
 - **Riskiest first.** Task 1 cross-compiles all 6 targets before anything else is built on the Dockerfile.
 - **One owner per file.** `Dockerfile` and `.github/workflows/ci.yml` are shared across tasks, so the tasks that
   touch them run sequentially. Chart tasks (5–6) touch only `charts/` and `scripts/chart-test.sh` and can run
@@ -39,15 +42,24 @@ third-party notices, persistent storage and secrets in the chart.
 ### Phase 2: Chart
 - [ ] Task 5: Chart core (Deployment, PVC, Service, SQLite/PG modes)
 - [ ] Task 6: Chart optional resources + `scripts/chart-test.sh`
-- [ ] Task 7: CI `chart` job with kind install and restart-keeps-data
+- [x] Task 7: CI `chart` job with kind install and restart-keeps-data
+
+### Phase S: core / dashboard split (inserted 2026-12-08, before Task 7)
+- [x] Task S1: Rename to hostledger-core / dashboard
+- [x] Task S2: Core serves the dashboard from `HOSTLEDGER_DASHBOARD_DIR`; `/api/version`
+- [x] Task S3: Two images (core, busybox dashboard), split smoke and notices
+- [x] Task S4: Chart installs both (init container)
+
+### Checkpoint S: split
+- [ ] CI green, owner review
 
 ### Checkpoint B: chart
 - [ ] CI green on all three jobs
 
 ### Phase 3: Release
-- [ ] Task 8: Spike — release-please config proven by dry run
-- [ ] Task 9: `release.yml` (image push, manifest, chart OCI + HTTP)
-- [ ] Task 10: README "Run with Docker" / "Install with Helm"
+- [x] Task 8: Spike — release-please config proven by dry run
+- [x] Task 9: `release.yml` (image push, manifest, chart OCI + HTTP)
+- [x] Task 10: README "Run with Docker" / "Install with Helm"
 
 ### Checkpoint C: merge
 - [ ] Human review, merge PR to `master`, CI green on `master`, release PR opened by release-please
