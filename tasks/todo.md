@@ -15,13 +15,13 @@ in a trailing comment), no `latest` tags, no secrets in any file.
 cross-compilation for `libsqlite3-sys` (bundled) and `ring`.
 
 **Acceptance criteria:**
-- [ ] All 6 platforms build: amd64, arm64, arm/v7, riscv64, ppc64le, s390x
-- [ ] Runtime image is distroless `cc-debian13:nonroot`, `USER 65532:65532`, `/data` owned 65532 mode 0700, env and labels per spec
-- [ ] `HOSTLEDGER_VERSION` build arg reaches the binary
+- [x] All 6 platforms build: amd64, arm64, arm/v7, riscv64, ppc64le, s390x
+- [x] Runtime image is distroless `cc-debian13:nonroot`, `USER 65532:65532`, `/data` owned 65532 mode 0700, env and labels per spec
+- [x] `HOSTLEDGER_VERSION` build arg reaches the binary
 
 **Verification:**
-- [ ] CI `image` job green for all 6 platforms on the `deploy` branch
-- [ ] If any platform still fails after 2 approaches: stop, report the error, ask the owner (spec Open Question 3)
+- [x] CI `image` job green for all 6 platforms on the `deploy` branch
+- [x] If any platform still fails after 2 approaches: stop, report the error, ask the owner (spec Open Question 3)
 
 **Dependencies:** None
 **Files:** `Dockerfile`, `.dockerignore`, `.github/workflows/ci.yml`
