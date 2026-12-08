@@ -2,6 +2,7 @@
 
 use std::fmt;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 
 use url::Url;
 
@@ -16,6 +17,8 @@ pub struct Config {
     pub behind_tls_proxy: bool,
     pub admin_email: String,
     pub admin_password: Option<String>,
+    /// Only parsed here; `AppState::new` checks its contents.
+    pub dashboard_dir: Option<PathBuf>,
 }
 
 /// Messages never echo `DATABASE_URL` or any password.
@@ -125,6 +128,7 @@ impl Config {
             ),
             admin_email,
             admin_password,
+            dashboard_dir: get("HOSTLEDGER_DASHBOARD_DIR").map(PathBuf::from),
         })
     }
 }
@@ -147,6 +151,7 @@ impl fmt::Debug for Config {
                 "admin_password",
                 &self.admin_password.as_ref().map(|_| "***"),
             )
+            .field("dashboard_dir", &self.dashboard_dir)
             .finish()
     }
 }
@@ -172,6 +177,7 @@ mod tests {
         assert!(!c.behind_tls_proxy);
         assert_eq!(c.admin_email, "admin@localhost");
         assert!(c.admin_password.is_none());
+        assert!(c.dashboard_dir.is_none());
     }
 
     #[test]
@@ -180,10 +186,18 @@ mod tests {
             ("DATABASE_URL", ""),
             ("HOSTLEDGER_ADDR", ""),
             ("HOSTLEDGER_ADMIN_PASSWORD", ""),
+            ("HOSTLEDGER_DASHBOARD_DIR", ""),
         ])
         .unwrap();
         assert_eq!(c.database_url, DEFAULT_DATABASE_URL);
         assert!(c.admin_password.is_none());
+        assert!(c.dashboard_dir.is_none());
+    }
+
+    #[test]
+    fn dashboard_dir_is_parsed_not_checked() {
+        let c = load(&[("HOSTLEDGER_DASHBOARD_DIR", "/does/not/exist")]).unwrap();
+        assert_eq!(c.dashboard_dir, Some(PathBuf::from("/does/not/exist")));
     }
 
     #[test]

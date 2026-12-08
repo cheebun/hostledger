@@ -7,9 +7,9 @@ use std::time::Duration;
 use anyhow::Context;
 use clap::Parser;
 use cli::{Cli, Command};
-use hostledger::config::Config;
-use hostledger::db::Db;
-use hostledger::http::{self, AppState};
+use hostledger_core::config::Config;
+use hostledger_core::db::Db;
+use hostledger_core::http::{self, AppState};
 use tokio::signal::unix::{SignalKind, signal};
 use tracing_subscriber::EnvFilter;
 
@@ -21,7 +21,7 @@ async fn main() -> ExitCode {
     // Usage errors exit 2 and `--version` exits 0 inside `parse`.
     match Cli::parse().command {
         Some(Command::Version) => {
-            println!("hostledger {}", cli::VERSION);
+            println!("hostledger-core {}", hostledger_core::VERSION);
             ExitCode::SUCCESS
         }
         Some(Command::Serve) | None => serve_cmd().await,
@@ -63,8 +63,8 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
 
 async fn serve(db: Db, cfg: Config) -> anyhow::Result<()> {
     let addr = cfg.addr;
-    // Before migrating: a binary without a usable web build must not touch the DB.
-    let state = AppState::new(db.clone(), Arc::new(cfg)).context("loading embedded web build")?;
+    // Before migrating: a bad HOSTLEDGER_DASHBOARD_DIR must not touch the DB.
+    let state = AppState::new(db.clone(), Arc::new(cfg)).context("loading the dashboard")?;
     db.migrate().await.context("running migrations")?;
     let mut term = signal(SignalKind::terminate()).context("installing SIGTERM handler")?;
     let listener = tokio::net::TcpListener::bind(addr)

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/hostledger"]
+members = ["crates/hostledger-core"]
 
 [workspace.package]
 edition = "2024"

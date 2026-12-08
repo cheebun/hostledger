@@ -1,6 +1,6 @@
 // Post-build step: writes dist/client/csp-script-hashes.txt, one 'sha256-…' CSP token per inline
 // <script> in the SPA shell. The Rust server embeds dist/client/ and appends these tokens to script-src
-// (crates/hostledger/src/http/spa.rs). The shell's dehydration script changes on every build, so the
+// (crates/hostledger-core/src/http/spa.rs). The shell's dehydration script changes on every build, so the
 // hashes must come from this exact artifact and can never be hardcoded.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
