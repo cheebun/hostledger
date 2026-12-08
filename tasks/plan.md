@@ -46,7 +46,7 @@ third-party notices, persistent storage and secrets in the chart.
 
 ### Phase S: core / dashboard split (inserted 2026-12-08, before Task 7)
 - [x] Task S1: Rename to hostledger-core / dashboard
-- [ ] Task S2: Core serves the dashboard from `HOSTLEDGER_DASHBOARD_DIR`; `/api/version`
+- [x] Task S2: Core serves the dashboard from `HOSTLEDGER_DASHBOARD_DIR`; `/api/version`
 - [ ] Task S3: Two images (core, busybox dashboard), split smoke and notices
 - [ ] Task S4: Chart installs both (init container)
 

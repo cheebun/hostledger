@@ -163,12 +163,12 @@ validation of `_shell.html` + `csp-script-hashes.txt`; 404 hint when unset; `GET
 `make run` sets the variable. Tests first (spec Success Criteria 1–3, 6).
 
 **Acceptance criteria:**
-- [ ] Unset: `/` → 404 hint, CSP = `BASE_CSP`; set: every existing SPA test passes against a temp dir
-- [ ] Missing shell / bad hashes → startup error naming the variable; traversal (plain and percent-encoded) never leaves the dir; hashes file not served
-- [ ] `/api/version` → `{"name":"hostledger-core","version":...}`; no `rust-embed` in `Cargo.lock`; `cargo test` needs no `dashboard/dist`
+- [x] Unset: `/` → 404 hint, CSP = `BASE_CSP`; set: every existing SPA test passes against a temp dir
+- [x] Missing shell / bad hashes → startup error naming the variable; traversal (plain and percent-encoded) never leaves the dir; hashes file not served
+- [x] `/api/version` → `{"name":"hostledger-core","version":...}`; no `rust-embed` in `Cargo.lock`; `cargo test` needs no `dashboard/dist`
 
 **Verification:**
-- [ ] `make test && make lint`; CI rust job green
+- [x] `make test && make lint`; CI rust job green
 
 **Dependencies:** S1
 **Scope:** M
