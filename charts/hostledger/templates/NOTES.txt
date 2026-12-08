@@ -1,0 +1,30 @@
+{{- $name := include "hostledger.fullname" . }}
+{{- if .Values.httpRoute.enabled }}
+Exposed via HTTPRoute {{ $name }}{{ with .Values.httpRoute.hostnames }} for {{ join ", " . }}{{ end }}.
+{{- else if .Values.ingress.enabled }}
+Exposed via Ingress {{ $name }}.
+{{- end }}
+
+Reach the service directly:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ $name }} 8080:{{ .Values.service.port }}
+  open http://127.0.0.1:8080/
+
+Admin login: {{ .Values.admin.email }}
+{{- if .Values.admin.existingSecret }}
+  Password: key "{{ .Values.admin.existingSecretKey }}" of Secret "{{ .Values.admin.existingSecret }}" (used on first run only).
+{{- else }}
+  Password: generated on first start; see the hostledger logs on first start:
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ $name }}
+{{- end }}
+{{- if include "hostledger.sqlite" . }}
+
+Storage: SQLite at /data/hostledger.db{{ if not .Values.persistence.enabled }} on an emptyDir (data is lost when the pod goes away){{ end }}.
+SQLite runs a single replica with the Recreate strategy; set database.existingSecret (PostgreSQL) to scale out.
+{{- else }}
+
+Storage: PostgreSQL, DATABASE_URL from Secret "{{ .Values.database.existingSecret }}".
+{{- end }}
+{{- if not .Values.behindTlsProxy }}
+
+Behind a TLS Ingress/Gateway, set behindTlsProxy=true (Secure cookies, HSTS).
+{{- end }}
