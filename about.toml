@@ -1,0 +1,30 @@
+# Licences accepted for third-party code shipped in the images. Anything else fails the build.
+# dashboard/scripts/web-notices.mjs reads this same list for the packages in the client bundle.
+# Needed by: MIT (most crates, every bundled web package), Apache-2.0 (ring, ryu, sync_wrapper),
+# ISC (ring, rustls-webpki, untrusted), BSD-3-Clause (matchit, subtle), Zlib (foldhash),
+# Unicode-3.0 (icu_*, unicode-ident, zerovec, ...), CDLA-Permissive-2.0 (webpki-roots).
+accepted = [
+    "MIT",
+    "Apache-2.0",
+    "ISC",
+    "BSD-3-Clause",
+    "Zlib",
+    "Unicode-3.0",
+    "CDLA-Permissive-2.0",
+]
+# The six image platforms; platform-specific crates for other targets are left out.
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "armv7-unknown-linux-gnueabihf",
+    "riscv64gc-unknown-linux-gnu",
+    "powerpc64le-unknown-linux-gnu",
+    "s390x-unknown-linux-gnu",
+]
+# Only code linked into the release binary.
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+
+# hostledger-core itself (publish = false) is covered by /usr/share/doc/hostledger-core/LICENSE.
+[private]
+ignore = true

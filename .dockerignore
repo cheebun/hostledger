@@ -1,0 +1,13 @@
+target
+.git
+.github
+dashboard/node_modules
+dashboard/dist
+docs
+tasks
+data
+legacy-go
+.env*
+!.env.example
+**/*.db*
+dashboard/Dockerfile
