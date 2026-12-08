@@ -33,5 +33,6 @@
       "package-name": "hostledger-dashboard",
       "release-type": "node"
     }
-  }
+  },
+  "last-release-sha": "5f0ef1e907e91eabcc2af13a9a0207e23321ee6e"
 }
