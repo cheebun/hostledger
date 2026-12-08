@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Smoke-test a hostledger image for one platform.
+# Usage: scripts/smoke.sh <image> <platform> [version]
+# Without [version], only the "hostledger " prefix of the version output is checked.
+set -euo pipefail
+
+if [[ $# -lt 2 || $# -gt 3 ]]; then
+  echo "usage: $0 <image> <platform> [version]" >&2
+  exit 2
+fi
+image=$1
+platform=$2
+want_version=${3:-}
+
+name=hostledger-smoke-$$
+volume=hostledger-smoke-$$
+tmp=$(mktemp -d)
+
+cleanup() {
+  status=$?
+  if [[ $status -ne 0 ]]; then
+    echo "--- container logs ($name) ---" >&2
+    docker logs "$name" >&2 || true
+  fi
+  docker rm -f "$name" >/dev/null 2>&1 || true
+  docker volume rm -f "$volume" >/dev/null 2>&1 || true
+  rm -rf "$tmp"
+  exit "$status"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
+
+# Image metadata: non-root user and the platform that was asked for.
+user=$(docker image inspect "$image" --format '{{.Config.User}}')
+[[ $user == 65532:65532 ]] || fail "image user is '$user', want 65532:65532"
+got_platform=$(docker image inspect "$image" --format '{{.Os}}/{{.Architecture}}{{with .Variant}}/{{.}}{{end}}')
+# arm64 images may carry the implicit v8 variant.
+[[ ${got_platform%/v8} == "$platform" ]] || fail "image platform is '$got_platform', want '$platform'"
+echo "ok: user $user, platform $got_platform"
+
+version=$(docker run --rm --platform "$platform" "$image" version)
+if [[ -n $want_version ]]; then
+  [[ $version == "hostledger $want_version" ]] || fail "version output '$version', want 'hostledger $want_version'"
+else
+  [[ $version == "hostledger "?* ]] || fail "version output '$version', want 'hostledger <version>'"
+fi
+echo "ok: $version"
+
+docker volume create "$volume" >/dev/null
+docker run -d --name "$name" --platform "$platform" \
+  --read-only --tmpfs /tmp \
+  -v "$volume:/data" \
+  -p 127.0.0.1::8080 \
+  "$image" >/dev/null
+hostport=$(docker port "$name" 8080/tcp | head -n1)
+base=http://$hostport
+echo "container $name listening on $base"
+
+# Emulated platforms start slowly under QEMU.
+deadline=$((SECONDS + 120))
+until curl -fsS --max-time 2 "$base/healthz" >/dev/null 2>&1; do
+  [[ $(docker inspect -f '{{.State.Running}}' "$name") == true ]] || fail "container exited before /healthz answered"
+  ((SECONDS < deadline)) || fail "/healthz not ready after 120 s"
+  sleep 2
+done
+
+health=$(curl -fsS --max-time 5 "$base/healthz")
+[[ $health == ok ]] || fail "/healthz body '$health', want 'ok'"
+echo "ok: /healthz"
+
+curl -fsS --max-time 10 -D "$tmp/root.headers" -o "$tmp/root.html" "$base/"
+grep -qF '<title>hostledger</title>' "$tmp/root.html" || fail "/ does not contain <title>hostledger</title>"
+csp=$(grep -i '^content-security-policy:' "$tmp/root.headers" || true)
+[[ $csp == *"'sha256-"* ]] || fail "CSP header lacks a 'sha256- source: '$csp'"
+echo "ok: / shell and CSP"
+
+code=$(curl -sS --max-time 10 -o "$tmp/nope.json" -w '%{http_code}' "$base/api/nope")
+[[ $code == 404 ]] || fail "/api/nope status $code, want 404"
+jq -e '.error | type == "string"' "$tmp/nope.json" >/dev/null || fail "/api/nope body is not a JSON error: $(cat "$tmp/nope.json")"
+echo "ok: /api/nope 404 JSON"
+
+# Distroless has no shell; read modes from the tar stream docker cp produces.
+docker cp "$name:/data" - | tar -tvf - >"$tmp/data.list"
+mode_of() { awk -v p="$1" '$NF == p { print $1 }' "$tmp/data.list"; }
+dir_mode=$(mode_of data/)
+db_mode=$(mode_of data/hostledger.db)
+[[ $dir_mode == drwx------ ]] || fail "/data mode '$dir_mode', want drwx------ (0700)"
+[[ $db_mode == -rw------- ]] || fail "/data/hostledger.db mode '$db_mode', want -rw------- (0600)"
+echo "ok: /data 0700, hostledger.db 0600"
+
+echo "smoke passed: $image ($platform)"

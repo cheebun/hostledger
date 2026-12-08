@@ -44,14 +44,7 @@ jobs:
             HOSTLEDGER_REVISION=${{ github.sha }}
           cache-from: type=gha,scope=${{ steps.scope.outputs.scope }}
           cache-to: type=gha,scope=${{ steps.scope.outputs.scope }},mode=max
-      # shortcut: minimal image checks until scripts/smoke.sh lands (Task 2).
-      - name: Inspect
-        run: |
-          set -euo pipefail
-          docker image inspect hostledger:ci \
-            --format 'platform={{.Os}}/{{.Architecture}}{{with .Variant}}/{{.}}{{end}} user={{.Config.User}}'
-          version=$(docker run --rm --platform "$PLATFORM" hostledger:ci version)
-          echo "$version"
-          [[ $version == "hostledger 0.0.0-ci" ]] || { echo "unexpected version output: '$version'" >&2; exit 1; }
+      - name: Smoke
+        run: scripts/smoke.sh hostledger:ci "$PLATFORM" 0.0.0-ci
         env:
           PLATFORM: ${{ matrix.platform }}
