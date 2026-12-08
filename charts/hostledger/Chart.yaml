@@ -2,8 +2,8 @@ apiVersion: v2
 name: hostledger
 description: Self-hosted inventory of servers, hosting, domains and services with prices, due dates and deal savings.
 type: application
-version: 0.0.0 # x-release-please-version
-appVersion: "0.0.0" # x-release-please-version
+version: 0.1.1 # x-release-please-version
+appVersion: "0.1.1" # x-release-please-version
 home: https://github.com/cheebun/hostledger
 sources:
   - https://github.com/cheebun/hostledger
