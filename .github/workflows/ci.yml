@@ -1,0 +1,177 @@
+name: ci
+
+on:
+  push:
+    branches: [master, deploy]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Installs the pnpm version pinned by "packageManager".
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: dashboard/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: mise.toml
+          cache: pnpm
+          cache-dependency-path: dashboard/pnpm-lock.yaml
+      - run: pnpm --dir dashboard install --frozen-lockfile
+      # Cargo no longer needs the dashboard build; this keeps the dashboard build itself checked.
+      - run: pnpm --dir dashboard build
+      # rustup on the runner installs the toolchain pinned in rust-toolchain.toml.
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: pnpm --dir dashboard exec tsc --noEmit
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - linux/amd64
+          - linux/arm64
+          - linux/arm/v7
+          - linux/riscv64
+          - linux/ppc64le
+          - linux/s390x
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - id: scope
+        run: echo "scope=${PLATFORM//\//-}" >> "$GITHUB_OUTPUT"
+        env:
+          PLATFORM: ${{ matrix.platform }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          load: true
+          push: false
+          tags: hostledger-core:ci
+          build-args: |
+            HOSTLEDGER_VERSION=0.0.0-ci
+            HOSTLEDGER_REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=core-${{ steps.scope.outputs.scope }}
+          cache-to: type=gha,scope=core-${{ steps.scope.outputs.scope }},mode=max
+      - name: Smoke
+        run: scripts/smoke.sh hostledger-core:ci "$PLATFORM" 0.0.0-ci
+        env:
+          PLATFORM: ${{ matrix.platform }}
+
+  # Dashboard image, then core serving it from a volume the dashboard's default command filled (as the chart does).
+  dashboard-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - linux/amd64
+          - linux/arm64
+          - linux/arm/v7
+          - linux/riscv64
+          - linux/ppc64le
+          - linux/s390x
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - id: scope
+        run: echo "scope=${PLATFORM//\//-}" >> "$GITHUB_OUTPUT"
+        env:
+          PLATFORM: ${{ matrix.platform }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: dashboard/Dockerfile
+          platforms: ${{ matrix.platform }}
+          load: true
+          push: false
+          tags: hostledger-dashboard:ci
+          build-args: |
+            HOSTLEDGER_VERSION=0.0.0-ci
+            HOSTLEDGER_REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=dashboard-${{ steps.scope.outputs.scope }}
+          cache-to: type=gha,scope=dashboard-${{ steps.scope.outputs.scope }},mode=max
+      # Reads the core cache only; the image job owns writing it.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          load: true
+          push: false
+          tags: hostledger-core:ci
+          build-args: |
+            HOSTLEDGER_VERSION=0.0.0-ci
+            HOSTLEDGER_REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=core-${{ steps.scope.outputs.scope }}
+      - name: Smoke
+        run: scripts/smoke-dashboard.sh hostledger-dashboard:ci hostledger-core:ci "$PLATFORM"
+        env:
+          PLATFORM: ${{ matrix.platform }}
+
+  # Render assertions, then a kind install of both amd64 images with persistence, and a restart that must keep the DB.
+  chart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - name: Lint
+        run: helm lint --strict charts/hostledger --set dashboard.image.tag=ci
+      - name: Render assertions
+        run: scripts/chart-test.sh
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Both builds read the image jobs' amd64 caches; those jobs own writing them.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: hostledger-core:ci
+          build-args: |
+            HOSTLEDGER_VERSION=0.0.0-ci
+            HOSTLEDGER_REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=core-linux-amd64
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: dashboard/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: hostledger-dashboard:ci
+          build-args: |
+            HOSTLEDGER_VERSION=0.0.0-ci
+            HOSTLEDGER_REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=dashboard-linux-amd64
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.33.0
+          node_image: kindest/node:v1.37.0
+          cluster_name: hostledger-ci
+      - name: Install, probe, restart
+        run: scripts/kind-test.sh hostledger-ci hostledger-core:ci hostledger-dashboard:ci

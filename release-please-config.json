@@ -1,0 +1,37 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/v17.12.0/schemas/config.json",
+  "include-component-in-tag": true,
+  "separate-pull-requests": false,
+  "initial-version": "0.1.0",
+  "packages": {
+    ".": {
+      "component": "core",
+      "package-name": "hostledger-core",
+      "release-type": "simple",
+      "exclude-paths": [
+        "dashboard"
+      ],
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "crates/hostledger-core/Cargo.toml",
+          "jsonpath": "$.package.version"
+        },
+        {
+          "type": "toml",
+          "path": "Cargo.lock",
+          "jsonpath": "$.package[?(@.name.value==='hostledger-core')].version"
+        },
+        {
+          "type": "generic",
+          "path": "charts/hostledger/Chart.yaml"
+        }
+      ]
+    },
+    "dashboard": {
+      "component": "dashboard",
+      "package-name": "hostledger-dashboard",
+      "release-type": "node"
+    }
+  }
+}
