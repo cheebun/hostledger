@@ -1,8 +1,8 @@
-# Licences accepted for third-party code shipped in the image. Anything else fails the build.
-# dashboard/scripts/web-notices.mjs reads this same list for the web dependencies.
-# Rust graph: MIT, Apache-2.0, ISC, BSD-3-Clause, Zlib, Unicode-3.0, CDLA-Permissive-2.0.
-# Web prod graph adds: MPL-2.0 (lightningcss), Python-2.0 (argparse), CC-BY-4.0 (caniuse-lite),
-# Unlicense (isbot).
+# Licences accepted for third-party code shipped in the images. Anything else fails the build.
+# dashboard/scripts/web-notices.mjs reads this same list for the packages in the client bundle.
+# Needed by: MIT (most crates, every bundled web package), Apache-2.0 (ring, ryu, sync_wrapper),
+# ISC (ring, rustls-webpki, untrusted), BSD-3-Clause (matchit, subtle), Zlib (foldhash),
+# Unicode-3.0 (icu_*, unicode-ident, zerovec, ...), CDLA-Permissive-2.0 (webpki-roots).
 accepted = [
     "MIT",
     "Apache-2.0",
@@ -11,10 +11,6 @@ accepted = [
     "Zlib",
     "Unicode-3.0",
     "CDLA-Permissive-2.0",
-    "MPL-2.0",
-    "Python-2.0",
-    "CC-BY-4.0",
-    "Unlicense",
 ]
 # The six image platforms; platform-specific crates for other targets are left out.
 targets = [
@@ -29,6 +25,6 @@ targets = [
 ignore-build-dependencies = true
 ignore-dev-dependencies = true
 
-# hostledger-core itself (publish = false) is covered by /usr/share/doc/hostledger/LICENSE.
+# hostledger-core itself (publish = false) is covered by /usr/share/doc/hostledger-core/LICENSE.
 [private]
 ignore = true
