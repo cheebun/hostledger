@@ -1,0 +1,12 @@
+target
+.git
+.github
+web/node_modules
+web/dist
+docs
+tasks
+data
+legacy-go
+.env*
+!.env.example
+**/*.db*

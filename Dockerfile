@@ -1,0 +1,78 @@
+# syntax=docker/dockerfile:1
+
+# Base images are pinned by tag, not digest, so upstream security fixes arrive on rebuild.
+
+# The SPA output is platform-independent: build it once, natively.
+FROM --platform=$BUILDPLATFORM node:26.14.0-trixie-slim AS web
+# Node 25+ no longer bundles corepack, so pnpm comes from npm at the pinned version.
+RUN npm install -g pnpm@12.26.0
+WORKDIR /app/web
+COPY web/package.json web/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY web/ ./
+RUN pnpm build
+
+# Cross-compile on the build host; rustc under QEMU is far too slow.
+FROM --platform=$BUILDPLATFORM rust:1.100.1-slim-trixie AS build
+ARG TARGETPLATFORM
+WORKDIR /app
+
+# Toolchain and C cross compilers first, so they stay cached across source changes.
+# libsqlite3-sys (bundled) and ring compile C, so the target needs a gcc and ar, not just a linker.
+COPY rust-toolchain.toml ./
+RUN set -eu; \
+    case "$TARGETPLATFORM" in \
+      linux/amd64)   t=x86_64-unknown-linux-gnu;      deb=amd64;   gnu=x86_64-linux-gnu ;; \
+      linux/arm64)   t=aarch64-unknown-linux-gnu;     deb=arm64;   gnu=aarch64-linux-gnu ;; \
+      linux/arm/v7)  t=armv7-unknown-linux-gnueabihf; deb=armhf;   gnu=arm-linux-gnueabihf ;; \
+      linux/riscv64) t=riscv64gc-unknown-linux-gnu;   deb=riscv64; gnu=riscv64-linux-gnu ;; \
+      linux/ppc64le) t=powerpc64le-unknown-linux-gnu; deb=ppc64el; gnu=powerpc64le-linux-gnu ;; \
+      linux/s390x)   t=s390x-unknown-linux-gnu;       deb=s390x;   gnu=s390x-linux-gnu ;; \
+      *) echo "unsupported TARGETPLATFORM: $TARGETPLATFORM" >&2; exit 1 ;; \
+    esac; \
+    rustup target add "$t"; \
+    if [ "$t" = "$(rustc -vV | sed -n 's/^host: //p')" ]; then \
+      cc=gcc; ar=ar; \
+    else \
+      apt-get update; \
+      # Debian package names use '-' where the gcc triple has '_' (x86_64 -> x86-64).
+      apt-get install -y --no-install-recommends "gcc-$(echo "$gnu" | tr _ -)" "libc6-dev-$deb-cross"; \
+      rm -rf /var/lib/apt/lists/*; \
+      cc="$gnu-gcc"; ar="$gnu-ar"; \
+    fi; \
+    echo "$t $cc $ar" > /target
+
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+# rust-embed reads ../../web/dist/client/ relative to the crate at compile time.
+COPY --from=web /app/web/dist/client ./web/dist/client
+ARG HOSTLEDGER_VERSION=dev
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    --mount=type=cache,target=/app/target \
+    set -eu; \
+    read -r t cc ar < /target; \
+    tu=$(echo "$t" | tr - _); \
+    export "CC_$tu=$cc" "AR_$tu=$ar" "CARGO_TARGET_$(echo "$tu" | tr a-z A-Z)_LINKER=$cc"; \
+    HOSTLEDGER_VERSION="$HOSTLEDGER_VERSION" cargo build --release --locked --target "$t"; \
+    # target/ is a cache mount and vanishes after this RUN, so copy the binary out.
+    install -D "target/$t/release/hostledger" /out/hostledger; \
+    install -d -m 0700 -o 65532 -g 65532 /out/data
+
+# Same Debian 13 glibc as the builder, so no GLIBC version mismatch at startup.
+FROM gcr.io/distroless/cc-debian13:nonroot AS runtime
+ARG HOSTLEDGER_VERSION=dev
+ARG HOSTLEDGER_REVISION=unknown
+LABEL org.opencontainers.image.title="hostledger" \
+      org.opencontainers.image.source="https://github.com/cheebun/hostledger" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="$HOSTLEDGER_VERSION" \
+      org.opencontainers.image.revision="$HOSTLEDGER_REVISION"
+COPY --from=build /out/hostledger /usr/local/bin/hostledger
+COPY --from=build --chown=65532:65532 /out/data /data
+COPY LICENSE /usr/share/doc/hostledger/LICENSE
+USER 65532:65532
+EXPOSE 8080
+ENV HOSTLEDGER_ADDR=[::]:8080 \
+    DATABASE_URL=sqlite:///data/hostledger.db
+ENTRYPOINT ["/usr/local/bin/hostledger"]
