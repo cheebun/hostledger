@@ -8,8 +8,8 @@ spec `docs/spec/SPEC-<module-id>.md`, written in build order.
 
 | Module id | Responsibility | Depends on |
 |---|---|---|
-| `foundation` | Cargo/pnpm workspace, `.env` config, dual SQLite/PG pool + migrations, error model, `/healthz`, CLI skeleton (`version`), embedded SPA, security headers | — |
-| `frontend-shell` | TanStack Start app, responsive layout/nav (mobile drawer, no-overflow test harness), coss ui + Tailwind v4 theme (dark/light, accent), TanStack Query client, Zod API schemas, auth-gated routes | `foundation` |
+| `foundation` | Cargo/pnpm workspace, `.env` config, dual SQLite/PG pool + migrations, error model, `/healthz`, CLI skeleton (`version`), dashboard served from `HOSTLEDGER_DASHBOARD_DIR` + `/api/version` ([SPEC-core-dashboard](SPEC-core-dashboard.md)), security headers | — |
+| `frontend-shell` | hostledger-dashboard (TanStack Start SPA), core-version compatibility banner, responsive layout/nav (mobile drawer, no-overflow test harness), coss ui + Tailwind v4 theme (dark/light, accent), TanStack Query client, Zod API schemas, auth-gated routes | `foundation` |
 | `auth` | Users, login/logout, sessions, CSRF, login log + throttling, fail2ban-compatible log line, first-run admin from `HOSTLEDGER_ADMIN_EMAIL`/`HOSTLEDGER_ADMIN_PASSWORD`, `passwd` CLI, API tokens | `foundation`, `frontend-shell` |
 | `catalogs` | Providers, locations, OS, labels CRUD with in-use guards | `auth` |
 | `pricing` | Currencies, exchange-rate fetch, term annualization, conversion, due-date rollover, **original price + discount ratio + yearly savings**, `initial_price` (servers) | `foundation` |
@@ -17,12 +17,12 @@ spec `docs/spec/SPEC-<module-id>.md`, written in build order.
 | `services` | Domains and misc services (no seedboxes, shared or reseller hosting) — same pattern as `servers`, **Promo + Flash** where Promo exists, **Labels / Notes / IPs in the create/edit form** | `servers` |
 | `extras` | IP whois (via ipwho.is), DNS records, attached to every service | `services` |
 | `dashboard` | Monthly/yearly cost, due-soon, recently added, spec summary | `services`, `pricing` |
-| `settings` | App settings (currencies, due-soon window, theme), account/password change, token management UI, user prefs | `auth`, `pricing` |
+| `settings` | App settings (currencies, due-soon window, theme), account/password change, token management UI, user prefs; **no** About & licensing section | `auth`, `pricing` |
 | `api` | `/api` Bearer-token JSON, **stable JSON contract** (read everything, CRUD servers, pagination) | `services`, `extras` |
 | `data-transfer` | JSON/CSV export; `import` CLI for own JSON, my-idlers JSON/CSV, **previous inventory `.db`** (benchmark, seedbox, shared and reseller rows skipped) into SQLite or PG | `services`, `extras` |
 | `monitoring` | Prometheus instant-query client, live metrics on server detail (cached, singleflight), ping tool | `servers`, `settings` |
 | `public-page` | Optional unauthenticated `/public` server list, cached, invalidated on writes | `servers`, `settings` |
-| `deploy` | Multi-arch image, Helm chart (OCI + HTTP repo), CI, release-please, third-party notices; **first PG verification** at cluster deployment ([SPEC-deploy](SPEC-deploy.md)) | `foundation` |
+| `deploy` | Multi-arch core + dashboard images, Helm chart (OCI + HTTP repo), CI, release-please, third-party notices; **first PG verification** at cluster deployment ([SPEC-deploy](SPEC-deploy.md)) | `foundation` |
 
 
 ## Build order

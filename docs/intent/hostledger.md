@@ -69,6 +69,8 @@ After importing the owner's existing data, every capability-map feature works on
 
 - Benchmark (YABS) ingest, history and comparison
 - Seedboxes, shared hosting and reseller hosting (pages, API, stats, import)
+- An "About & licensing" section in Settings, and License / Third-party notices / Source links on the
+  login page (removed 2026-12-08); licence and notices ship as files with the source, images and Releases only
 - Price change history (multiple increases with dates) — deferred
 - OpenBao or any secret-manager integration
 - "Equivalent config" top-up calculations (e.g. per-GB disk adjustment); original price is entered by hand
