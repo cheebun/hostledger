@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Smoke-test a hostledger image for one platform.
+# Smoke-test a hostledger-core image (no dashboard mounted) for one platform.
 # Usage: scripts/smoke.sh <image> <platform> [version]
-# Without [version], only the "hostledger-core " prefix of the version output is checked.
+# Without [version], only the "hostledger-core " prefix of the version output (and a non-empty
+# /api/version) is checked.
 set -euo pipefail
 
 if [[ $# -lt 2 || $# -gt 3 ]]; then
@@ -33,6 +34,9 @@ fail() {
   echo "FAIL: $*" >&2
   exit 1
 }
+
+# SPEC-foundation base policy; without a dashboard core sends it unchanged.
+base_csp="default-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'"
 
 # Image metadata: non-root user and the platform that was asked for.
 user=$(docker image inspect "$image" --format '{{.Config.User}}')
@@ -72,11 +76,24 @@ health=$(curl -fsS --max-time 5 "$base/healthz")
 [[ $health == ok ]] || fail "/healthz body '$health', want 'ok'"
 echo "ok: /healthz"
 
-curl -fsS --max-time 10 -D "$tmp/root.headers" -o "$tmp/root.html" "$base/"
-grep -qF '<title>hostledger</title>' "$tmp/root.html" || fail "/ does not contain <title>hostledger</title>"
-csp=$(grep -i '^content-security-policy:' "$tmp/root.headers" || true)
-[[ $csp == *"'sha256-"* ]] || fail "CSP header lacks a 'sha256- source: '$csp'"
-echo "ok: / shell and CSP"
+code=$(curl -sS --max-time 10 -D "$tmp/root.headers" -o "$tmp/root.txt" -w '%{http_code}' "$base/")
+[[ $code == 404 ]] || fail "/ status $code, want 404 (no dashboard configured)"
+[[ $(cat "$tmp/root.txt") == "UI not configured: set HOSTLEDGER_DASHBOARD_DIR" ]] ||
+  fail "/ body '$(cat "$tmp/root.txt")', want the HOSTLEDGER_DASHBOARD_DIR hint"
+csp=$(sed -n 's/^[Cc]ontent-[Ss]ecurity-[Pp]olicy: //p' "$tmp/root.headers" | tr -d '\r')
+[[ $csp == "$base_csp" ]] || fail "CSP '$csp', want the base policy"
+[[ $csp != *sha256* ]] || fail "CSP has script hashes without a dashboard: '$csp'"
+echo "ok: / 404 hint, base CSP"
+
+curl -fsS --max-time 10 -D "$tmp/version.headers" -o "$tmp/version.json" "$base/api/version"
+grep -qi '^content-type: application/json' "$tmp/version.headers" || fail "/api/version is not application/json"
+jq -e '.name == "hostledger-core" and (.version | type == "string" and length > 0)' "$tmp/version.json" >/dev/null ||
+  fail "/api/version body: $(cat "$tmp/version.json")"
+if [[ -n $want_version ]]; then
+  jq -e --arg v "$want_version" '.version == $v' "$tmp/version.json" >/dev/null ||
+    fail "/api/version body $(cat "$tmp/version.json"), want version $want_version"
+fi
+echo "ok: /api/version $(cat "$tmp/version.json")"
 
 code=$(curl -sS --max-time 10 -o "$tmp/nope.json" -w '%{http_code}' "$base/api/nope")
 [[ $code == 404 ]] || fail "/api/nope status $code, want 404"

@@ -26,7 +26,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: dashboard/pnpm-lock.yaml
       - run: pnpm --dir dashboard install --frozen-lockfile
-      # The crate embeds dashboard/dist/client at compile time, so the SPA is built before any cargo step.
+      # Cargo no longer needs the dashboard build; this keeps the dashboard build itself checked.
       - run: pnpm --dir dashboard build
       # rustup on the runner installs the toolchain pinned in rust-toolchain.toml.
       - run: cargo fmt --all -- --check

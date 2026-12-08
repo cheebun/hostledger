@@ -2,38 +2,21 @@
 
 # Base images are pinned by tag, not digest, so upstream security fixes arrive on rebuild.
 
-# The SPA output is platform-independent: build it once, natively.
-FROM --platform=$BUILDPLATFORM node:26.14.0-trixie-slim AS dashboard
-# Node 25+ no longer bundles corepack, so pnpm comes from npm at the pinned version.
-RUN npm install -g pnpm@12.26.0
-WORKDIR /app/dashboard
-COPY dashboard/package.json dashboard/pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
-COPY dashboard/ ./
-# Prerender fetches its own preview server on "localhost"; in the BuildKit sandbox the listener and the
-# fetch otherwise resolve it to different loopback families (ECONNREFUSED). Pin both to IPv4.
-RUN NODE_OPTIONS=--dns-result-order=ipv4first pnpm build
-# Licence notices for the web dependencies; fails on a licence outside the about.toml allow-list.
-COPY about.toml /app/about.toml
-RUN pnpm licenses list --prod --json > /tmp/licenses.json \
- && node scripts/web-notices.mjs /tmp/licenses.json /app/about.toml > /app/web-notices.md
-
-# Third-party notices: Rust graph (cargo-about) plus the web notices from the dashboard stage.
+# Third-party notices for the Rust crates (cargo-about); the dashboard ships in its own image.
 FROM --platform=$BUILDPLATFORM rust:1.100.1-slim-trixie AS notices
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     cargo install cargo-about --version 0.9.3 --locked --features cli
 WORKDIR /app
 COPY rust-toolchain.toml Cargo.toml Cargo.lock about.toml about.hbs ./
 COPY crates ./crates
-COPY --from=dashboard /app/web-notices.md /tmp/web-notices.md
 # cargo-about exits non-zero on a licence outside the about.toml allow-list.
 # sharing=locked: the notices and build stages run in parallel and must not unpack crates into the shared registry at once.
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     set -eu; \
     cargo about generate --fail about.hbs > /tmp/rust-notices.md; \
     mkdir -p /out; \
-    { printf '# Third-party notices\n\nhostledger includes the following third-party software.\n\n'; \
-      cat /tmp/rust-notices.md; printf '\n'; cat /tmp/web-notices.md; } > /out/THIRD_PARTY_NOTICES.md
+    { printf '# Third-party notices\n\nhostledger-core includes the following third-party software.\n\n'; \
+      cat /tmp/rust-notices.md; } > /out/THIRD_PARTY_NOTICES.md
 
 # Cross-compile on the build host; rustc under QEMU is far too slow.
 FROM --platform=$BUILDPLATFORM rust:1.100.1-slim-trixie AS build
@@ -67,8 +50,6 @@ RUN set -eu; \
 
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
-# rust-embed reads ../../dashboard/dist/client/ relative to the crate at compile time.
-COPY --from=dashboard /app/dashboard/dist/client ./dashboard/dist/client
 ARG HOSTLEDGER_VERSION=dev
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/usr/local/cargo/git \
