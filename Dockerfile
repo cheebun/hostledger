@@ -10,7 +10,9 @@ WORKDIR /app/web
 COPY web/package.json web/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
-RUN pnpm build
+# Prerender fetches its own preview server on "localhost"; in the BuildKit sandbox the listener and the
+# fetch otherwise resolve it to different loopback families (ECONNREFUSED). Pin both to IPv4.
+RUN NODE_OPTIONS=--dns-result-order=ipv4first pnpm build
 
 # Cross-compile on the build host; rustc under QEMU is far too slow.
 FROM --platform=$BUILDPLATFORM rust:1.100.1-slim-trixie AS build
