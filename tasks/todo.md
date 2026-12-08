@@ -74,13 +74,13 @@ cross-compilation for `libsqlite3-sys` (bundled) and `ring`.
 `/usr/share/doc/hostledger/THIRD_PARTY_NOTICES.md` next to `LICENSE`.
 
 **Acceptance criteria:**
-- [ ] Notices list every Rust crate in the target graph and every bundled web package with its licence text
-- [ ] A licence outside the allow-list fails the build
-- [ ] smoke.sh also checks both files exist in the image
+- [x] Notices list every Rust crate in the target graph and every bundled web package with its licence text
+- [x] A licence outside the allow-list fails the build
+- [x] smoke.sh also checks both files exist in the image
 
 **Verification:**
-- [ ] CI `image` job green; notices file non-empty in the smoke output
-- [ ] Local: `cargo about generate about.hbs` runs if cargo-about is installed
+- [x] CI `image` job green; notices file non-empty in the smoke output
+- [x] Local: `cargo about generate about.hbs` runs if cargo-about is installed
 
 **Dependencies:** Task 3
 **Files:** `Dockerfile`, `about.toml`, `about.hbs`, `web/scripts/web-notices.mjs`, `scripts/smoke.sh`
@@ -89,7 +89,7 @@ cross-compilation for `libsqlite3-sys` (bundled) and `ring`.
 ---
 
 ## Checkpoint A: image
-- [ ] CI green: rust + 6 × (build, smoke, notices)
+- [x] CI green: rust + 6 × (build, smoke, notices)
 - [ ] Review with the owner if any platform or licence decision came up
 
 ---
