@@ -55,11 +55,11 @@ cross-compilation for `libsqlite3-sys` (bundled) and `ring`.
 `cargo clippy -D warnings`, `cargo test --workspace`, `tsc --noEmit`, with cargo/pnpm caches.
 
 **Acceptance criteria:**
-- [ ] Same checks as `make test && make lint`
-- [ ] `packageManager` pinned in `web/package.json` so CI and local pnpm match
+- [x] Same checks as `make test && make lint`
+- [x] `packageManager` pinned in `web/package.json` so CI and local pnpm match
 
 **Verification:**
-- [ ] CI `rust` job green
+- [x] CI `rust` job green
 
 **Dependencies:** Task 2 (shares `ci.yml`)
 **Files:** `.github/workflows/ci.yml`, `web/package.json`
