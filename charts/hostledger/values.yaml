@@ -1,0 +1,123 @@
+# SQLite mode (default) supports exactly one replica; rendering fails otherwise.
+# Set database.existingSecret (PostgreSQL) to run more.
+replicaCount: 1
+
+core:
+  image:
+    repository: ghcr.io/cheebun/hostledger-core
+    # Empty: use the chart appVersion.
+    tag: ""
+    # Set at release to the image index digest; when set it wins over tag.
+    digest: ""
+    pullPolicy: IfNotPresent
+
+# Web dashboard, copied by an init container into an emptyDir that core serves read-only at /.
+# false: API only (no init container, no HOSTLEDGER_DASHBOARD_DIR).
+dashboard:
+  enabled: true
+  image:
+    repository: ghcr.io/cheebun/hostledger-dashboard
+    # Versioned independently of the chart, so there is no appVersion fallback.
+    # Released charts pin the latest released dashboard here (and in digest);
+    # rendering fails if the dashboard is enabled and both are empty.
+    tag: ""
+    # When set it wins over tag.
+    digest: ""
+    pullPolicy: IfNotPresent
+  # Init container resources (it only copies static files).
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 64Mi
+
+nameOverride: ""
+fullnameOverride: ""
+
+database:
+  # Name of an existing Secret holding a postgres:// DATABASE_URL. Empty: SQLite on the PVC below.
+  # Setting it switches to PostgreSQL mode: no PVC, RollingUpdate, any replicaCount.
+  existingSecret: ""
+  existingSecretKey: url
+
+# SQLite storage, mounted at /data (SQLite mode only).
+# Do not put SQLite on NFS-like network storage: its file locking is unreliable there
+# and can corrupt the database. Use a block-backed StorageClass.
+persistence:
+  # false: an emptyDir on /data (data is lost whenever the pod goes away).
+  enabled: true
+  # Use an existing PVC instead of creating one.
+  existingClaim: ""
+  # Empty: the cluster default StorageClass. "-": no class (storageClassName: "").
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 1Gi
+  annotations: {}
+
+admin:
+  email: admin@localhost
+  # Existing Secret with the initial admin password (used on first run only).
+  # Empty: the app generates a password on first start and logs it once.
+  # Never put a password in values.
+  existingSecret: ""
+  existingSecretKey: password
+
+# Set true behind a TLS-terminating Ingress/Gateway (Secure cookies, HSTS).
+behindTlsProxy: false
+
+# RUST_LOG filter.
+logLevel: info
+
+# Extra container env entries, appended last, e.g.
+#   - name: FOO
+#     value: bar
+extraEnv: []
+
+service:
+  # ClusterIP, NodePort or LoadBalancer.
+  type: ClusterIP
+  port: 80
+
+# Gateway API HTTPRoute (v1 Standard fields only). Example:
+#   enabled: true
+#   parentRefs: [{name: edge-gw, namespace: edge}]
+#   hostnames: [hostledger.example.com]
+httpRoute:
+  enabled: false
+  annotations: {}
+  parentRefs: []
+  hostnames: []
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: hostledger.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: hostledger-tls
+  #    hosts: [hostledger.example.com]
+
+# Only meaningful with PostgreSQL and replicaCount > 1.
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+
+# Core container resources.
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
