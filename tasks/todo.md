@@ -34,14 +34,14 @@ cross-compilation for `libsqlite3-sys` (bundled) and `ring`.
 **Description:** `scripts/smoke.sh <image> <platform>` as in the spec, called by the `image` job after each build.
 
 **Acceptance criteria:**
-- [ ] Runs the container `--read-only --tmpfs /tmp` with a volume on `/data`
-- [ ] Checks: `/healthz` = `ok`; `/` shell with `<title>hostledger</title>` and CSP containing `'sha256-`; `/api/nope` 404 JSON;
+- [x] Runs the container `--read-only --tmpfs /tmp` with a volume on `/data`
+- [x] Checks: `/healthz` = `ok`; `/` shell with `<title>hostledger</title>` and CSP containing `'sha256-`; `/api/nope` 404 JSON;
       `version` output; user 65532; arch/variant; DB file mode 0600
-- [ ] Prints container logs and exits non-zero on any failure
+- [x] Prints container logs and exits non-zero on any failure
 
 **Verification:**
-- [ ] CI `image` job green with smoke on all 6 platforms
-- [ ] `shellcheck scripts/smoke.sh` clean
+- [x] CI `image` job green with smoke on all 6 platforms
+- [x] `shellcheck scripts/smoke.sh` clean
 
 **Dependencies:** Task 1
 **Files:** `scripts/smoke.sh`, `.github/workflows/ci.yml`
