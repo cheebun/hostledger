@@ -190,6 +190,37 @@ async fn api_version_is_public_json() -> TestResult {
 }
 
 #[tokio::test]
+async fn wrong_method_on_api_route_is_405_json() -> TestResult {
+    let (db, _tmp) = backends("api405").await?.swap_remove(0);
+    let app = app(state(db.clone(), false)?);
+    let res = app
+        .clone()
+        .oneshot(Request::post("/api/version").body(Body::empty())?)
+        .await?;
+    assert_eq!(res.status(), StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(header(&res, "allow"), Some("GET,HEAD"));
+    assert_eq!(header(&res, "content-type"), Some(JSON_TYPE));
+    assert_security_headers(&res, false);
+    let body = res.into_body().collect().await?.to_bytes();
+    assert_eq!(
+        std::str::from_utf8(&body)?,
+        r#"{"error":"method not allowed"}"#
+    );
+
+    // Non-/api routes keep axum's empty 405.
+    let res = app
+        .clone()
+        .oneshot(Request::post("/healthz").body(Body::empty())?)
+        .await?;
+    assert_eq!(res.status(), StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(header(&res, "allow"), Some("GET,HEAD"));
+    let body = res.into_body().collect().await?.to_bytes();
+    assert!(body.is_empty());
+    db.close().await;
+    Ok(())
+}
+
+#[tokio::test]
 async fn security_headers_on_200_404_500() -> TestResult {
     for (db, _tmp) in backends("headers").await? {
         for tls in [false, true] {

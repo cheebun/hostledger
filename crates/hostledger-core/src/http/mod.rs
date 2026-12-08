@@ -62,6 +62,17 @@ pub fn routes() -> Router<AppState> {
         .route("/healthz", get(healthz))
         .route("/api/version", get(version))
         .fallback(fallback)
+        .method_not_allowed_fallback(method_not_allowed)
+}
+
+/// Wrong method on an existing route: JSON under `/api` (error contract), axum's empty 405 elsewhere.
+/// axum adds the `Allow` header to either response.
+async fn method_not_allowed(req: Request) -> Response {
+    let path = req.uri().path();
+    if path == "/api" || path.starts_with("/api/") {
+        return error::json_error(StatusCode::METHOD_NOT_ALLOWED, "method not allowed");
+    }
+    StatusCode::METHOD_NOT_ALLOWED.into_response()
 }
 
 /// The single catch-all; nested routers without a fallback inherit it.

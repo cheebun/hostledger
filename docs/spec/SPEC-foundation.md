@@ -113,7 +113,7 @@ covered by a test that runs against **both** backends (see Testing).
     to `script-src` when one is configured (never `'unsafe-inline'`):
     `default-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'`
 - `/api` error contract: every JSON error is `{"error":"<msg>"}` with `Content-Type: application/json; charset=utf-8`.
-  Fixed bodies: `404 {"error":"not found"}`, `500 {"error":"internal server error"}` (internal details are logged, never returned).
+  Fixed bodies: `404 {"error":"not found"}`, `405 {"error":"method not allowed"}` (wrong method on an existing `/api` route, with `Allow`), `500 {"error":"internal server error"}` (internal details are logged, never returned).
   Validation: `422 {"error":"validation failed","fields":{"<field>":"<message>"}}`.
 - Graceful shutdown on SIGINT/SIGTERM: stop accepting, drain in-flight requests up to 10 s, close the pool.
 
