@@ -69,15 +69,15 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
 FROM gcr.io/distroless/cc-debian13:nonroot AS runtime
 ARG HOSTLEDGER_VERSION=dev
 ARG HOSTLEDGER_REVISION=unknown
-LABEL org.opencontainers.image.title="hostledger" \
+LABEL org.opencontainers.image.title="hostledger-core" \
       org.opencontainers.image.source="https://github.com/cheebun/hostledger" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="$HOSTLEDGER_VERSION" \
       org.opencontainers.image.revision="$HOSTLEDGER_REVISION"
 COPY --from=build /out/hostledger-core /usr/local/bin/hostledger-core
 COPY --from=build --chown=65532:65532 /out/rootfs/ /
-COPY LICENSE /usr/share/doc/hostledger/LICENSE
-COPY --from=notices /out/THIRD_PARTY_NOTICES.md /usr/share/doc/hostledger/THIRD_PARTY_NOTICES.md
+COPY LICENSE /usr/share/doc/hostledger-core/LICENSE
+COPY --from=notices /out/THIRD_PARTY_NOTICES.md /usr/share/doc/hostledger-core/THIRD_PARTY_NOTICES.md
 USER 65532:65532
 EXPOSE 8080
 ENV HOSTLEDGER_ADDR=[::]:8080 \
