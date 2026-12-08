@@ -121,7 +121,7 @@ containing `'sha256-`; an `/assets/…` file referenced by the shell is 200 with
 
 | Resource | Default | Notes |
 |---|---|---|
-| Deployment | on | Image `ghcr.io/cheebun/hostledger`, pinned by `image.digest` at release (wins over `image.tag`, which defaults to `appVersion`). Port 8080. `startupProbe` (allows ~2 min for migrations), liveness/readiness `GET /healthz`. Pod/container security exactly as `ip` (non-root 65532, read-only root FS, drop ALL, no privilege escalation, RuntimeDefault seccomp) plus `fsGroup: 65532`, `fsGroupChangePolicy: OnRootMismatch`, an `emptyDir` on `/tmp`. `automountServiceAccountToken: false`. |
+| Deployment | on | Core image `ghcr.io/cheebun/hostledger-core`, pinned by `core.image.digest` at release (wins over `core.image.tag`, which defaults to `appVersion`); dashboard init container per [SPEC-core-dashboard](SPEC-core-dashboard.md) "Chart". Port 8080. `startupProbe` (allows ~2 min for migrations), liveness/readiness `GET /healthz`. Pod/container security exactly as `ip` (non-root 65532, read-only root FS, drop ALL, no privilege escalation, RuntimeDefault seccomp) plus `fsGroup: 65532`, `fsGroupChangePolicy: OnRootMismatch`, an `emptyDir` on `/tmp`. `automountServiceAccountToken: false`. |
 | PersistentVolumeClaim | on (SQLite mode) | `persistence.size: 1Gi`, `storageClass`, `accessModes: [ReadWriteOnce]`, `existingClaim`, `annotations`; mounted at `/data`. Off when `database.existingSecret` is set. Comment: don't put SQLite on NFS-like storage. |
 | Service | on | port 80 → 8080, `ipFamilyPolicy: PreferDualStack`, `type` configurable. |
 | HTTPRoute | off | `gateway.networking.k8s.io/v1`, Standard fields only, `parentRefs`, `hostnames`. |
@@ -161,7 +161,7 @@ No HPA, ServiceMonitor, NetworkPolicy.
 - Manifest starts at `0.0.0`; the first `feat` makes **0.1.0**.
 - `release.yml` (push to `master`): `release-please` → if released: `test` (fmt, clippy, web build, cargo test,
   on the tag) → `image` (6-platform matrix, push by digest, smoke) → `publish` (manifest list `:X.Y.Z` +
-  `:sha-<short>`, outputs index digest) → `chart` (write the digest into `image.digest`, `helm lint`, check
+  `:sha-<short>`, outputs index digest) → `chart` (write the core digest into `core.image.digest` and the latest released dashboard tag + digest into `dashboard.image.*`, `helm lint`, check
   `Chart.yaml` version = release, `helm package`, `helm push` to `oci://ghcr.io/cheebun/charts`, upload the
   `.tgz` and `THIRD_PARTY_NOTICES.md` to the GitHub Release, merge `index.yaml` on `gh-pages` with release-download
   URLs, retry on push races). Least-privilege `permissions` per job, as in `ip`.

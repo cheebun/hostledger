@@ -200,11 +200,11 @@ packages only + busybox GPL-2.0 notice; smoke split (core alone; core + dashboar
 init container copies `/dashboard` into an `emptyDir`, mounted read-only into core; `HOSTLEDGER_DASHBOARD_DIR=/dashboard`.
 
 **Acceptance criteria:**
-- [ ] `chart-test.sh` covers dashboard on (init container, env, read-only mount, digest wins) and off (none of them)
-- [ ] `helm lint --strict` clean for defaults, PG mode, dashboard off
+- [x] `chart-test.sh` covers dashboard on (init container, env, read-only mount, digest wins) and off (none of them)
+- [x] `helm lint --strict` clean for defaults, PG mode, dashboard off
 
 **Verification:**
-- [ ] `scripts/chart-test.sh` all PASS
+- [x] `scripts/chart-test.sh` all PASS
 
 **Dependencies:** S3 (image names), can start after S1
 **Scope:** S

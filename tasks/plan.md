@@ -48,7 +48,7 @@ third-party notices, persistent storage and secrets in the chart.
 - [x] Task S1: Rename to hostledger-core / dashboard
 - [x] Task S2: Core serves the dashboard from `HOSTLEDGER_DASHBOARD_DIR`; `/api/version`
 - [x] Task S3: Two images (core, busybox dashboard), split smoke and notices
-- [ ] Task S4: Chart installs both (init container)
+- [x] Task S4: Chart installs both (init container)
 
 ### Checkpoint S: split
 - [ ] CI green, owner review

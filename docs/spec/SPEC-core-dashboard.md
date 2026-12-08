@@ -83,11 +83,14 @@ while major is `0`) is specified in `frontend-shell`, not here.
 
 ### Chart
 
-- `dashboard.enabled: true`, `dashboard.image.{repository,tag,digest}` (digest wins). An init container copies the
+- `dashboard.enabled: true`, `dashboard.image.{repository,tag,digest,pullPolicy}` (digest wins), `dashboard.resources`
+  (requests 10m / 16Mi, limit memory 64Mi). An init container (image default command, no args) copies the
   dashboard into an `emptyDir` mounted read-only into core at `/dashboard`; core gets
   `HOSTLEDGER_DASHBOARD_DIR=/dashboard`. Same security context as core.
+- The dashboard tag has **no** `appVersion` default (independent version line). Enabled with neither tag nor digest →
+  rendering fails with a message; released charts always carry the pin, so this only hits unreleased/local charts.
 - `dashboard.enabled: false` → no init container, no env (API only).
-- `image.*` becomes `core.image.*`.
+- `image.*` becomes `core.image.*`; core `resources` stay top-level.
 
 ## Success Criteria
 
