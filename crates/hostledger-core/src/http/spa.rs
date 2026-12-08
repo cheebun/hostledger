@@ -1,4 +1,4 @@
-//! Embedded SPA (`web/dist/client/`, built by `pnpm --dir web build`) and its CSP script hashes.
+//! Embedded SPA (`dashboard/dist/client/`, built by `pnpm --dir dashboard build`) and its CSP script hashes.
 //!
 //! Release builds embed the files; debug builds read them from disk at request time, so in debug a
 //! web rebuild while the server runs leaves the startup-computed CSP stale (restart to pick it up).
@@ -10,18 +10,18 @@ use axum::response::{IntoResponse, Response};
 use super::{AppError, BASE_CSP};
 
 #[derive(rust_embed::Embed)]
-#[folder = "../../web/dist/client/"]
+#[folder = "../../dashboard/dist/client/"]
 struct Assets;
 
 const SHELL: &str = "_shell.html";
-/// Written by `web/scripts/csp-hashes.mjs`; build metadata, never served.
+/// Written by `dashboard/scripts/csp-hashes.mjs`; build metadata, never served.
 const HASHES: &str = "csp-script-hashes.txt";
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 
 /// `BASE_CSP` with the build's inline-script hashes appended to `script-src`.
 /// Errors (so the server refuses to start) if the shell or a valid hashes file is missing.
 pub fn csp() -> anyhow::Result<HeaderValue> {
-    const HINT: &str = "run `pnpm --dir web build` before building the server";
+    const HINT: &str = "run `pnpm --dir dashboard build` before building the server";
     if Assets::get(SHELL).is_none() {
         bail!("embedded web build has no {SHELL}; {HINT}");
     }
@@ -94,7 +94,7 @@ pub fn serve(method: &Method, path: &str) -> Response {
             shell.data,
         )
             .into_response(),
-        // Only reachable in debug if web/dist vanished after startup (csp() checked it).
+        // Only reachable in debug if dashboard/dist vanished after startup (csp() checked it).
         None => AppError::Internal(anyhow::anyhow!("embedded {SHELL} missing")).into_response(),
     }
 }

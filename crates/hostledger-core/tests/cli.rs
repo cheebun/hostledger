@@ -5,7 +5,7 @@ use std::process::{Command, Output};
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn run(args: &[&str]) -> std::io::Result<Output> {
-    Command::new(env!("CARGO_BIN_EXE_hostledger"))
+    Command::new(env!("CARGO_BIN_EXE_hostledger-core"))
         .args(args)
         .output()
 }
@@ -13,7 +13,7 @@ fn run(args: &[&str]) -> std::io::Result<Output> {
 /// The expected line; tracks `HOSTLEDGER_VERSION` if the test build was given one.
 fn want_version() -> String {
     format!(
-        "hostledger {}\n",
+        "hostledger-core {}\n",
         option_env!("HOSTLEDGER_VERSION").unwrap_or("dev")
     )
 }

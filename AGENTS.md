@@ -16,14 +16,14 @@ Source of truth for scope and decisions: `docs/intent/`, `docs/spec/` (start at
 ## Repository Structure
 
 ```
-crates/hostledger/            → the binary + library crate
+crates/hostledger-core/       → the binary + library crate
   src/config.rs               → env / .env loading and validation
   src/db/                     → AnyPool, Backend, DbBool, migrations runner
   src/http/                   → router, middleware, error envelope, SPA serving
   migrations/sqlite/          → SQLite migrations
   migrations/postgres/        → PostgreSQL migrations (same version numbers, lockstep)
   tests/                      → integration tests
-web/                          → TanStack Start SPA (pnpm)
+dashboard/                    → TanStack Start SPA (pnpm)
 charts/hostledger/            → Helm chart
 docs/intent/ docs/spec/       → intent, capability map, module specs, spike notes
 tasks/                        → plan.md + todo.md for the module in progress
@@ -71,7 +71,7 @@ are specified as data contracts in `docs/spec/`.
 
 ## Testing
 
-- Rust unit tests next to the code; integration tests in `crates/hostledger/tests/`.
+- Rust unit tests next to the code; integration tests in `crates/hostledger-core/tests/`.
 - Each test uses its own temporary SQLite file; clean up afterwards.
 - Frontend: vitest; browser checks with Playwright.
 
@@ -81,7 +81,7 @@ are specified as data contracts in `docs/spec/`.
 <type>(<scope>): <description>
 
 type:  feat | fix | refactor | docs | test | ci | chore
-scope: config | db | http | web | chart | ci | repo | <capability-map module id>
+scope: config | db | http | core | dashboard | chart | ci | repo | <capability-map module id>
 ```
 
 ## Parallel Work
@@ -96,7 +96,7 @@ Prefix shell commands with `eval "$(mise env -s zsh)"` so the Rust and Node vers
 in `mise.toml` / `rust-toolchain.toml` are used.
 
 ```bash
-pnpm --dir web install && pnpm --dir web build   # SPA build (must run before cargo build)
+pnpm --dir dashboard install && pnpm --dir dashboard build   # SPA build (must run before cargo build)
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check

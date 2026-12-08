@@ -3,13 +3,13 @@
 # Base images are pinned by tag, not digest, so upstream security fixes arrive on rebuild.
 
 # The SPA output is platform-independent: build it once, natively.
-FROM --platform=$BUILDPLATFORM node:26.14.0-trixie-slim AS web
+FROM --platform=$BUILDPLATFORM node:26.14.0-trixie-slim AS dashboard
 # Node 25+ no longer bundles corepack, so pnpm comes from npm at the pinned version.
 RUN npm install -g pnpm@12.26.0
-WORKDIR /app/web
-COPY web/package.json web/pnpm-lock.yaml ./
+WORKDIR /app/dashboard
+COPY dashboard/package.json dashboard/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
-COPY web/ ./
+COPY dashboard/ ./
 # Prerender fetches its own preview server on "localhost"; in the BuildKit sandbox the listener and the
 # fetch otherwise resolve it to different loopback families (ECONNREFUSED). Pin both to IPv4.
 RUN NODE_OPTIONS=--dns-result-order=ipv4first pnpm build
@@ -18,14 +18,14 @@ COPY about.toml /app/about.toml
 RUN pnpm licenses list --prod --json > /tmp/licenses.json \
  && node scripts/web-notices.mjs /tmp/licenses.json /app/about.toml > /app/web-notices.md
 
-# Third-party notices: Rust graph (cargo-about) plus the web notices from the web stage.
+# Third-party notices: Rust graph (cargo-about) plus the web notices from the dashboard stage.
 FROM --platform=$BUILDPLATFORM rust:1.100.1-slim-trixie AS notices
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo install cargo-about --version 0.9.3 --locked --features cli
 WORKDIR /app
 COPY rust-toolchain.toml Cargo.toml Cargo.lock about.toml about.hbs ./
 COPY crates ./crates
-COPY --from=web /app/web-notices.md /tmp/web-notices.md
+COPY --from=dashboard /app/web-notices.md /tmp/web-notices.md
 # cargo-about exits non-zero on a licence outside the about.toml allow-list.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     set -eu; \
@@ -66,8 +66,8 @@ RUN set -eu; \
 
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
-# rust-embed reads ../../web/dist/client/ relative to the crate at compile time.
-COPY --from=web /app/web/dist/client ./web/dist/client
+# rust-embed reads ../../dashboard/dist/client/ relative to the crate at compile time.
+COPY --from=dashboard /app/dashboard/dist/client ./dashboard/dist/client
 ARG HOSTLEDGER_VERSION=dev
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
@@ -78,7 +78,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     export "CC_$tu=$cc" "AR_$tu=$ar" "CARGO_TARGET_$(echo "$tu" | tr a-z A-Z)_LINKER=$cc"; \
     HOSTLEDGER_VERSION="$HOSTLEDGER_VERSION" cargo build --release --locked --target "$t"; \
     # target/ is a cache mount and vanishes after this RUN, so copy the binary out.
-    install -D "target/$t/release/hostledger" /out/hostledger; \
+    install -D "target/$t/release/hostledger-core" /out/hostledger-core; \
     # COPY of a directory creates the target dir 0755, so ship /data as an entry of a staging root
     # to keep its 0700 mode.
     install -d -m 0700 /out/rootfs/data
@@ -92,7 +92,7 @@ LABEL org.opencontainers.image.title="hostledger" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="$HOSTLEDGER_VERSION" \
       org.opencontainers.image.revision="$HOSTLEDGER_REVISION"
-COPY --from=build /out/hostledger /usr/local/bin/hostledger
+COPY --from=build /out/hostledger-core /usr/local/bin/hostledger-core
 COPY --from=build --chown=65532:65532 /out/rootfs/ /
 COPY LICENSE /usr/share/doc/hostledger/LICENSE
 COPY --from=notices /out/THIRD_PARTY_NOTICES.md /usr/share/doc/hostledger/THIRD_PARTY_NOTICES.md
@@ -100,4 +100,4 @@ USER 65532:65532
 EXPOSE 8080
 ENV HOSTLEDGER_ADDR=[::]:8080 \
     DATABASE_URL=sqlite:///data/hostledger.db
-ENTRYPOINT ["/usr/local/bin/hostledger"]
+ENTRYPOINT ["/usr/local/bin/hostledger-core"]

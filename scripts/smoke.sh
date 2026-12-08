@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Smoke-test a hostledger image for one platform.
 # Usage: scripts/smoke.sh <image> <platform> [version]
-# Without [version], only the "hostledger " prefix of the version output is checked.
+# Without [version], only the "hostledger-core " prefix of the version output is checked.
 set -euo pipefail
 
 if [[ $# -lt 2 || $# -gt 3 ]]; then
@@ -44,9 +44,9 @@ echo "ok: user $user, platform $got_platform"
 
 version=$(docker run --rm --platform "$platform" "$image" version)
 if [[ -n $want_version ]]; then
-  [[ $version == "hostledger $want_version" ]] || fail "version output '$version', want 'hostledger $want_version'"
+  [[ $version == "hostledger-core $want_version" ]] || fail "version output '$version', want 'hostledger-core $want_version'"
 else
-  [[ $version == "hostledger "?* ]] || fail "version output '$version', want 'hostledger <version>'"
+  [[ $version == "hostledger-core "?* ]] || fail "version output '$version', want 'hostledger-core <version>'"
 fi
 echo "ok: $version"
 

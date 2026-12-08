@@ -597,7 +597,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "hostledger"
+name = "hostledger-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",

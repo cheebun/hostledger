@@ -1,4 +1,4 @@
-//! Task 6: embedded SPA. Needs `pnpm --dir web build` first (the crate won't compile without it).
+//! Task 6: embedded SPA. Needs `pnpm --dir dashboard build` first (the crate won't compile without it).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -8,9 +8,9 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use axum::response::Response;
-use hostledger::config::Config;
-use hostledger::db::Db;
-use hostledger::http::{self, AppState};
+use hostledger_core::config::Config;
+use hostledger_core::db::Db;
+use hostledger_core::http::{self, AppState};
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 
@@ -19,7 +19,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 
 fn web_dist() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/dist/client")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard/dist/client")
 }
 
 /// Unique temp dir, removed on drop.
@@ -101,7 +101,7 @@ async fn hashed_asset_is_immutable() -> TestResult {
         .filter_map(Result::ok)
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .find(|n| n.ends_with(".js"))
-        .ok_or("no .js asset in web/dist/client/assets")?;
+        .ok_or("no .js asset in dashboard/dist/client/assets")?;
     let path = format!("/assets/{asset}");
     let (res, body) = call(&app, Method::GET, &path).await?;
     assert_eq!(res.status(), StatusCode::OK, "{path}");

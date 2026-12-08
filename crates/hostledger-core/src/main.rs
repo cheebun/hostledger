@@ -7,9 +7,9 @@ use std::time::Duration;
 use anyhow::Context;
 use clap::Parser;
 use cli::{Cli, Command};
-use hostledger::config::Config;
-use hostledger::db::Db;
-use hostledger::http::{self, AppState};
+use hostledger_core::config::Config;
+use hostledger_core::db::Db;
+use hostledger_core::http::{self, AppState};
 use tokio::signal::unix::{SignalKind, signal};
 use tracing_subscriber::EnvFilter;
 
@@ -21,7 +21,7 @@ async fn main() -> ExitCode {
     // Usage errors exit 2 and `--version` exits 0 inside `parse`.
     match Cli::parse().command {
         Some(Command::Version) => {
-            println!("hostledger {}", cli::VERSION);
+            println!("hostledger-core {}", cli::VERSION);
             ExitCode::SUCCESS
         }
         Some(Command::Serve) | None => serve_cmd().await,

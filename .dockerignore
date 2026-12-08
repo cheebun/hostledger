@@ -1,8 +1,8 @@
 target
 .git
 .github
-web/node_modules
-web/dist
+dashboard/node_modules
+dashboard/dist
 docs
 tasks
 data

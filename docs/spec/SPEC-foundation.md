@@ -1,5 +1,7 @@
 # Spec: foundation — V1
 
+Paths updated for the rename in SPEC-core-dashboard (2026-12-08).
+
 Status: implemented 2026-12-08 (PostgreSQL verification deferred to cluster deployment)
 Module: `foundation` ([capability map](capability-map.md))
 
@@ -9,7 +11,7 @@ A runnable skeleton every later module builds on: one Rust binary that reads `.e
 opens SQLite **or** PostgreSQL, runs migrations, serves the embedded React SPA and a
 JSON `/api`, and exposes `/healthz`. No business features yet.
 
-Done means: `hostledger` starts against SQLite and against PG with only `DATABASE_URL`
+Done means: `hostledger-core` starts against SQLite and against PG with only `DATABASE_URL`
 changed, `/healthz` returns `ok`, and the SPA shell loads in a browser.
 
 ## Tech Stack
@@ -128,17 +130,17 @@ covered by a test that runs against **both** backends (see Testing).
 
 ```
 # backend
-cargo build --release                     # embeds web/dist (run the web build first)
+cargo build --release                     # embeds dashboard/dist (run the web build first)
 cargo test --workspace                    # SQLite tests always; PG tests when TEST_DATABASE_URL is set
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check
 
 # frontend
-pnpm --dir web install
-pnpm --dir web dev                        # Vite dev server, proxies /api and /healthz to 127.0.0.1:8080
-pnpm --dir web build                      # SPA build → web/dist
-pnpm --dir web test                       # vitest
-pnpm --dir web lint && pnpm --dir web typecheck
+pnpm --dir dashboard install
+pnpm --dir dashboard dev                        # Vite dev server, proxies /api and /healthz to 127.0.0.1:8080
+pnpm --dir dashboard build                      # SPA build → dashboard/dist
+pnpm --dir dashboard test                       # vitest
+pnpm --dir dashboard lint && pnpm --dir dashboard typecheck
 
 # full
 make build                                # web build, then cargo build --release
@@ -149,7 +151,7 @@ make build                                # web build, then cargo build --releas
 
 ```
 Cargo.toml                 workspace
-crates/hostledger/         the binary
+crates/hostledger-core/    the binary
   src/main.rs              CLI entry
   src/config.rs            env/.env loading + validation
   src/db/                  pool, Backend enum, migrations runner
@@ -158,7 +160,7 @@ crates/hostledger/         the binary
   migrations/sqlite/       *.sql
   migrations/postgres/     *.sql
   tests/                   integration tests (HTTP + DB), run per backend
-web/                       TanStack Start SPA (owned by frontend-shell)
+dashboard/                 TanStack Start SPA (owned by frontend-shell)
 docs/intent/ docs/spec/    intent and specs
 ```
 
@@ -198,7 +200,7 @@ pub async fn healthz(State(app): State<AppState>) -> (StatusCode, &'static str) 
 
 ## Success Criteria
 
-1. `DATABASE_URL=sqlite://./data/x.db hostledger` and `DATABASE_URL=postgres://… hostledger` both start, migrate, and answer `/healthz` with `ok`.
+1. `DATABASE_URL=sqlite://./data/x.db hostledger-core` and `DATABASE_URL=postgres://… hostledger-core` both start, migrate, and answer `/healthz` with `ok`.
 2. With PG stopped, `/healthz` returns `503` within 2.5 s; startup with PG unreachable fails after ~30 s with a clear message.
 3. `GET /` and `GET /servers/123` in a browser load the SPA shell; `/assets/*` is served immutable; `/api/nope` returns `404` JSON.
 4. Response headers match the middleware list in "HTTP surface" (tested).
@@ -214,9 +216,9 @@ pub async fn healthz(State(app): State<AppState>) -> (StatusCode, &'static str) 
 ## Open Questions
 
 1. **CSP vs. TanStack Start SPA shell** — RESOLVED 2026-12-08 ([spike notes](spikes/spa-csp.md)): build-time sha256 hash, no nonce.
-   `web/dist/client/_shell.html` has 3 inline `<script>`s, no inline styles. One (dehydration, `u:<Date.now()>` + asset names)
+   `dashboard/dist/client/_shell.html` has 3 inline `<script>`s, no inline styles. One (dehydration, `u:<Date.now()>` + asset names)
    changes on every build, so hashes are **computed from the embedded shell in `build.rs`**, never hardcoded.
-   Embed `web/dist/client/` only. Side finding for `frontend-shell`: React error #418 (hydration mismatch) on every load, unrelated to CSP.
+   Embed `dashboard/dist/client/` only. Side finding for `frontend-shell`: React error #418 (hydration mismatch) on every load, unrelated to CSP.
 2. **sqlx `Any` maturity on 0.9.1** — RESOLVED on SQLite 2026-12-08 ([spike notes](spikes/sqlx-any.md)): `Any` works, no typed-pool fallback.
    Works as-is: runtime-selected `migrate!` (idempotent), `$N`, `RETURNING`, `ON CONFLICT … DO UPDATE … RETURNING`, i64/String/Option round-trips, binding `bool`.
    Constraints: SQLite DDL must never use `BOOLEAN` (row fails to load under `Any`); reading booleans goes through a `DbBool` newtype
