@@ -1,4 +1,5 @@
-//! Task 6: embedded SPA. Needs `pnpm --dir dashboard build` first (the crate won't compile without it).
+//! Dashboard serving from `HOSTLEDGER_DASHBOARD_DIR` (SPEC-core-dashboard). Every test builds its own
+//! dashboard fixture in a temp dir, so `dashboard/dist` is never needed.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -10,20 +11,35 @@ use axum::http::{Method, Request, StatusCode};
 use axum::response::Response;
 use hostledger_core::config::Config;
 use hostledger_core::db::Db;
-use hostledger_core::http::{self, AppState};
+use hostledger_core::http::{self, AppState, BASE_CSP};
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
-
-fn web_dist() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard/dist/client")
-}
+const VAR: &str = "HOSTLEDGER_DASHBOARD_DIR";
+const HASH: &str = "'sha256-zFML+AEdb/HsbX66VlYzBOqJKNNHs5/WNGYP8JiblyY='";
+const SHELL: &str = "<!doctype html><html><head><title>hostledger</title><script>window.x=1</script></head><body></body></html>\n";
+const APP_JS: &str = "console.log('app');\n";
+const SECRET: &str = "TOP-SECRET-OUTSIDE-THE-DASHBOARD";
 
 /// Unique temp dir, removed on drop.
 struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new(tag: &str) -> Result<Self, Box<dyn std::error::Error>> {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "hostledger-spa-{tag}-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir)?;
+        Ok(Self(dir))
+    }
+}
 
 impl Drop for TempDir {
     fn drop(&mut self) {
@@ -31,17 +47,40 @@ impl Drop for TempDir {
     }
 }
 
-async fn app(tag: &str) -> Result<(Router, Db, TempDir), Box<dyn std::error::Error>> {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)?
-        .as_nanos();
-    let tmp = TempDir(std::env::temp_dir().join(format!(
-        "hostledger-spa-{tag}-{}-{nanos}",
-        std::process::id()
-    )));
+/// `<root>/dashboard/{_shell.html, csp-script-hashes.txt, assets/app.js, sub/}` plus `<root>/secret`
+/// outside the dashboard dir.
+fn fixture(root: &Path) -> std::io::Result<PathBuf> {
+    let dir = root.join("dashboard");
+    std::fs::create_dir_all(dir.join("assets"))?;
+    std::fs::create_dir_all(dir.join("sub"))?;
+    std::fs::write(dir.join("_shell.html"), SHELL)?;
+    std::fs::write(dir.join("csp-script-hashes.txt"), format!("{HASH}\n"))?;
+    std::fs::write(dir.join("assets/app.js"), APP_JS)?;
+    std::fs::write(root.join("secret"), SECRET)?;
+    Ok(dir)
+}
+
+fn config(dashboard: Option<&Path>) -> Result<Config, Box<dyn std::error::Error>> {
+    let dir = dashboard.map(|d| d.display().to_string());
+    Ok(Config::from_lookup(|k| {
+        if k == VAR { dir.clone() } else { None }
+    })?)
+}
+
+/// App with the fixture dashboard (`with_dashboard`) or without one.
+async fn app(
+    tag: &str,
+    with_dashboard: bool,
+) -> Result<(Router, Db, TempDir), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new(tag)?;
+    let dir = if with_dashboard {
+        Some(fixture(&tmp.0)?)
+    } else {
+        None
+    };
     let url = format!("sqlite://{}", tmp.0.join("t.db").display());
     let db = Db::connect(&url, Duration::from_secs(2)).await?;
-    let cfg = Config::from_lookup(|_| None)?;
+    let cfg = config(dir.as_deref())?;
     let app = http::router(AppState::new(db.clone(), Arc::new(cfg))?);
     Ok((app, db, tmp))
 }
@@ -66,16 +105,58 @@ fn header<'a>(res: &'a Response, name: &str) -> Option<&'a str> {
 }
 
 #[tokio::test]
+async fn unset_dir_gives_hint_and_base_csp() -> TestResult {
+    let (app, db, _tmp) = app("unset", false).await?;
+    for path in ["/", "/servers/123", "/apix", "/assets/app.js"] {
+        let (res, body) = call(&app, Method::GET, path).await?;
+        assert_eq!(res.status(), StatusCode::NOT_FOUND, "{path}");
+        assert_eq!(
+            header(&res, "content-type"),
+            Some("text/plain; charset=utf-8"),
+            "{path}"
+        );
+        assert_eq!(
+            body, b"UI not configured: set HOSTLEDGER_DASHBOARD_DIR\n",
+            "{path}"
+        );
+        assert_eq!(header(&res, "cache-control"), Some("no-store"), "{path}");
+        assert_eq!(header(&res, "content-security-policy"), Some(BASE_CSP));
+    }
+    let (res, _) = call(&app, Method::HEAD, "/").await?;
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+
+    let (res, _) = call(&app, Method::POST, "/servers/123").await?;
+    assert_eq!(res.status(), StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(header(&res, "allow"), Some("GET, HEAD"));
+
+    let (res, body) = call(&app, Method::GET, "/api/nope").await?;
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    assert_eq!(
+        header(&res, "content-type"),
+        Some("application/json; charset=utf-8")
+    );
+    assert_eq!(body, br#"{"error":"not found"}"#);
+    db.close().await;
+    Ok(())
+}
+
+#[tokio::test]
 async fn unknown_paths_get_the_shell() -> TestResult {
-    let (app, db, _tmp) = app("shell").await?;
-    let shell = std::fs::read(web_dist().join("_shell.html"))?;
-    // The hashes file is build metadata: never served as a file, so it falls through to the shell.
+    let (app, db, _tmp) = app("shell", true).await?;
+    // The hashes file is build metadata: never served as a file, so it falls through to the shell,
+    // also when percent-encoded. Directories never list or serve an index.
     for path in [
         "/",
         "/servers/123",
         "/apix",
         "/csp-script-hashes.txt",
+        "/%63sp-script-hashes.txt",
+        "/./csp-script-hashes.txt",
         "/assets/missing.js",
+        "/assets/",
+        "/assets",
+        "/sub",
+        "/sub/",
     ] {
         let (res, body) = call(&app, Method::GET, path).await?;
         assert_eq!(res.status(), StatusCode::OK, "{path}");
@@ -85,7 +166,7 @@ async fn unknown_paths_get_the_shell() -> TestResult {
             "{path}"
         );
         assert_eq!(header(&res, "cache-control"), Some("no-store"), "{path}");
-        assert!(body == shell, "{path}: body is not the shell");
+        assert_eq!(body, SHELL.as_bytes(), "{path}: body is not the shell");
     }
     let (res, body) = call(&app, Method::HEAD, "/servers/123").await?;
     assert_eq!(res.status(), StatusCode::OK);
@@ -96,32 +177,62 @@ async fn unknown_paths_get_the_shell() -> TestResult {
 
 #[tokio::test]
 async fn hashed_asset_is_immutable() -> TestResult {
-    let (app, db, _tmp) = app("asset").await?;
-    let asset = std::fs::read_dir(web_dist().join("assets"))?
-        .filter_map(Result::ok)
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .find(|n| n.ends_with(".js"))
-        .ok_or("no .js asset in dashboard/dist/client/assets")?;
-    let path = format!("/assets/{asset}");
-    let (res, body) = call(&app, Method::GET, &path).await?;
-    assert_eq!(res.status(), StatusCode::OK, "{path}");
-    assert_eq!(header(&res, "cache-control"), Some(IMMUTABLE), "{path}");
+    let (app, db, _tmp) = app("asset", true).await?;
+    let (res, body) = call(&app, Method::GET, "/assets/app.js").await?;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(header(&res, "cache-control"), Some(IMMUTABLE));
     assert!(
         header(&res, "content-type").is_some_and(|t| t.contains("javascript")),
         "{:?}",
         header(&res, "content-type")
     );
-    assert_eq!(body, std::fs::read(web_dist().join("assets").join(&asset))?);
+    assert_eq!(body, APP_JS.as_bytes());
     // Security headers still apply.
     assert_eq!(header(&res, "x-content-type-options"), Some("nosniff"));
     assert!(header(&res, "content-security-policy").is_some());
+
+    let (res, body) = call(&app, Method::HEAD, "/assets/app.js").await?;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(header(&res, "cache-control"), Some(IMMUTABLE));
+    assert!(body.is_empty());
+
+    // A file outside /assets/ keeps its MIME type but is not cacheable.
+    let (res, body) = call(&app, Method::GET, "/_shell.html").await?;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(header(&res, "cache-control"), Some("no-store"));
+    assert!(header(&res, "content-type").is_some_and(|t| t.starts_with("text/html")));
+    assert_eq!(body, SHELL.as_bytes());
+    db.close().await;
+    Ok(())
+}
+
+#[tokio::test]
+async fn traversal_never_leaves_the_dir() -> TestResult {
+    let (app, db, _tmp) = app("traversal", true).await?;
+    for path in [
+        "/../secret",
+        "/%2e%2e/secret",
+        "/assets/..%2f..%2fsecret",
+        "/assets/%2e%2e/%2e%2e/secret",
+        "/assets/../../secret",
+        "/..%5c..%5csecret",
+    ] {
+        let (res, body) = call(&app, Method::GET, path).await?;
+        let text = String::from_utf8_lossy(&body);
+        assert!(!text.contains(SECRET), "{path}: leaked the secret");
+        assert!(
+            res.status() == StatusCode::OK && body == SHELL.as_bytes(),
+            "{path}: {} {text}",
+            res.status()
+        );
+    }
     db.close().await;
     Ok(())
 }
 
 #[tokio::test]
 async fn api_and_methods() -> TestResult {
-    let (app, db, _tmp) = app("api").await?;
+    let (app, db, _tmp) = app("api", true).await?;
     let (res, body) = call(&app, Method::GET, "/api/nope").await?;
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
     assert_eq!(
@@ -133,35 +244,78 @@ async fn api_and_methods() -> TestResult {
     let (res, _) = call(&app, Method::POST, "/api/nope").await?;
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
 
+    for path in ["/servers/123", "/assets/app.js"] {
+        let (res, _) = call(&app, Method::POST, path).await?;
+        assert_eq!(res.status(), StatusCode::METHOD_NOT_ALLOWED, "{path}");
+        assert_eq!(header(&res, "allow"), Some("GET, HEAD"), "{path}");
+    }
     let (res, _) = call(&app, Method::POST, "/servers/123").await?;
-    assert_eq!(res.status(), StatusCode::METHOD_NOT_ALLOWED);
-    assert_eq!(header(&res, "allow"), Some("GET, HEAD"));
     assert_eq!(header(&res, "cache-control"), Some("no-store"));
     db.close().await;
     Ok(())
 }
 
 #[tokio::test]
-async fn csp_has_every_build_hash() -> TestResult {
-    let (app, db, _tmp) = app("csp").await?;
-    let tokens = std::fs::read_to_string(web_dist().join("csp-script-hashes.txt"))?;
-    let tokens: Vec<&str> = tokens.lines().filter(|l| !l.is_empty()).collect();
-    assert!(!tokens.is_empty(), "the shell has inline scripts");
+async fn csp_has_the_build_hash() -> TestResult {
+    let (app, db, _tmp) = app("csp", true).await?;
     let (res, _) = call(&app, Method::GET, "/").await?;
     let csp = header(&res, "content-security-policy").ok_or("no CSP")?;
-    let script_src = csp
-        .split(';')
-        .map(str::trim)
-        .find(|d| d.starts_with("script-src "))
-        .ok_or("no script-src")?;
-    let sources: Vec<&str> = script_src.split(' ').skip(1).collect();
-    assert!(sources.contains(&"'self'"), "{script_src}");
-    for t in &tokens {
-        assert!(sources.contains(t), "{t} missing from {script_src}");
-    }
-    assert_eq!(sources.len(), tokens.len() + 1, "{script_src}");
+    assert_eq!(
+        csp,
+        BASE_CSP.replace("script-src 'self'", &format!("script-src 'self' {HASH}"))
+    );
     assert!(!csp.contains("unsafe-inline"), "{csp}");
-    assert!(csp.contains("style-src 'self';"), "{csp}");
     db.close().await;
+    Ok(())
+}
+
+/// `AppState::new` error text (or `started`) for a dashboard dir modified by `prepare`.
+async fn startup_error(
+    tag: &str,
+    prepare: fn(&Path) -> std::io::Result<()>,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let tmp = TempDir::new(tag)?;
+    let dir = fixture(&tmp.0)?;
+    prepare(&dir)?;
+    let url = format!("sqlite://{}", tmp.0.join("t.db").display());
+    let db = Db::connect(&url, Duration::from_secs(2)).await?;
+    let out = match AppState::new(db.clone(), Arc::new(config(Some(&dir))?)) {
+        Ok(_) => "started".to_owned(),
+        Err(e) => format!("{e:#}"),
+    };
+    db.close().await;
+    Ok(out)
+}
+
+#[tokio::test]
+async fn startup_errors_name_the_variable_and_file() -> TestResult {
+    let cases: [(&str, fn(&Path) -> std::io::Result<()>, &str); 5] = [
+        (
+            "noshell",
+            |d| std::fs::remove_file(d.join("_shell.html")),
+            "_shell.html",
+        ),
+        (
+            "nohashes",
+            |d| std::fs::remove_file(d.join("csp-script-hashes.txt")),
+            "csp-script-hashes.txt",
+        ),
+        (
+            "badtoken",
+            |d| std::fs::write(d.join("csp-script-hashes.txt"), "'unsafe-inline'\n"),
+            "csp-script-hashes.txt",
+        ),
+        ("nodir", |d| std::fs::remove_dir_all(d), "_shell.html"),
+        ("ok", |_| Ok(()), ""),
+    ];
+    for (tag, prepare, file) in cases {
+        let msg = startup_error(tag, prepare).await?;
+        if tag == "ok" {
+            assert_eq!(msg, "started");
+            continue;
+        }
+        assert!(msg.contains(VAR), "{tag}: {msg}");
+        assert!(msg.contains(file), "{tag}: {msg}");
+    }
     Ok(())
 }
