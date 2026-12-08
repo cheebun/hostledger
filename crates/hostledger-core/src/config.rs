@@ -2,6 +2,7 @@
 
 use std::fmt;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 
 use url::Url;
 
@@ -16,6 +17,8 @@ pub struct Config {
     pub behind_tls_proxy: bool,
     pub admin_email: String,
     pub admin_password: Option<String>,
+    /// Only parsed here; `AppState::new` checks its contents.
+    pub dashboard_dir: Option<PathBuf>,
 }
 
 /// Messages never echo `DATABASE_URL` or any password.
@@ -125,6 +128,7 @@ impl Config {
             ),
             admin_email,
             admin_password,
+            dashboard_dir: get("HOSTLEDGER_DASHBOARD_DIR").map(PathBuf::from),
         })
     }
 }
@@ -147,6 +151,7 @@ impl fmt::Debug for Config {
                 "admin_password",
                 &self.admin_password.as_ref().map(|_| "***"),
             )
+            .field("dashboard_dir", &self.dashboard_dir)
             .finish()
     }
 }

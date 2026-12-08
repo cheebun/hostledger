@@ -63,8 +63,8 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
 
 async fn serve(db: Db, cfg: Config) -> anyhow::Result<()> {
     let addr = cfg.addr;
-    // Before migrating: a binary without a usable web build must not touch the DB.
-    let state = AppState::new(db.clone(), Arc::new(cfg)).context("loading embedded web build")?;
+    // Before migrating: a bad HOSTLEDGER_DASHBOARD_DIR must not touch the DB.
+    let state = AppState::new(db.clone(), Arc::new(cfg)).context("loading the dashboard")?;
     db.migrate().await.context("running migrations")?;
     let mut term = signal(SignalKind::terminate()).context("installing SIGTERM handler")?;
     let listener = tokio::net::TcpListener::bind(addr)

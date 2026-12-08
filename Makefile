@@ -3,7 +3,7 @@
 
 CARGO = cargo
 PNPM = pnpm
-SHELL_HTML = dashboard/dist/client/_shell.html
+DASHBOARD_DIR = dashboard/dist/client
 
 dashboard:
 	$(PNPM) --dir dashboard install --frozen-lockfile
@@ -12,9 +12,7 @@ dashboard:
 build: dashboard
 	$(CARGO) build --release --locked
 
-# The crate embeds dashboard/dist at compile time, so tests need a built SPA.
 test:
-	[ -f $(SHELL_HTML) ] || $(MAKE) dashboard
 	$(CARGO) test --workspace
 
 lint:
@@ -23,8 +21,8 @@ lint:
 	$(PNPM) --dir dashboard exec tsc --noEmit
 
 run:
-	[ -f $(SHELL_HTML) ] || $(MAKE) dashboard
-	$(CARGO) run
+	[ -f $(DASHBOARD_DIR)/_shell.html ] || $(MAKE) dashboard
+	HOSTLEDGER_DASHBOARD_DIR=$(DASHBOARD_DIR) $(CARGO) run
 
 clean:
 	$(CARGO) clean

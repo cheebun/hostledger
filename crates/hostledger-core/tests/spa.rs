@@ -269,11 +269,10 @@ async fn csp_has_the_build_hash() -> TestResult {
     Ok(())
 }
 
+type Prepare = fn(&Path) -> std::io::Result<()>;
+
 /// `AppState::new` error text (or `started`) for a dashboard dir modified by `prepare`.
-async fn startup_error(
-    tag: &str,
-    prepare: fn(&Path) -> std::io::Result<()>,
-) -> Result<String, Box<dyn std::error::Error>> {
+async fn startup_error(tag: &str, prepare: Prepare) -> Result<String, Box<dyn std::error::Error>> {
     let tmp = TempDir::new(tag)?;
     let dir = fixture(&tmp.0)?;
     prepare(&dir)?;
@@ -289,7 +288,7 @@ async fn startup_error(
 
 #[tokio::test]
 async fn startup_errors_name_the_variable_and_file() -> TestResult {
-    let cases: [(&str, fn(&Path) -> std::io::Result<()>, &str); 5] = [
+    let cases: [(&str, Prepare, &str); 5] = [
         (
             "noshell",
             |d| std::fs::remove_file(d.join("_shell.html")),
