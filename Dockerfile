@@ -20,14 +20,15 @@ RUN pnpm licenses list --prod --json > /tmp/licenses.json \
 
 # Third-party notices: Rust graph (cargo-about) plus the web notices from the dashboard stage.
 FROM --platform=$BUILDPLATFORM rust:1.100.1-slim-trixie AS notices
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     cargo install cargo-about --version 0.9.3 --locked --features cli
 WORKDIR /app
 COPY rust-toolchain.toml Cargo.toml Cargo.lock about.toml about.hbs ./
 COPY crates ./crates
 COPY --from=dashboard /app/web-notices.md /tmp/web-notices.md
 # cargo-about exits non-zero on a licence outside the about.toml allow-list.
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
+# sharing=locked: the notices and build stages run in parallel and must not unpack crates into the shared registry at once.
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     set -eu; \
     cargo about generate --fail about.hbs > /tmp/rust-notices.md; \
     mkdir -p /out; \
@@ -69,7 +70,7 @@ COPY crates ./crates
 # rust-embed reads ../../dashboard/dist/client/ relative to the crate at compile time.
 COPY --from=dashboard /app/dashboard/dist/client ./dashboard/dist/client
 ARG HOSTLEDGER_VERSION=dev
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/app/target \
     set -eu; \
