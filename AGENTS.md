@@ -7,8 +7,9 @@ Instructions for AI-assisted development on this repository.
 hostledger is a self-hosted inventory of servers, domains and misc services: prices, due dates, exchange-rate conversion, and how much each deal saves
 (Promo / Flash flags, original price → discount ratio).
 
-One Rust binary (axum + sqlx) serves a JSON `/api` and an embedded React SPA
-(TanStack Start in SPA mode). Storage is SQLite or PostgreSQL, chosen at runtime by `DATABASE_URL`.
+One Rust binary, `hostledger-core` (axum + sqlx), serves a JSON `/api`; the React SPA
+(TanStack Start in SPA mode, `dashboard/`) is built separately and served from the directory in
+`HOSTLEDGER_DASHBOARD_DIR` (unset → API only). Storage is SQLite or PostgreSQL, chosen at runtime by `DATABASE_URL`.
 
 Source of truth for scope and decisions: `docs/intent/`, `docs/spec/` (start at
 `docs/spec/capability-map.md`), and the active plan in `tasks/`.
@@ -96,7 +97,7 @@ Prefix shell commands with `eval "$(mise env -s zsh)"` so the Rust and Node vers
 in `mise.toml` / `rust-toolchain.toml` are used.
 
 ```bash
-pnpm --dir dashboard install && pnpm --dir dashboard build   # SPA build (must run before cargo build)
+pnpm --dir dashboard install && pnpm --dir dashboard build   # SPA build → dashboard/dist/client
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check

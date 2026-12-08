@@ -8,8 +8,8 @@ Module: `foundation` ([capability map](capability-map.md))
 ## Objective
 
 A runnable skeleton every later module builds on: one Rust binary that reads `.env`,
-opens SQLite **or** PostgreSQL, runs migrations, serves the embedded React SPA and a
-JSON `/api`, and exposes `/healthz`. No business features yet.
+opens SQLite **or** PostgreSQL, runs migrations, serves the React SPA (from
+`HOSTLEDGER_DASHBOARD_DIR`, see [SPEC-core-dashboard](SPEC-core-dashboard.md)) and a JSON `/api`, and exposes `/healthz`. No business features yet.
 
 Done means: `hostledger-core` starts against SQLite and against PG with only `DATABASE_URL`
 changed, `/healthz` returns `ok`, and the SPA shell loads in a browser.
@@ -25,10 +25,9 @@ Pin these in the lockfiles; minor bumps allowed later, majors are "ask first".
 | axum | 0.8.9 | 2026-04-14 |
 | sqlx (`any`, `sqlite`, `postgres`, `runtime-tokio`, `tls-rustls`, `migrate`, `macros`) | 0.9.1 | 2026-11-17 |
 | tokio | 1.54.1 | 2026-10-21 |
-| tower-http | 0.7.1 | 2026-08-31 |
+| tower-http (`catch-panic`, `fs`) | 0.7.1 | 2026-08-31 |
 | serde / serde_json | 1.0.229 / 1.0.157 | 2026-07-18 / 2026-12-07 |
 | dotenvy | 0.15.7 | 2023-03-22 (stable, no newer release) |
-| rust-embed | 8.14.0 | 2026-11-11 |
 | clap | 4.6.10 | 2026-11-24 |
 | thiserror / anyhow | 2.0.21 / 1.0.105 | 2026-09-23 / 2026-11-23 |
 | tracing / tracing-subscriber | 0.1.44 / 0.3.23 | 2025-12-18 / 2026-03-13 |
@@ -62,6 +61,7 @@ process environment wins over `.env`. Invalid values abort startup with a messag
 | `HOSTLEDGER_ADDR` | `127.0.0.1:8080` | listen address |
 | `HOSTLEDGER_BEHIND_TLS_PROXY` | false | `1/true/yes`: Secure cookies, HSTS, trust `X-Forwarded-For` |
 | `HOSTLEDGER_ADMIN_EMAIL` / `HOSTLEDGER_ADMIN_PASSWORD` | `admin@localhost` / generated | first-run admin only; consumed by `auth` |
+| `HOSTLEDGER_DASHBOARD_DIR` | — | dashboard build directory, read at startup; unset → API only (see [SPEC-core-dashboard](SPEC-core-dashboard.md)) |
 | `RUST_LOG` | `info` | tracing filter |
 
 Secrets (`DATABASE_URL` password, `HOSTLEDGER_DB_PASSWORD`, `HOSTLEDGER_ADMIN_PASSWORD`) are never logged;
@@ -100,18 +100,17 @@ covered by a test that runs against **both** backends (see Testing).
 - No licence route: the MIT `LICENSE` (and, from the `deploy` module, third-party notices) ship as files
   with the source and inside the container image.
 - `/api/*` router mounted, returns `404 {"error":"not found"}` for unknown routes.
-- Everything else: embedded SPA. Existing file under the build output → serve it
-  (`/assets/*` with `Cache-Control: public, max-age=31536000, immutable`); otherwise → `_shell.html`
-  (TanStack Start SPA mode output) with `no-store`. Methods other than GET/HEAD on these paths →
-  `405` with `Allow: GET, HEAD` (RFC 9110).
+- `GET /api/version` → `{"name":"hostledger-core","version":"…"}`, public.
+- Everything else: the dashboard from `HOSTLEDGER_DASHBOARD_DIR`, or a `404` hint when it is unset —
+  see [SPEC-core-dashboard](SPEC-core-dashboard.md) "Serving the dashboard" for the request contract.
 - Middleware, applied to every response (security headers outermost so error responses carry them too):
   - a handler panic becomes `500 {"error":"internal server error"}`;
   - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`;
   - `Cache-Control: no-store`, except `/assets/*` (own immutable policy);
   - `Strict-Transport-Security: max-age=31536000` only when `HOSTLEDGER_BEHIND_TLS_PROXY` is set
     (the binary never terminates TLS itself);
-  - `Content-Security-Policy` base value, with the web build's inline-script `'sha256-…'` hashes appended
-    to `script-src` (never `'unsafe-inline'`):
+  - `Content-Security-Policy` base value, with the dashboard's inline-script `'sha256-…'` hashes appended
+    to `script-src` when one is configured (never `'unsafe-inline'`):
     `default-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'`
 - `/api` error contract: every JSON error is `{"error":"<msg>"}` with `Content-Type: application/json; charset=utf-8`.
   Fixed bodies: `404 {"error":"not found"}`, `500 {"error":"internal server error"}` (internal details are logged, never returned).
@@ -130,7 +129,7 @@ covered by a test that runs against **both** backends (see Testing).
 
 ```
 # backend
-cargo build --release                     # embeds dashboard/dist (run the web build first)
+cargo build --release                     # no dashboard build needed; it is served from HOSTLEDGER_DASHBOARD_DIR
 cargo test --workspace                    # SQLite tests always; PG tests when TEST_DATABASE_URL is set
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check
