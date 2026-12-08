@@ -212,8 +212,8 @@ init container copies `/dashboard` into an `emptyDir`, mounted read-only into co
 ---
 
 ## Checkpoint S: split
-- [ ] CI green; spec SPEC-core-dashboard Success Criteria 1–4 and 6 met
-- [ ] Review with the owner
+- [x] CI green; spec SPEC-core-dashboard Success Criteria 1–4 and 6 met
+- [x] Review with the owner
 
 ---
 
