@@ -12,15 +12,15 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use hostledger::config::Config;
-use hostledger::db::Db;
-use hostledger::http::{self, AppError, AppState};
+use hostledger_core::config::Config;
+use hostledger_core::db::Db;
+use hostledger_core::http::{self, AppError, AppState};
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-/// Baseline policy from SPEC-foundation, before the web build appends its script hashes.
+/// Baseline policy from SPEC-foundation; sent as is when no dashboard is configured.
 const EXPECTED_BASE_CSP: &str = "default-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'";
 const JSON_TYPE: &str = "application/json; charset=utf-8";
 
@@ -108,21 +108,10 @@ fn assert_security_headers(res: &Response, hsts: bool) {
     for (name, value) in want {
         assert_eq!(header(res, name), Some(value), "{name} on {}", res.status());
     }
-    // The spec's base CSP plus the web build's script hashes (Task 6; tests/spa.rs checks the hashes).
-    let csp = header(res, "content-security-policy").unwrap_or_default();
-    let without_hashes: Vec<String> = csp
-        .split("; ")
-        .map(|d| {
-            let srcs: Vec<&str> = d
-                .split(' ')
-                .filter(|t| !t.starts_with("'sha256-"))
-                .collect();
-            srcs.join(" ")
-        })
-        .collect();
+    // No dashboard configured here, so no script hashes (tests/spa.rs covers them).
     assert_eq!(
-        without_hashes.join("; "),
-        EXPECTED_BASE_CSP,
+        header(res, "content-security-policy"),
+        Some(EXPECTED_BASE_CSP),
         "{}",
         res.status()
     );
@@ -164,15 +153,70 @@ async fn api_unknown_routes_are_404_json() -> TestResult {
             assert_eq!(header(&res, "content-type"), Some(JSON_TYPE), "{path}");
             assert_eq!(body, r#"{"error":"not found"}"#, "{path}");
         }
-        // Not under /api: the SPA shell (tests/spa.rs covers it in detail).
+        // Not under /api and no dashboard configured: the plain-text hint (tests/spa.rs covers it).
         for path in ["/apix", "/nope"] {
             let (res, body) = call(&app, path).await?;
-            assert_eq!(res.status(), StatusCode::OK, "{path}");
-            assert_ne!(header(&res, "content-type"), Some(JSON_TYPE), "{path}");
-            assert!(!body.contains("error\":"), "{path}");
+            assert_eq!(res.status(), StatusCode::NOT_FOUND, "{path}");
+            assert_eq!(
+                header(&res, "content-type"),
+                Some("text/plain; charset=utf-8"),
+                "{path}"
+            );
+            assert_eq!(body, "UI not configured: set HOSTLEDGER_DASHBOARD_DIR\n");
         }
         db.close().await;
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn api_version_is_public_json() -> TestResult {
+    let (db, _tmp) = backends("version").await?.swap_remove(0);
+    let app = app(state(db.clone(), false)?);
+    let (res, body) = call(&app, "/api/version").await?;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(header(&res, "content-type"), Some("application/json"));
+    let want = format!(
+        r#"{{"name":"hostledger-core","version":"{}"}}"#,
+        option_env!("HOSTLEDGER_VERSION").unwrap_or("dev")
+    );
+    assert_eq!(body, want);
+    assert_eq!(
+        hostledger_core::VERSION,
+        option_env!("HOSTLEDGER_VERSION").unwrap_or("dev")
+    );
+    db.close().await;
+    Ok(())
+}
+
+#[tokio::test]
+async fn wrong_method_on_api_route_is_405_json() -> TestResult {
+    let (db, _tmp) = backends("api405").await?.swap_remove(0);
+    let app = app(state(db.clone(), false)?);
+    let res = app
+        .clone()
+        .oneshot(Request::post("/api/version").body(Body::empty())?)
+        .await?;
+    assert_eq!(res.status(), StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(header(&res, "allow"), Some("GET,HEAD"));
+    assert_eq!(header(&res, "content-type"), Some(JSON_TYPE));
+    assert_security_headers(&res, false);
+    let body = res.into_body().collect().await?.to_bytes();
+    assert_eq!(
+        std::str::from_utf8(&body)?,
+        r#"{"error":"method not allowed"}"#
+    );
+
+    // Non-/api routes keep axum's empty 405.
+    let res = app
+        .clone()
+        .oneshot(Request::post("/healthz").body(Body::empty())?)
+        .await?;
+    assert_eq!(res.status(), StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(header(&res, "allow"), Some("GET,HEAD"));
+    let body = res.into_body().collect().await?.to_bytes();
+    assert!(body.is_empty());
+    db.close().await;
     Ok(())
 }
 
@@ -184,7 +228,8 @@ async fn security_headers_on_200_404_500() -> TestResult {
             for (path, status) in [
                 ("/healthz", StatusCode::OK),
                 ("/api/nope", StatusCode::NOT_FOUND),
-                ("/nope", StatusCode::OK),
+                ("/nope", StatusCode::NOT_FOUND),
+                ("/api/version", StatusCode::OK),
                 ("/panic", StatusCode::INTERNAL_SERVER_ERROR),
             ] {
                 let (res, _) = call(&app, path).await?;

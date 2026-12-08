@@ -1,7 +1,7 @@
 //! Spike regression test: sqlx `Any` round-trips our portable schema types
 //! on SQLite (always) and PostgreSQL (when `TEST_DATABASE_URL` is set).
 
-use hostledger::db::DbBool;
+use hostledger_core::db::DbBool;
 use sqlx::any::{AnyPoolOptions, install_default_drivers};
 use sqlx::migrate::Migrator;
 use sqlx::{AnyPool, Row};

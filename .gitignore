@@ -24,11 +24,11 @@ rustc-ice-*.txt
 #.idea/
 
 # Frontend
-web/node_modules/
-web/dist/
-web/.output/
-web/.tanstack/
-web/.vinxi/
+dashboard/node_modules/
+dashboard/dist/
+dashboard/.output/
+dashboard/.tanstack/
+dashboard/.vinxi/
 
 # Local config and data — never commit
 .env

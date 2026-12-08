@@ -4,7 +4,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use hostledger::db::{Backend, Db, DbBool, DbError};
+use hostledger_core::db::{Backend, Db, DbBool, DbError};
 use sqlx::Row;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

@@ -1,4 +1,5 @@
-//! HTTP surface: router, middleware, error envelope (Task 5), embedded SPA (Task 6), licence (Task 7).
+//! HTTP surface: router, middleware, error envelope, `/api/version`, and the dashboard from
+//! `HOSTLEDGER_DASHBOARD_DIR` (SPEC-core-dashboard).
 
 pub mod error;
 mod middleware;
@@ -7,36 +8,45 @@ mod spa;
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::extract::State;
-use axum::http::{HeaderValue, Method, StatusCode, Uri};
+use axum::extract::{Request, State};
+use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use axum::{Router, middleware as mw};
+use axum::{Json, Router, middleware as mw};
 use tower_http::catch_panic::CatchPanicLayer;
 
 use crate::config::Config;
 use crate::db::Db;
 pub use error::AppError;
 
-/// Baseline Content-Security-Policy required by SPEC-foundation; the build's script hashes
-/// are appended to `script-src`.
+/// Baseline Content-Security-Policy required by SPEC-foundation; the dashboard's script hashes
+/// are appended to `script-src` when one is configured.
 pub const BASE_CSP: &str = "default-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-ancestors 'none'";
 
 #[derive(Clone)]
 pub struct AppState {
     pub db: Db,
     pub config: Arc<Config>,
-    /// Sent on every response: `BASE_CSP` plus the web build's inline-script hashes.
+    /// Sent on every response: `BASE_CSP` plus the dashboard's inline-script hashes.
     pub csp: HeaderValue,
+    dashboard: Option<Arc<spa::Dashboard>>,
 }
 
 impl AppState {
-    /// Fails if the embedded web build lacks the shell or a valid hashes file.
+    /// Fails if `HOSTLEDGER_DASHBOARD_DIR` is set but lacks the shell or a valid hashes file.
     pub fn new(db: Db, config: Arc<Config>) -> anyhow::Result<Self> {
+        let (dashboard, csp) = match &config.dashboard_dir {
+            Some(dir) => {
+                let (dashboard, csp) = spa::load(dir)?;
+                (Some(Arc::new(dashboard)), csp)
+            }
+            None => (None, HeaderValue::from_static(BASE_CSP)),
+        };
         Ok(Self {
             db,
             config,
-            csp: spa::csp()?,
+            csp,
+            dashboard,
         })
     }
 }
@@ -50,16 +60,33 @@ pub fn router(state: AppState) -> Router {
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/healthz", get(healthz))
+        .route("/api/version", get(version))
         .fallback(fallback)
+        .method_not_allowed_fallback(method_not_allowed)
+}
+
+/// Wrong method on an existing route: JSON under `/api` (error contract), axum's empty 405 elsewhere.
+/// axum adds the `Allow` header to either response.
+async fn method_not_allowed(req: Request) -> Response {
+    let path = req.uri().path();
+    if path == "/api" || path.starts_with("/api/") {
+        return error::json_error(StatusCode::METHOD_NOT_ALLOWED, "method not allowed");
+    }
+    StatusCode::METHOD_NOT_ALLOWED.into_response()
 }
 
 /// The single catch-all; nested routers without a fallback inherit it.
-async fn fallback(method: Method, uri: Uri) -> Response {
-    let path = uri.path();
+async fn fallback(State(app): State<AppState>, req: Request) -> Response {
+    let path = req.uri().path();
     if path == "/api" || path.starts_with("/api/") {
         return AppError::NotFound.into_response();
     }
-    spa::serve(&method, path)
+    spa::serve(app.dashboard.as_deref(), req).await
+}
+
+/// Public (also once `auth` lands): the dashboard checks compatibility before login.
+async fn version() -> Json<serde_json::Value> {
+    Json(serde_json::json!({ "name": "hostledger-core", "version": crate::VERSION }))
 }
 
 /// Outermost first: security headers (so panic 500s get them too), then panic -> 500 JSON.
