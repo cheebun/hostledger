@@ -24,6 +24,13 @@ SQLite runs a single replica with the Recreate strategy; set database.existingSe
 
 Storage: PostgreSQL, DATABASE_URL from Secret "{{ .Values.database.existingSecret }}".
 {{- end }}
+
+Core image: {{ include "hostledger.coreImage" . }}
+{{- if .Values.dashboard.enabled }}
+Dashboard: enabled, image {{ include "hostledger.dashboardImage" . }} (served at /).
+{{- else }}
+Dashboard: disabled; API only (/api, /healthz). Set dashboard.enabled=true to serve the web UI.
+{{- end }}
 {{- if not .Values.behindTlsProxy }}
 
 Behind a TLS Ingress/Gateway, set behindTlsProxy=true (Secure cookies, HSTS).

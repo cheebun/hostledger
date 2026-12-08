@@ -2,13 +2,35 @@
 # Set database.existingSecret (PostgreSQL) to run more.
 replicaCount: 1
 
-image:
-  repository: ghcr.io/cheebun/hostledger
-  # Empty: use the chart appVersion.
-  tag: ""
-  # Set at release to the image index digest; when set it wins over tag.
-  digest: ""
-  pullPolicy: IfNotPresent
+core:
+  image:
+    repository: ghcr.io/cheebun/hostledger-core
+    # Empty: use the chart appVersion.
+    tag: ""
+    # Set at release to the image index digest; when set it wins over tag.
+    digest: ""
+    pullPolicy: IfNotPresent
+
+# Web dashboard, copied by an init container into an emptyDir that core serves read-only at /.
+# false: API only (no init container, no HOSTLEDGER_DASHBOARD_DIR).
+dashboard:
+  enabled: true
+  image:
+    repository: ghcr.io/cheebun/hostledger-dashboard
+    # Versioned independently of the chart, so there is no appVersion fallback.
+    # Released charts pin the latest released dashboard here (and in digest);
+    # rendering fails if the dashboard is enabled and both are empty.
+    tag: ""
+    # When set it wins over tag.
+    digest: ""
+    pullPolicy: IfNotPresent
+  # Init container resources (it only copies static files).
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 64Mi
 
 nameOverride: ""
 fullnameOverride: ""
@@ -86,6 +108,7 @@ podDisruptionBudget:
   enabled: false
   minAvailable: 1
 
+# Core container resources.
 resources:
   requests:
     cpu: 10m

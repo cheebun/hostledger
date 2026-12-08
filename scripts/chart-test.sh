@@ -13,7 +13,9 @@ pass() { echo "PASS: $1"; passes=$((passes + 1)); }
 fail() { echo "FAIL: $1"; fails=$((fails + 1)); }
 check() { if "$@"; then pass "$desc"; else fail "$desc"; fi; }
 
-render() { out=$("$HELM" template t "$CHART" "$@"); }
+# Every render pins a dashboard tag: the chart has no default for it.
+DASH=(--set dashboard.image.tag=0.1.0)
+render() { out=$("$HELM" template t "$CHART" "${DASH[@]}" "$@"); }
 has() { desc="${desc_prefix}: has '$1'"; check grep -qF -- "$1" <<<"$out"; }
 lacks() { ! grep -qF -- "$1"; }
 hasnt() { desc="${desc_prefix}: no '$1'"; check lacks "$1" <<<"$out"; }
@@ -39,7 +41,7 @@ has 'mountPath: /data'
 has 'mountPath: /tmp'
 has 'ipFamilyPolicy: PreferDualStack'
 has 'type: ClusterIP'
-has 'image: ghcr.io/cheebun/hostledger:'
+has 'image: ghcr.io/cheebun/hostledger-core:0.0.0'
 has 'automountServiceAccountToken: false'
 has 'readOnlyRootFilesystem: true'
 has 'fsGroupChangePolicy: OnRootMismatch'
@@ -76,9 +78,38 @@ render --set service.type=LoadBalancer
 has 'type: LoadBalancer'
 
 desc_prefix=digest
-render --set image.tag=9.9.9 --set image.digest=sha256:0123abcd
-has 'image: ghcr.io/cheebun/hostledger@sha256:0123abcd'
-hasnt 'hostledger:9.9.9'
+render --set core.image.tag=9.9.9 --set core.image.digest=sha256:0123abcd \
+  --set dashboard.image.digest=sha256:4567cdef
+has 'image: ghcr.io/cheebun/hostledger-core@sha256:0123abcd'
+has 'image: ghcr.io/cheebun/hostledger-dashboard@sha256:4567cdef'
+hasnt 'hostledger-core:9.9.9'
+hasnt 'hostledger-dashboard:0.1.0'
+
+desc_prefix=dashboard
+render
+has 'initContainers:'
+has 'image: ghcr.io/cheebun/hostledger-dashboard:0.1.0'
+has 'mountPath: /target'
+has 'mountPath: /dashboard'
+has 'readOnly: true'
+has 'name: HOSTLEDGER_DASHBOARD_DIR'
+has 'value: /dashboard'
+has 'memory: 16Mi'
+desc="dashboard: init container runs the image default command"
+check lacks 'command:' <<<"$out"
+desc="dashboard: emptyDir volume named dashboard"
+# shellcheck disable=SC2016 # $0 is awk, not shell
+check awk 'prev ~ /- name: dashboard$/ && /emptyDir: \{\}/ { found = 1 } { prev = $0 } END { exit !found }' <<<"$out"
+desc="dashboard: init container has the core securityContext"
+check test "$(grep -c 'readOnlyRootFilesystem: true' <<<"$out")" -eq 2
+
+desc_prefix=dashboard-off
+render --set dashboard.enabled=false
+hasnt 'initContainers:'
+hasnt 'hostledger-dashboard'
+hasnt 'HOSTLEDGER_DASHBOARD_DIR'
+hasnt 'mountPath: /dashboard'
+hasnt 'name: dashboard'
 
 desc_prefix=admin-secret
 render --set admin.existingSecret=hl-admin
@@ -98,16 +129,25 @@ has 'name: hl-db'
 has 'key: url'
 
 desc="sqlite + replicaCount=2 fails to render"
-if err=$("$HELM" template t "$CHART" --set replicaCount=2 2>&1); then
+if err=$("$HELM" template t "$CHART" "${DASH[@]}" --set replicaCount=2 2>&1); then
   fail "$desc"
 else
   check grep -qF 'replicaCount: 1' <<<"$err"
 fi
 
-desc="helm lint --strict (defaults)"
-check "$HELM" lint --strict "$CHART" --quiet
+desc="dashboard enabled without tag or digest fails to render"
+if err=$("$HELM" template t "$CHART" 2>&1); then
+  fail "$desc"
+else
+  check grep -qF 'set dashboard.image.tag or dashboard.image.digest, or dashboard.enabled=false' <<<"$err"
+fi
+
+desc="helm lint --strict (defaults with dashboard tag)"
+check "$HELM" lint --strict "$CHART" --quiet "${DASH[@]}"
 desc="helm lint --strict (postgres)"
-check "$HELM" lint --strict "$CHART" --quiet --set database.existingSecret=hl-db
+check "$HELM" lint --strict "$CHART" --quiet "${DASH[@]}" --set database.existingSecret=hl-db
+desc="helm lint --strict (dashboard off)"
+check "$HELM" lint --strict "$CHART" --quiet --set dashboard.enabled=false
 
 echo "${passes} passed, ${fails} failed"
 [ "$fails" -eq 0 ]

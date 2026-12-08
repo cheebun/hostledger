@@ -36,10 +36,24 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
+      {{- if .Values.dashboard.enabled }}
+      initContainers:
+        # The image's default command copies /dashboard/. into /target/.
+        - name: dashboard
+          image: {{ include "hostledger.dashboardImage" . }}
+          imagePullPolicy: {{ .Values.dashboard.image.pullPolicy }}
+          resources:
+            {{- toYaml .Values.dashboard.resources | nindent 12 }}
+          securityContext:
+            {{- include "hostledger.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: dashboard
+              mountPath: /target
+      {{- end }}
       containers:
         - name: hostledger
-          image: {{ include "hostledger.image" . }}
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          image: {{ include "hostledger.coreImage" . }}
+          imagePullPolicy: {{ .Values.core.image.pullPolicy }}
           env:
             - name: DATABASE_URL
               {{- if $sqlite }}
@@ -65,6 +79,10 @@ spec:
             {{- end }}
             - name: RUST_LOG
               value: {{ .Values.logLevel | quote }}
+            {{- if .Values.dashboard.enabled }}
+            - name: HOSTLEDGER_DASHBOARD_DIR
+              value: /dashboard
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -89,21 +107,18 @@ spec:
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           securityContext:
-            runAsNonRoot: true
-            runAsUser: 65532
-            runAsGroup: 65532
-            readOnlyRootFilesystem: true
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop: [ALL]
-            seccompProfile:
-              type: RuntimeDefault
+            {{- include "hostledger.containerSecurityContext" . | nindent 12 }}
           volumeMounts:
             - name: tmp
               mountPath: /tmp
             {{- if $sqlite }}
             - name: data
               mountPath: /data
+            {{- end }}
+            {{- if .Values.dashboard.enabled }}
+            - name: dashboard
+              mountPath: /dashboard
+              readOnly: true
             {{- end }}
       volumes:
         - name: tmp
@@ -116,6 +131,10 @@ spec:
           {{- else }}
           emptyDir: {}
           {{- end }}
+        {{- end }}
+        {{- if .Values.dashboard.enabled }}
+        - name: dashboard
+          emptyDir: {}
         {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
