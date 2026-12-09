@@ -143,9 +143,12 @@ async fn unset_dir_gives_hint_and_base_csp() -> TestResult {
 #[tokio::test]
 async fn unknown_paths_get_the_shell() -> TestResult {
     let (app, db, _tmp) = app("shell", true).await?;
+    // A segment longer than any filename (NAME_MAX is 255 bytes) is an unknown route, not an I/O error.
+    let long = format!("/{}", "a".repeat(299));
     // The hashes file is build metadata: never served as a file, so it falls through to the shell,
     // also when percent-encoded. Directories never list or serve an index.
     for path in [
+        long.as_str(),
         "/",
         "/servers/123",
         "/apix",
