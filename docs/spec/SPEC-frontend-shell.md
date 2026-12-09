@@ -101,6 +101,12 @@ No web fonts (system font stack). No other runtime dependency without approval.
 The current build logs React error #418 (hydration mismatch) on every load. Find the root cause (not suppress it — no
 `suppressHydrationWarning` beyond `<html>` for the theme class) and fix it; the e2e suite asserts zero console errors.
 
+Root cause (fixed in Task 1): in SPA mode TanStack Start prerenders only the root route, so the shell holds an empty
+client-only placeholder where the root `<Outlet/>` goes; Start strips `ssr` from client route options, and the router's
+initial load resolves `/` before React hydrates that Suspense boundary, so the client rendered `<h1>` against the
+placeholder ("Hydration failed because the server rendered HTML didn't match the client"). Fix: `__root.tsx` wraps the
+root `<Outlet/>` in `<ClientOnly>`, so the first client render matches the shell by construction; no warning is suppressed.
+
 ## CSP
 
 The CSP does not change: `style-src 'self'` (no inline `<style>` elements) and hashed inline scripts only.

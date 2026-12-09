@@ -104,11 +104,14 @@ pub async fn serve(dashboard: Option<&Dashboard>, req: Request) -> Response {
     let assets = req.uri().path().starts_with("/assets/");
     // ServeDir rejects `..` (also percent-encoded) and falls back to the shell for anything that is
     // not a file, directories included.
+    let fallback_shell = shell.clone();
     let mut serve_dir = ServeDir::new(&dashboard.dir)
         .append_index_html_on_directories(false)
-        .fallback((move || async move { shell_response(shell) }).into_service());
+        .fallback((move || async move { shell_response(fallback_shell) }).into_service());
     let mut res = match serve_dir.try_call(req).await {
         Ok(res) => res.into_response(),
+        // ServeDir only falls back on not-found; a name no file can have (ENAMETOOLONG) is an unknown route too.
+        Err(e) if e.kind() == std::io::ErrorKind::InvalidFilename => shell_response(shell),
         Err(e) => {
             return AppError::Internal(anyhow::Error::new(e).context("reading dashboard file"))
                 .into_response();

@@ -1,0 +1,52 @@
+import type { Accent, Mode } from '@/stores/preferences'
+
+/** Every user-visible string in the shell. */
+export const strings = {
+  app: { name: 'hostledger' },
+  /** Document title of a page: `<Page> · hostledger`. */
+  pageTitle: (page: string) => `${page} · hostledger`,
+  frame: {
+    skipToContent: 'Skip to content',
+    navLabel: 'Main',
+    openNav: 'Open navigation',
+    closeNav: 'Close navigation',
+  },
+  nav: {
+    dashboard: 'Dashboard',
+    servers: 'Servers',
+    domains: 'Domains',
+    services: 'Services',
+    settings: 'Settings',
+  },
+  empty: { body: 'Nothing here yet' },
+  notFound: { title: 'Page not found', body: 'No page exists at this address:' },
+  error: { title: 'Something went wrong', body: 'This page failed to load.', reload: 'Reload' },
+  /** `ApiError` messages; the server's own `{"error"}` text is used when it sends one. */
+  api: {
+    cannotReach: 'cannot reach server',
+    timedOut: 'request timed out',
+    unexpected: 'unexpected response',
+    httpStatus: (status: number) => `HTTP ${status}`,
+  },
+  compat: {
+    incompatible: (dashboard: string, core: string) =>
+      `This dashboard (${dashboard}) may not work with hostledger-core ${core}. Install matching versions.`,
+    dismiss: 'Dismiss',
+    unreachable: 'Cannot reach hostledger-core.',
+    retry: 'Retry',
+  },
+  theme: {
+    menu: 'Theme',
+    mode: 'Mode',
+    accent: 'Accent',
+    modes: { light: 'Light', dark: 'Dark', system: 'System' } satisfies Record<Mode, string>,
+    accents: {
+      neutral: 'Neutral',
+      blue: 'Blue',
+      green: 'Green',
+      orange: 'Orange',
+      rose: 'Rose',
+      violet: 'Violet',
+    } satisfies Record<Accent, string>,
+  },
+} as const

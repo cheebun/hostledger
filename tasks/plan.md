@@ -25,17 +25,17 @@ overflow, console errors, CSP violations, accessibility and touch-target size.
 ## Task List
 
 ### Phase 1: Harness and primitives
-- [ ] Task 1: Playwright harness against core + fix React #418
-- [ ] Task 2: Tailwind v4, coss ui primitives, `cn()`, CSP-safe Base UI
-- [ ] Task 3: Preferences store, no-flash theme init, theme menu (+ vitest setup)
+- [x] Task 1: Playwright harness against core + fix React #418
+- [x] Task 2: Tailwind v4, coss ui primitives, `cn()`, CSP-safe Base UI
+- [x] Task 3: Preferences store, no-flash theme init, theme menu (+ vitest setup)
 
 ### Checkpoint A
-- [ ] Harness green on the placeholder; theme switch works; owner look at `make run`
+- [x] Harness green on the placeholder; theme switch works; owner look at `make run`
 
 ### Phase 2: Frame
-- [ ] Task 4: App frame — routes, nav, sidebar, top bar, drawer, empty/404/error pages, auth seam
-- [ ] Task 5: API client, query client, schemas (vitest)
-- [ ] Task 6: Core compatibility banner
+- [x] Task 4: App frame — routes, nav, sidebar, top bar, drawer, empty/404/error pages, auth seam
+- [x] Task 5: API client, query client, schemas (vitest)
+- [x] Task 6: Core compatibility banner
 
 ### Checkpoint B
 - [ ] Owner look at desktop and phone widths
