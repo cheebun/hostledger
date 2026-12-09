@@ -31,17 +31,17 @@ third-party notices, persistent storage and secrets in the chart.
 ## Task List
 
 ### Phase 1: Image
-- [ ] Task 1: Spike — Dockerfile cross-compiles all 6 platforms (CI build only)
-- [ ] Task 2: `scripts/smoke.sh` run per platform in CI
-- [ ] Task 3: CI `rust` job
-- [ ] Task 4: Third-party notices in the image
+- [x] Task 1: Spike — Dockerfile cross-compiles all 6 platforms (CI build only)
+- [x] Task 2: `scripts/smoke.sh` run per platform in CI
+- [x] Task 3: CI `rust` job
+- [x] Task 4: Third-party notices in the image
 
 ### Checkpoint A: image
-- [ ] CI green: rust job + 6 platforms build and smoke, notices present
+- [x] CI green: rust job + 6 platforms build and smoke, notices present
 
 ### Phase 2: Chart
-- [ ] Task 5: Chart core (Deployment, PVC, Service, SQLite/PG modes)
-- [ ] Task 6: Chart optional resources + `scripts/chart-test.sh`
+- [x] Task 5: Chart core (Deployment, PVC, Service, SQLite/PG modes)
+- [x] Task 6: Chart optional resources + `scripts/chart-test.sh`
 - [x] Task 7: CI `chart` job with kind install and restart-keeps-data
 
 ### Phase S: core / dashboard split (inserted 2026-12-08, before Task 7)
@@ -51,10 +51,10 @@ third-party notices, persistent storage and secrets in the chart.
 - [x] Task S4: Chart installs both (init container)
 
 ### Checkpoint S: split
-- [ ] CI green, owner review
+- [x] CI green, owner review
 
 ### Checkpoint B: chart
-- [ ] CI green on all three jobs
+- [x] CI green on all three jobs
 
 ### Phase 3: Release
 - [x] Task 8: Spike — release-please config proven by dry run
@@ -62,10 +62,10 @@ third-party notices, persistent storage and secrets in the chart.
 - [x] Task 10: README "Run with Docker" / "Install with Helm"
 
 ### Checkpoint C: merge
-- [ ] Human review, merge PR to `master`, CI green on `master`, release PR opened by release-please
+- [x] Human review, merge PR to `master`, CI green on `master`, release PR opened by release-please
 
 ### Phase 4: First release (every step asks first)
-- [ ] Task 11: gh-pages, Pages, first release 0.1.0, package visibility, pull-and-install check
+- [x] Task 11: gh-pages, Pages, first release 0.1.0, package visibility, pull-and-install check
 
 ## Risks and Mitigations
 

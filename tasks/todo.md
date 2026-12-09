@@ -236,8 +236,8 @@ rollout, port-forward, `/healthz`, `/api/version` and `/` (shell), `kubectl roll
 ---
 
 ## Checkpoint B: chart
-- [ ] CI green on rust, image, chart
-- [ ] Review with the owner
+- [x] CI green on rust, image, chart
+- [x] Review with the owner
 
 ---
 
@@ -281,7 +281,7 @@ rollout, port-forward, `/healthz`, `/api/version` and `/` (shell), `kubectl roll
 
 **Verification:**
 - [x] `actionlint` clean on both workflows
-- [ ] Full run happens at Task 11
+- [x] Full run happens at Task 11 (release run 48206494702, all 20 jobs green)
 
 **Dependencies:** Tasks 7, 8
 **Files:** `.github/workflows/release.yml`
@@ -306,8 +306,8 @@ rollout, port-forward, `/healthz`, `/api/version` and `/` (shell), `kubectl roll
 ---
 
 ## Checkpoint C: merge
-- [ ] Owner reviews the PR; merge to `master`
-- [ ] CI green on `master`; release-please opens the `0.1.0` release PR
+- [x] Owner reviews the PR; merge to `master`
+- [x] CI green on `master`; release-please opens the `0.1.0` release PR
 
 ---
 
@@ -316,12 +316,24 @@ rollout, port-forward, `/healthz`, `/api/version` and `/` (shell), `kubectl roll
 **Description:** One-time setup and the first release.
 
 **Acceptance criteria:**
-- [ ] (ask) create `gh-pages` with an empty `index.yaml`; (ask) enable Pages from `gh-pages`
-- [ ] (ask) merge the release PR → tags `core-v0.1.0` + `dashboard-v0.1.0`, both images on 6 platforms, dashboard tarball, chart 0.1.0 in OCI and HTTP repo, notices on both Releases
-- [ ] (ask) make `ghcr.io/cheebun/hostledger-core`, `ghcr.io/cheebun/hostledger-dashboard` and `ghcr.io/cheebun/charts/hostledger` public
+- [x] (ask) create `gh-pages` with an empty `index.yaml`; (ask) enable Pages from `gh-pages`
+- [x] (ask) merge the release PR → tags `core-v0.1.0` + `dashboard-v0.1.0`, both images on 6 platforms, dashboard tarball, chart 0.1.0 in OCI and HTTP repo, notices on both Releases
+- [x] (ask) make `ghcr.io/cheebun/hostledger-core`, `ghcr.io/cheebun/hostledger-dashboard` and `ghcr.io/cheebun/charts/hostledger` public
 
 **Verification:**
-- [ ] Anonymous `helm pull` from both sources; `helm install` of the pulled chart on kind serves `/healthz` (spec Success Criteria 2–3)
+- [x] Anonymous `helm pull` from both sources; `helm install` of the pulled chart on kind serves `/healthz` (spec Success Criteria 2–3)
+      — pull verified; the kind install of the released chart was not repeated locally (no Docker), the CI `chart` job covers the same chart with local images
+
+**Evidence (2026-12-09):**
+- PR #1 rebase-merged (5 commits); Actions setting "allow GitHub Actions to create PRs" enabled (as in `ip`); release PR #3 squash-merged.
+- Release run https://github.com/cheebun/hostledger/actions/runs/48206494702: release-please, core-test, 6 × core-image, 6 × dashboard-image,
+  core-publish, dashboard-publish, dashboard-assets, chart — all success.
+- Releases: `core-v0.1.0` (hostledger-0.1.0.tgz, THIRD_PARTY_NOTICES.md), `dashboard-v0.1.0` (tar.gz + .sha256).
+- `gh-pages` created via the API (empty `index.yaml`), Pages built at https://cheebun.github.io/hostledger/; `index.yaml` now lists chart 0.1.0.
+- Anonymous `helm pull` from `oci://ghcr.io/cheebun/charts/hostledger` and `https://cheebun.github.io/hostledger`: identical tgz
+  (sha256 d6345a04…); it pins `hostledger-core@sha256:9b01f222…` and `hostledger-dashboard@sha256:918fd4d5…`, which equal the
+  `0.1.0` tags; both indexes have amd64, arm64, arm/v7, riscv64, ppc64le, s390x; anonymous manifest fetch → 200.
+- Packages were already public (repo is public); no visibility change was needed.
 
 **Dependencies:** Checkpoint C
 **Files:** none in the repo (GitHub settings, `gh-pages` branch)

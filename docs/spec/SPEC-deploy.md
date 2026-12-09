@@ -2,7 +2,7 @@
 
 Paths updated for the rename in SPEC-core-dashboard (2026-12-08).
 
-Status: approved 2026-12-08 (Open Question 2 resolved as recommended)
+Status: implemented 2026-12-09 (first release core-v0.1.0 / dashboard-v0.1.0); approved 2026-12-08 (Open Question 2 resolved as recommended)
 Module: `deploy` ([capability map](capability-map.md)), pulled forward to run right after `foundation`
 so every later module ships through CI, the image and a real cluster install from day one.
 

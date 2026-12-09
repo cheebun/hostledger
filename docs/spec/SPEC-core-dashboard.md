@@ -1,6 +1,6 @@
 # Spec Delta: hostledger-core + hostledger-dashboard
 
-Status: approved 2026-12-08 (Open Questions resolved: no chart release for dashboard-only; `/api/version` public)
+Status: implemented 2026-12-09 (first release core-v0.1.0 / dashboard-v0.1.0); approved 2026-12-08 (Open Questions resolved: no chart release for dashboard-only; `/api/version` public)
 Changes: [SPEC-foundation](SPEC-foundation.md) (SPA embedding, CLI name, layout) and
 [SPEC-deploy](SPEC-deploy.md) (images, notices, chart, release). Capability-map cross-cutting decision 2 is replaced.
 
