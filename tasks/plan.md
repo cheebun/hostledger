@@ -25,7 +25,7 @@ overflow, console errors, CSP violations, accessibility and touch-target size.
 ## Task List
 
 ### Phase 1: Harness and primitives
-- [ ] Task 1: Playwright harness against core + fix React #418
+- [x] Task 1: Playwright harness against core + fix React #418
 - [ ] Task 2: Tailwind v4, coss ui primitives, `cn()`, CSP-safe Base UI
 - [ ] Task 3: Preferences store, no-flash theme init, theme menu (+ vitest setup)
 

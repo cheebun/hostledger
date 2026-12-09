@@ -16,12 +16,12 @@ console error, page error or `securitypolicyviolation`, and an overflow assertio
 #418 on the placeholder page.
 
 **Acceptance criteria:**
-- [ ] `/` at 320 and 1440 px: no overflow, no console error (React #418 gone), no CSP violation
-- [ ] Root cause of #418 written in the commit message and the spec's "React error #418" section
+- [x] `/` at 320 and 1440 px: no overflow, no console error (React #418 gone), no CSP violation
+- [x] Root cause of #418 written in the commit message and the spec's "React error #418" section
 
 **Verification:**
-- [ ] `pnpm --dir dashboard e2e` green on chromium and webkit
-- [ ] Reintroducing a mismatch (temporarily) makes the test fail
+- [x] `pnpm --dir dashboard e2e` green on chromium and webkit
+- [x] Reintroducing a mismatch (temporarily) makes the test fail
 
 **Dependencies:** None
 **Files:** `dashboard/package.json`, `dashboard/playwright.config.ts`, `dashboard/e2e/fixtures.ts`, `dashboard/e2e/smoke.spec.ts`, `dashboard/src/routes/__root.tsx`
