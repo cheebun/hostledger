@@ -129,7 +129,7 @@ src/components/layout/*           AppFrame, Sidebar, TopBar, MobileNav, ThemeMen
 src/api/{client,queryClient,schemas}.ts
 src/stores/preferences.ts         zustand theme/accent store
 src/auth/gate.ts
-src/nav.ts
+src/nav.ts  src/strings.ts
 src/routes/{__root,_app,_app.index,_app.servers,_app.domains,_app.services,_app.settings}.tsx
 e2e/*.spec.ts  playwright.config.ts  components.json
 ```
@@ -172,12 +172,11 @@ e2e/*.spec.ts  playwright.config.ts  components.json
 
 - Login page, session handling, CSRF (→ `auth`); server-side preference sync (→ `settings`)
 - Real page content (each module); dense-list card/table components (→ `servers`)
-- i18n / translations (see Open Question 1); PWA / offline
+- i18n / translations (English only, decided 2026-12-09); PWA / offline
 
 ## Open Questions
 
-1. **UI language.** Recommendation: English-only UI text for V1, with all user-visible strings of the shell in one
-   module so a later translation pass is mechanical. Alternative: Chinese UI, or i18n (zh/en) from the start (adds a
-   dependency and touches every module).
+1. ~~UI language~~ — resolved 2026-12-09: **English only**. All user-visible strings of the shell live in
+   `src/strings.ts`; no i18n library.
 2. **Nav entries for catalogs** (providers, locations, OS, labels): recommendation — under Settings as sub-pages (added by
    `catalogs`), not top-level nav, to keep the phone drawer short.
