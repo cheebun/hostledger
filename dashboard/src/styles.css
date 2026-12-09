@@ -1,4 +1,6 @@
-@import "tailwindcss";
+/* Scan src/ only: auto-detection relies on .gitignore, which a Docker build context lacks, so it would read
+   dist/ between the client and server builds and the shell would link a CSS file that was never emitted. */
+@import "tailwindcss" source(".");
 
 /* Tokens below come from the coss ui registry (@coss/colors-neutral); edit them here, this copy is ours. */
 
