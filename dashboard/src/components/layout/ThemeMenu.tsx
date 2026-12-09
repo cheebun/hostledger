@@ -14,14 +14,14 @@ import { cn } from '@/lib/utils'
 import { ACCENTS, MODES, usePreferences, type Accent, type Mode } from '@/stores/preferences'
 import { strings } from '@/strings'
 
-// Literal class names so Tailwind emits them; each swatch shows the preset's light-mode primary.
+// Literal class names so Tailwind emits them; each swatch shows the preset's primary in the current mode (styles.css).
 const SWATCH: Record<Accent, string> = {
   neutral: 'bg-neutral-800 dark:bg-neutral-100',
-  blue: 'bg-blue-600',
-  green: 'bg-green-700',
-  orange: 'bg-orange-700',
-  rose: 'bg-rose-700',
-  violet: 'bg-violet-600',
+  blue: 'bg-blue-600 dark:bg-blue-400',
+  green: 'bg-green-700 dark:bg-green-400',
+  orange: 'bg-orange-700 dark:bg-orange-400',
+  rose: 'bg-rose-700 dark:bg-rose-400',
+  violet: 'bg-violet-600 dark:bg-violet-400',
 }
 
 export function ThemeMenu() {

@@ -3,6 +3,8 @@ import { CSPProvider } from '@base-ui/react/csp-provider'
 import appCss from '../styles.css?url'
 import { ClientOnly, HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
 import { useThemeEffect } from '@/stores/preferences'
+import { AppFrame } from '@/components/layout/AppFrame'
+import { NotFound } from '@/components/layout/NotFound'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -16,6 +18,11 @@ export const Route = createRootRoute({
     scripts: [{ src: '/theme-init.js' }],
   }),
   component: RootComponent,
+  notFoundComponent: () => (
+    <AppFrame>
+      <NotFound />
+    </AppFrame>
+  ),
 })
 
 function RootComponent() {

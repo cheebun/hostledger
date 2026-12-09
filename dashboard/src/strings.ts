@@ -2,6 +2,25 @@ import type { Accent, Mode } from '@/stores/preferences'
 
 /** Every user-visible string in the shell. */
 export const strings = {
+  app: { name: 'hostledger' },
+  /** Document title of a page: `<Page> · hostledger`. */
+  pageTitle: (page: string) => `${page} · hostledger`,
+  frame: {
+    skipToContent: 'Skip to content',
+    navLabel: 'Main',
+    openNav: 'Open navigation',
+    closeNav: 'Close navigation',
+  },
+  nav: {
+    dashboard: 'Dashboard',
+    servers: 'Servers',
+    domains: 'Domains',
+    services: 'Services',
+    settings: 'Settings',
+  },
+  empty: { body: 'Nothing here yet' },
+  notFound: { title: 'Page not found', body: 'No page exists at this address:' },
+  error: { title: 'Something went wrong', body: 'This page failed to load.', reload: 'Reload' },
   theme: {
     menu: 'Theme',
     mode: 'Mode',
