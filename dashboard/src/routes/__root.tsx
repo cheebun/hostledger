@@ -1,13 +1,16 @@
 import type { ReactNode } from 'react'
+import { CSPProvider } from '@base-ui/react/csp-provider'
+import appCss from '../styles.css?url'
 import { ClientOnly, HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
 
 export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
       { title: 'hostledger' },
     ],
+    links: [{ rel: 'stylesheet', href: appCss }],
   }),
   component: RootComponent,
 })
@@ -18,7 +21,10 @@ function RootComponent() {
       {/* SPA shell: routes below the root are never prerendered, so the first client render must not render
           them either, or a route that finished loading before hydration mismatches the shell (React #418). */}
       <ClientOnly>
-        <Outlet />
+        {/* Strict CSP (style-src 'self'): Base UI must not render inline <style>; styles.css carries its rule. */}
+        <CSPProvider disableStyleElements>
+          <Outlet />
+        </CSPProvider>
       </ClientOnly>
     </RootDocument>
   )
