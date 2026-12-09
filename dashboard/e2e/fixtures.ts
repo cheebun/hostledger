@@ -7,9 +7,11 @@ declare global {
 }
 
 /** Every test fails on a console error, an uncaught page error or a CSP violation on any document it loaded. */
-export const test = base.extend<{ cleanPage: void }>({
+export const test = base.extend<{ cleanPage: void; allowedConsoleErrors: RegExp[] }>({
+  /** Console errors a test causes on purpose (e.g. the browser's log line for a mocked 5xx); set with `test.use`. */
+  allowedConsoleErrors: [[], { option: true }],
   cleanPage: [
-    async ({ page }, use) => {
+    async ({ page, allowedConsoleErrors }, use) => {
       const problems: string[] = []
       // A binding survives navigations, so violations from every document land here as they happen.
       await page.exposeBinding('__reportCsp', (_source, violation: string) => {
@@ -21,6 +23,7 @@ export const test = base.extend<{ cleanPage: void }>({
         })
       })
       page.on('console', (msg) => {
+        if (msg.type() === 'error' && allowedConsoleErrors.some((re) => re.test(msg.text()))) return
         if (msg.type() === 'error' || msg.text().includes('Content Security Policy')) {
           problems.push(`console.${msg.type()}: ${msg.text()}`)
         }

@@ -28,6 +28,13 @@ export const strings = {
     unexpected: 'unexpected response',
     httpStatus: (status: number) => `HTTP ${status}`,
   },
+  compat: {
+    incompatible: (dashboard: string, core: string) =>
+      `This dashboard (${dashboard}) may not work with hostledger-core ${core}. Install matching versions.`,
+    dismiss: 'Dismiss',
+    unreachable: 'Cannot reach hostledger-core.',
+    retry: 'Retry',
+  },
   theme: {
     menu: 'Theme',
     mode: 'Mode',

@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react'
+import { CompatBanner } from './CompatBanner'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 import { strings } from '@/strings'
@@ -29,6 +30,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
             tabIndex={-1}
             className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 outline-none children-min-w-0 md:px-6"
           >
+            <CompatBanner />
             {children}
           </main>
         </div>
