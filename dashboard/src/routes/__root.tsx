@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
+import { ClientOnly, HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -15,7 +15,11 @@ export const Route = createRootRoute({
 function RootComponent() {
   return (
     <RootDocument>
-      <Outlet />
+      {/* SPA shell: routes below the root are never prerendered, so the first client render must not render
+          them either, or a route that finished loading before hydration mismatches the shell (React #418). */}
+      <ClientOnly>
+        <Outlet />
+      </ClientOnly>
     </RootDocument>
   )
 }
