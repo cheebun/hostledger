@@ -62,6 +62,60 @@
     --warning-foreground: var(--color-amber-400);
 }
 
+/* Accent presets (data-accent on <html>, set by public/theme-init.js and the preferences store). `neutral` is the
+   coss default above. Each primary/primary-foreground pair keeps >= 4.5:1 contrast, checked by src/styles.test.ts.
+   [data-accent] ties with .dark on specificity and comes later; [data-accent].dark wins over both. */
+[data-accent="blue"] {
+    --primary: var(--color-blue-600);
+    --primary-foreground: var(--color-white);
+    --ring: var(--color-blue-400);
+}
+[data-accent="blue"].dark {
+    --primary: var(--color-blue-400);
+    --primary-foreground: var(--color-neutral-950);
+    --ring: var(--color-blue-500);
+}
+[data-accent="green"] {
+    --primary: var(--color-green-700);
+    --primary-foreground: var(--color-white);
+    --ring: var(--color-green-500);
+}
+[data-accent="green"].dark {
+    --primary: var(--color-green-400);
+    --primary-foreground: var(--color-neutral-950);
+    --ring: var(--color-green-500);
+}
+[data-accent="orange"] {
+    --primary: var(--color-orange-700);
+    --primary-foreground: var(--color-white);
+    --ring: var(--color-orange-400);
+}
+[data-accent="orange"].dark {
+    --primary: var(--color-orange-400);
+    --primary-foreground: var(--color-neutral-950);
+    --ring: var(--color-orange-500);
+}
+[data-accent="rose"] {
+    --primary: var(--color-rose-700);
+    --primary-foreground: var(--color-white);
+    --ring: var(--color-rose-400);
+}
+[data-accent="rose"].dark {
+    --primary: var(--color-rose-400);
+    --primary-foreground: var(--color-neutral-950);
+    --ring: var(--color-rose-500);
+}
+[data-accent="violet"] {
+    --primary: var(--color-violet-600);
+    --primary-foreground: var(--color-white);
+    --ring: var(--color-violet-400);
+}
+[data-accent="violet"].dark {
+    --primary: var(--color-violet-400);
+    --primary-foreground: var(--color-neutral-950);
+    --ring: var(--color-violet-500);
+}
+
 @theme inline {
     /* System font stack (Tailwind default --font-sans); no web fonts. */
     --font-heading: var(--font-sans);

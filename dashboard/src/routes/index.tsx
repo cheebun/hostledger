@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { InfoIcon } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { ThemeMenu } from '@/components/layout/ThemeMenu'
 import { Button } from '@/components/ui/button'
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from '@/components/ui/menu'
 import { Separator } from '@/components/ui/separator'
@@ -22,7 +23,11 @@ export const Route = createFileRoute('/')({
 function Home() {
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-6 p-4 md:p-6">
-      <h1 className="font-bold text-2xl">hostledger</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="font-bold text-2xl">hostledger</h1>
+        {/* Temporary: Task 4 moves the theme menu into the app frame. */}
+        <ThemeMenu />
+      </div>
       <div className="flex flex-wrap gap-2">
         <Button>Default</Button>
         <Button variant="secondary">Secondary</Button>

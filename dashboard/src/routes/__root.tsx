@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { CSPProvider } from '@base-ui/react/csp-provider'
 import appCss from '../styles.css?url'
 import { ClientOnly, HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
+import { useThemeEffect } from '@/stores/preferences'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -11,11 +12,14 @@ export const Route = createRootRoute({
       { title: 'hostledger' },
     ],
     links: [{ rel: 'stylesheet', href: appCss }],
+    // Blocking and external (script-src 'self', no hash): applies the saved theme before first paint.
+    scripts: [{ src: '/theme-init.js' }],
   }),
   component: RootComponent,
 })
 
 function RootComponent() {
+  useThemeEffect()
   return (
     <RootDocument>
       {/* SPA shell: routes below the root are never prerendered, so the first client render must not render
@@ -32,7 +36,8 @@ function RootComponent() {
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en">
+    // theme-init.js sets class and data-accent on <html> before hydration.
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
