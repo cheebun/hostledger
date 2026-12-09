@@ -2,19 +2,22 @@ import { test as base, expect, type Page } from '@playwright/test'
 
 declare global {
   interface Window {
-    __cspViolations?: string[]
+    __reportCsp?: (violation: string) => void
   }
 }
 
-/** Every test fails on a console error, an uncaught page error or a CSP violation. */
+/** Every test fails on a console error, an uncaught page error or a CSP violation on any document it loaded. */
 export const test = base.extend<{ cleanPage: void }>({
   cleanPage: [
     async ({ page }, use) => {
       const problems: string[] = []
+      // A binding survives navigations, so violations from every document land here as they happen.
+      await page.exposeBinding('__reportCsp', (_source, violation: string) => {
+        problems.push(`CSP violation: ${violation}`)
+      })
       await page.addInitScript(() => {
-        window.__cspViolations = []
         document.addEventListener('securitypolicyviolation', (e) => {
-          window.__cspViolations?.push(`${e.violatedDirective} blocked ${e.blockedURI || 'inline'}`)
+          window.__reportCsp?.(`${e.violatedDirective} blocked ${e.blockedURI || 'inline'}`)
         })
       })
       page.on('console', (msg) => {
@@ -26,9 +29,8 @@ export const test = base.extend<{ cleanPage: void }>({
 
       await use()
 
-      // Only the last document's violations are visible here; earlier ones also hit the console.
-      const csp = await page.evaluate(() => window.__cspViolations ?? []).catch(() => [])
-      problems.push(...csp.map((v) => `CSP violation: ${v}`))
+      // Round-trip to the page so binding calls still in flight are delivered before the check.
+      await page.evaluate(() => 0).catch(() => {})
       expect(problems, problems.join('\n')).toEqual([])
     },
     { auto: true },
