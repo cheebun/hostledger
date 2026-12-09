@@ -33,7 +33,7 @@ overflow, console errors, CSP violations, accessibility and touch-target size.
 - [x] Harness green on the placeholder; theme switch works; owner look at `make run`
 
 ### Phase 2: Frame
-- [ ] Task 4: App frame — routes, nav, sidebar, top bar, drawer, empty/404/error pages, auth seam
+- [x] Task 4: App frame — routes, nav, sidebar, top bar, drawer, empty/404/error pages, auth seam
 - [ ] Task 5: API client, query client, schemas (vitest)
 - [ ] Task 6: Core compatibility banner
 

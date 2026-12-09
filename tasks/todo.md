@@ -79,12 +79,12 @@ Sidebar (≥ lg), TopBar + MobileNav sheet (< lg), skip link, EmptyState; pages 
 not-found (shows the path, wrapped) and error pages. Remove the Task 2 demo.
 
 **Acceptance criteria:**
-- [ ] Every route renders in the frame; active item has `aria-current="page"`
-- [ ] Drawer: opens, traps focus, Escape and navigation close it, focus returns to the menu button
-- [ ] 300-character unknown path: not-found page, no overflow at 320 px
+- [x] Every route renders in the frame; active item has `aria-current="page"`
+- [x] Drawer: opens, traps focus, Escape and navigation close it, focus returns to the menu button
+- [x] 300-character unknown path: not-found page, no overflow at 320 px
 
 **Verification:**
-- [ ] e2e (routes at 320/1440, drawer flow) green
+- [x] e2e (routes at 320/1440, drawer flow) green
 
 **Dependencies:** Task 3
 **Files:** `dashboard/src/routes/*`, `dashboard/src/components/layout/{AppFrame,Sidebar,TopBar,MobileNav,EmptyState}.tsx`, `dashboard/src/nav.ts`, `dashboard/src/auth/gate.ts`, `dashboard/src/strings.ts`, `dashboard/e2e/frame.spec.ts`
