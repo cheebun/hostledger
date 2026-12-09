@@ -36,11 +36,11 @@ console error, page error or `securitypolicyviolation`, and an overflow assertio
 Separator; `src/lib/utils.ts`. Configure Base UI so it injects no `<style>` elements.
 
 **Acceptance criteria:**
-- [ ] A temporary demo on `/` rendering each primitive (Sheet and Menu opened) passes the Task 1 fixture: zero CSP violations
-- [ ] `csp-hashes.mjs` still passes (no inline style in the shell); built CSS served from `/assets/`
+- [x] A temporary demo on `/` rendering each primitive (Sheet and Menu opened) passes the Task 1 fixture: zero CSP violations
+- [x] `csp-hashes.mjs` still passes (no inline style in the shell); built CSS served from `/assets/`
 
 **Verification:**
-- [ ] e2e green; `pnpm --dir dashboard build` clean
+- [x] e2e green; `pnpm --dir dashboard build` clean
 
 **Dependencies:** Task 1
 **Files:** `dashboard/package.json`, `dashboard/vite.config.ts`, `dashboard/components.json`, `dashboard/src/styles.css`, `dashboard/src/lib/utils.ts`, `dashboard/src/components/ui/*`
