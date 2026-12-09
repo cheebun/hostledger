@@ -68,7 +68,7 @@ presets in CSS; ThemeMenu (mode radio items + accent swatches with labels); `src
 ---
 
 ## Checkpoint A
-- [ ] All green; owner opens `make run` and tries the theme menu
+- [x] All green; owner opens `make run` and tries the theme menu
 
 ---
 

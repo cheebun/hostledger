@@ -30,7 +30,7 @@ overflow, console errors, CSP violations, accessibility and touch-target size.
 - [x] Task 3: Preferences store, no-flash theme init, theme menu (+ vitest setup)
 
 ### Checkpoint A
-- [ ] Harness green on the placeholder; theme switch works; owner look at `make run`
+- [x] Harness green on the placeholder; theme switch works; owner look at `make run`
 
 ### Phase 2: Frame
 - [ ] Task 4: App frame — routes, nav, sidebar, top bar, drawer, empty/404/error pages, auth seam
