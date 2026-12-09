@@ -54,12 +54,12 @@ Separator; `src/lib/utils.ts`. Configure Base UI so it injects no `<style>` elem
 presets in CSS; ThemeMenu (mode radio items + accent swatches with labels); `src/strings.ts`.
 
 **Acceptance criteria:**
-- [ ] Store: garbage / wrong-shape `localStorage` → defaults (vitest)
-- [ ] Reload after choosing dark + `rose`: `.dark` and `data-accent="rose"` present at `DOMContentLoaded` (e2e)
-- [ ] `system` follows `prefers-color-scheme` changes live (e2e with emulated media)
+- [x] Store: garbage / wrong-shape `localStorage` → defaults (vitest)
+- [x] Reload after choosing dark + `rose`: `.dark` and `data-accent="rose"` present at `DOMContentLoaded` (e2e)
+- [x] `system` follows `prefers-color-scheme` changes live (e2e with emulated media)
 
 **Verification:**
-- [ ] vitest + e2e green
+- [x] vitest + e2e green
 
 **Dependencies:** Task 2
 **Files:** `dashboard/vite.config.ts`, `dashboard/public/theme-init.js`, `dashboard/src/stores/preferences.ts(+test)`, `dashboard/src/components/layout/ThemeMenu.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/theme.spec.ts`
