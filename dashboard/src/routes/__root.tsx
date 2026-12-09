@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CSPProvider } from '@base-ui/react/csp-provider'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createQueryClient } from '@/api/queryClient'
 import appCss from '../styles.css?url'
 import { ClientOnly, HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
 import { useThemeEffect } from '@/stores/preferences'
@@ -27,15 +29,19 @@ export const Route = createRootRoute({
 
 function RootComponent() {
   useThemeEffect()
+  // One client per app instance, never shared across renders of the root.
+  const [queryClient] = useState(createQueryClient)
   return (
     <RootDocument>
       {/* SPA shell: routes below the root are never prerendered, so the first client render must not render
           them either, or a route that finished loading before hydration mismatches the shell (React #418). */}
       <ClientOnly>
-        {/* Strict CSP (style-src 'self'): Base UI must not render inline <style>; styles.css carries its rule. */}
-        <CSPProvider disableStyleElements>
-          <Outlet />
-        </CSPProvider>
+        <QueryClientProvider client={queryClient}>
+          {/* Strict CSP (style-src 'self'): Base UI must not render inline <style>; styles.css carries its rule. */}
+          <CSPProvider disableStyleElements>
+            <Outlet />
+          </CSPProvider>
+        </QueryClientProvider>
       </ClientOnly>
     </RootDocument>
   )

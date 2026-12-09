@@ -21,6 +21,13 @@ export const strings = {
   empty: { body: 'Nothing here yet' },
   notFound: { title: 'Page not found', body: 'No page exists at this address:' },
   error: { title: 'Something went wrong', body: 'This page failed to load.', reload: 'Reload' },
+  /** `ApiError` messages; the server's own `{"error"}` text is used when it sends one. */
+  api: {
+    cannotReach: 'cannot reach server',
+    timedOut: 'request timed out',
+    unexpected: 'unexpected response',
+    httpStatus: (status: number) => `HTTP ${status}`,
+  },
   theme: {
     menu: 'Theme',
     mode: 'Mode',
