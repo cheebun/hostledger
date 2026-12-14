@@ -159,10 +159,10 @@ webkit: overflow, console, CSP; axe (no serious/critical); touch targets ≥ 44 
 browsers installed via `--with-deps chromium webkit`, report uploaded on failure only. Actions pinned by SHA.
 
 **Acceptance criteria:**
-- [ ] Job green on the branch; Playwright report artifact on failure only
+- [x] Job green on the branch; Playwright report artifact on failure only
 
 **Verification:**
-- [ ] CI run URL recorded here; actionlint clean
+- [x] CI run URL recorded here; actionlint clean: https://github.com/cheebun/hostledger/actions/runs/49238840728
 
 **Dependencies:** Task 7
 **Files:** `.github/workflows/ci.yml`
@@ -171,5 +171,5 @@ browsers installed via `--with-deps chromium webkit`, report uploaded on failure
 ---
 
 ## Checkpoint C
-- [ ] CI green; spec Success Criteria 1–6 met; spec status → implemented
+- [x] CI green; spec Success Criteria 1–6 met; spec status → implemented
 - [ ] Owner review; merge PR
