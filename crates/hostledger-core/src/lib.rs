@@ -7,6 +7,7 @@ pub const VERSION: &str = match option_env!("HOSTLEDGER_VERSION") {
     None => "dev",
 };
 
+pub mod auth;
 pub mod config;
 pub mod db;
 pub mod http;

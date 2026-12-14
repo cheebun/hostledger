@@ -121,7 +121,9 @@ async fn migrate_twice(db: &Db) -> TestResult {
     let applied: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations")
         .fetch_one(&db.pool)
         .await?;
-    assert_eq!(applied, 1);
+    // Both dirs hold the same versions, so either one gives the count.
+    let files = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/migrations/sqlite"))?;
+    assert_eq!(applied, files.count() as i64);
     let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM meta")
         .fetch_one(&db.pool)
         .await?;

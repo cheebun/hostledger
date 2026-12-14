@@ -16,9 +16,9 @@ module: password hash/verify (cost 12, `spawn_blocking`), users repository, `ens
 (generated password printed once to stderr, not via tracing), `hostledger-core passwd` reading stdin.
 
 **Acceptance criteria:**
-- [ ] Empty DB + env password → admin created; + no env password → 20-char password on stderr only; second start ignores env
-- [ ] `passwd` with stdin sets the password, drops all sessions; 7- or 73-byte input rejected; no user → non-zero exit
-- [ ] A `$2y$` and a `$2a$` hash from another implementation verify
+- [x] Empty DB + env password → admin created; + no env password → 20-char password on stderr only; second start ignores env
+- [x] `passwd` with stdin sets the password, drops all sessions; 7- or 73-byte input rejected; no user → non-zero exit
+- [x] A `$2y$` and a `$2a$` hash from another implementation verify
 
 **Verification:** `make test && make lint`; both migration dirs have `0002`.
 **Dependencies:** None

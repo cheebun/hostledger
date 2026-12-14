@@ -109,10 +109,9 @@ impl Config {
             return Err(ConfigError::AdminEmail(admin_email));
         }
         let admin_password = get("HOSTLEDGER_ADMIN_PASSWORD");
-        // Measured in bytes because bcrypt only looks at the first 72 bytes of input.
         if admin_password
             .as_ref()
-            .is_some_and(|p| !(8..=72).contains(&p.len()))
+            .is_some_and(|p| !crate::auth::password::LENGTH_BYTES.contains(&p.len()))
         {
             return Err(ConfigError::AdminPasswordLength);
         }

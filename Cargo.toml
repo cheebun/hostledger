@@ -5,3 +5,10 @@ members = ["crates/hostledger-core"]
 [workspace.package]
 edition = "2024"
 rust-version = "1.100"
+
+# bcrypt at cost 12 takes seconds unoptimised; tests and `cargo run` hash passwords.
+[profile.dev.package.bcrypt]
+opt-level = 3
+
+[profile.dev.package.blowfish]
+opt-level = 3
