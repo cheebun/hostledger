@@ -1,62 +1,59 @@
-# Implementation Plan: frontend-shell
+# Implementation Plan: auth
 
-Source spec: [docs/spec/SPEC-frontend-shell.md](../docs/spec/SPEC-frontend-shell.md)
-Previous plans (foundation, deploy — complete): see git history of this file.
+Source spec: [docs/spec/SPEC-auth.md](../docs/spec/SPEC-auth.md)
+Previous plans (foundation, deploy, frontend-shell — complete, frontend-shell merged as PR #4): see git history of
+this file.
 
 ## Overview
 
-Replace the placeholder dashboard with the app frame: Tailwind v4 + coss ui theme (light/dark/system, 6 accents),
-responsive layout (sidebar ≥ 1024 px, top bar + drawer below), empty pages for the five nav entries, API client with
-Zod validation, core-compatibility banner, the auth seam, and an e2e harness that checks every route at six widths for
-overflow, console errors, CSP violations, accessibility and touch-target size.
+One owner account (first-run from env, `passwd` CLI), session cookie + CSRF for the dashboard, named API tokens for
+scripts, login throttling with fail2ban-ready log lines, and the dashboard's `/login` page filling the frontend-shell
+auth seam.
 
 ## Architecture Decisions
 
-- **Branch `frontend-shell`, draft PR to `master`**, like deploy. The e2e suite runs locally too (Playwright browsers
-  install locally; no Docker needed) and in CI.
-- **Harness first.** Task 1 builds the Playwright harness against the real core binary and fixes React #418 on the
-  placeholder page, so every later task is checked by it (zero console errors, zero CSP violations, no overflow).
-- **CSP risk second.** Task 2 brings in Tailwind + coss ui + Base UI and proves the strict CSP holds (no injected `<style>`)
-  before any layout is built on them.
-- **One agent at a time in `dashboard/`.** Almost every task touches `src/routes/`, `styles.css` or `package.json`;
-  parallel work would mean constant conflicts. Tasks run sequentially.
-- **Strings in one file** (`src/strings.ts`), English only (decided 2026-12-09).
+- **Branch `auth`, draft PR to `master`**, rebase-merged like the earlier modules.
+- **Backend first, contract fixed before UI.** Tasks 1–4 are core-only; tasks 5–6 dashboard-only. This also keeps
+  release paths clean: no commit mixes `crates/` and `dashboard/` (AGENTS.md "Releases").
+- **One commit per task**, task-list ticks inside that commit; no separate "mark done" commits.
+- **Sequential.** Tasks 1–4 all touch `src/http/mod.rs` / `src/lib.rs`; 5–6 share `dashboard/src/routes` and the e2e
+  harness.
+- **Auth as an axum extractor + router layers**: a `Principal` (session or token) resolved once per request; public
+  routes listed in one place; CSRF is a layer on the session-authenticated routes.
+- **Hashes, not tokens, in the database** (sessions and API tokens: SHA-256 hex). bcrypt runs in `spawn_blocking`.
 
 ## Task List
 
-### Phase 1: Harness and primitives
-- [x] Task 1: Playwright harness against core + fix React #418
-- [x] Task 2: Tailwind v4, coss ui primitives, `cn()`, CSP-safe Base UI
-- [x] Task 3: Preferences store, no-flash theme init, theme menu (+ vitest setup)
+### Phase 1: Core
+- [ ] Task 1: Migration `0002_auth`, users repository, first-run admin, `passwd`, bcrypt (incl. imported `$2y$`)
+- [ ] Task 2: Sessions — login / logout / session endpoints, cookie, `Principal`, protected `/api`, CSRF, login Origin check
+- [ ] Task 3: Throttling, client IP, log lines, `docs/fail2ban.md`
+- [ ] Task 4: API tokens (create / list / revoke, Bearer, `last_used_at`) and password change
 
 ### Checkpoint A
-- [x] Harness green on the placeholder; theme switch works; owner look at `make run`
+- [ ] `make test && make lint` green; curl walk-through (login → cookie → CSRF → token → revoke → 401) in the PR
 
-### Phase 2: Frame
-- [x] Task 4: App frame — routes, nav, sidebar, top bar, drawer, empty/404/error pages, auth seam
-- [x] Task 5: API client, query client, schemas (vitest)
-- [x] Task 6: Core compatibility banner
+### Phase 2: Dashboard
+- [ ] Task 5: `/login` page, gate, CSRF header hook, `onUnauthorized`, sign-out, redirect sanitising (vitest)
+- [ ] Task 6: e2e signed in (setup project + `storageState`), `/login` in the matrix, auth flows
 
 ### Checkpoint B
-- [x] Owner look at desktop and phone widths
-
-### Phase 3: Hardening
-- [x] Task 7: Full e2e matrix (routes × widths × modes × chromium/webkit, axe, touch targets)
-- [x] Task 8: CI `dashboard` job
+- [ ] Owner signs in and out at desktop and phone width with `make run`
 
 ### Checkpoint C
-- [ ] CI green, spec Success Criteria 1–6 met, owner review, merge PR
+- [ ] CI green; spec Success Criteria 1–6 met; spec status → implemented
+- [ ] Owner review; merge PR
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Base UI or a coss component injects `<style>` or sets `style=""` in markup | High | Task 2 checks with the CSP-violation listener before layout work; Base UI CSP provider; replace a component rather than relax CSP (ask first) |
-| React #418 root cause is in TanStack Start's SPA shell, not our code | Med | Task 1 isolates it on the placeholder; if it needs an upstream fix, stop and report with a minimal reproduction |
-| WebKit on Linux CI differs from Safari | Low | Accepted; the e2e checks are layout/console level, not pixel |
-| e2e matrix (7 routes × 6 widths × 2 modes × 2 browsers) is slow | Med | One page per context, `setViewportSize` across widths; parallel workers; budget < 5 min |
-| coss ui registry / shadcn CLI output changes between runs | Low | Components are copied into the repo and reviewed once; the CLI never runs in CI |
+| bcrypt cost 12 slow on small hosts (riscv64, arm/v7 under QEMU in CI) | Med | `spawn_blocking`; the limiter caps attempts; image smoke tests don't log in |
+| `ON DELETE CASCADE` / unique index differences between SQLite and PG | Med | Same DDL shape in both dirs; PG tests compile, run when `TEST_DATABASE_URL` is set |
+| Playwright matrix slower when every test must be signed in | Med | Sign in once in a setup project, reuse `storageState`; budget stays < 5 min |
+| Generated first-run password printed to stderr lands in container logs | Low | Printed once; README + chart notes point to `admin.existingSecret` |
+| Hand-written cookie parsing misses an edge case | Low | Tests: several cookies, quoted value, missing and duplicate cookie |
 
 ## Open Questions
 
-- None blocking. Catalog pages under Settings (spec Open Question 2) only matter for the `catalogs` module.
+- None blocking.
