@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0](https://github.com/cheebun/hostledger/compare/dashboard-v0.1.0...dashboard-v0.2.0) (2026-12-14)
+
+
+### Features
+
+* **dashboard:** API client and core compatibility banner ([71c18bd](https://github.com/cheebun/hostledger/commit/71c18bde7dfe7b40d38278fc17ac23b9c2b9054d))
+* **dashboard:** app frame with theme, Tailwind v4 and coss ui ([bf58949](https://github.com/cheebun/hostledger/commit/bf589492598cd540d7a67fced13737ed6f73edf5))
+
 ## 0.1.0 (2026-12-09)
 
 

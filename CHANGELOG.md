@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/cheebun/hostledger/compare/core-v0.1.0...core-v0.2.0) (2026-12-14)
+
+
+### Features
+
+* **dashboard:** app frame with theme, Tailwind v4 and coss ui ([bf58949](https://github.com/cheebun/hostledger/commit/bf589492598cd540d7a67fced13737ed6f73edf5))
+
+
+### Bug Fixes
+
+* **http:** serve the shell for path segments longer than any filename ([fb09e08](https://github.com/cheebun/hostledger/commit/fb09e08208c7379086f9b7bafaa85bbb7f0300d3))
+
 ## 0.1.0 (2026-12-09)
 
 
