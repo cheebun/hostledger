@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.0](https://github.com/cheebun/hostledger/compare/core-v0.2.0...core-v0.3.0) (2026-12-14)
+
+
+### Features
+
+* **auth:** API tokens and password change ([ef96158](https://github.com/cheebun/hostledger/commit/ef961587ade63f5d1d3636e993a88ee424afa166))
+* **auth:** login throttling and login log lines ([5fa53a3](https://github.com/cheebun/hostledger/commit/5fa53a3d534dd463625ddb74f40642ea54b18279))
+* **auth:** owner account, first-run admin and passwd command ([98e8502](https://github.com/cheebun/hostledger/commit/98e8502ea1af068abc379225c1aebf63f3dce853))
+* **auth:** sessions, protected /api and CSRF ([1b95447](https://github.com/cheebun/hostledger/commit/1b954471f5e05d044e2ef4504f7d789cdbbd6d9f))
+
 ## [0.2.0](https://github.com/cheebun/hostledger/compare/core-v0.1.0...core-v0.2.0) (2026-12-14)
 
 

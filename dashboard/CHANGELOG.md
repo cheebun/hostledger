@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/cheebun/hostledger/compare/dashboard-v0.2.0...dashboard-v0.3.0) (2026-12-14)
+
+
+### Features
+
+* **dashboard:** sign-in page, session gate and sign out ([2ecbd8d](https://github.com/cheebun/hostledger/commit/2ecbd8d2ba712bc8ccc2818ca046d0f85ff808e7))
+
+
+### Bug Fixes
+
+* **dashboard:** cache the signed-out session, clear the password after a failed sign-in, show sign-out errors ([f990107](https://github.com/cheebun/hostledger/commit/f99010771e5cf831316412f02fe82dd2ac2b15c6))
+
 ## [0.2.0](https://github.com/cheebun/hostledger/compare/dashboard-v0.1.0...dashboard-v0.2.0) (2026-12-14)
 
 
