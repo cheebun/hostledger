@@ -42,7 +42,7 @@ overflow, console errors, CSP violations, accessibility and touch-target size.
 
 ### Phase 3: Hardening
 - [x] Task 7: Full e2e matrix (routes × widths × modes × chromium/webkit, axe, touch targets)
-- [ ] Task 8: CI `dashboard` job
+- [x] Task 8: CI `dashboard` job
 
 ### Checkpoint C
 - [ ] CI green, spec Success Criteria 1–6 met, owner review, merge PR

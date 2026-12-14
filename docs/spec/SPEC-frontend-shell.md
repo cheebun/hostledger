@@ -1,6 +1,6 @@
 # Spec: frontend-shell — V1
 
-Status: approved 2026-12-09
+Status: implemented 2026-12-14; approved 2026-12-09
 Module: `frontend-shell` ([capability map](capability-map.md)); builds on [SPEC-foundation](SPEC-foundation.md) and
 [SPEC-core-dashboard](SPEC-core-dashboard.md). Owns everything under `dashboard/` except later modules' pages.
 
