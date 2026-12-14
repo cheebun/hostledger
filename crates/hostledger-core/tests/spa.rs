@@ -129,13 +129,14 @@ async fn unset_dir_gives_hint_and_base_csp() -> TestResult {
     assert_eq!(res.status(), StatusCode::METHOD_NOT_ALLOWED);
     assert_eq!(header(&res, "allow"), Some("GET, HEAD"));
 
+    // Signed out, unknown /api paths are 401 JSON, never the shell.
     let (res, body) = call(&app, Method::GET, "/api/nope").await?;
-    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(
         header(&res, "content-type"),
         Some("application/json; charset=utf-8")
     );
-    assert_eq!(body, br#"{"error":"not found"}"#);
+    assert_eq!(body, br#"{"error":"unauthorized"}"#);
     db.close().await;
     Ok(())
 }
@@ -236,16 +237,17 @@ async fn traversal_never_leaves_the_dir() -> TestResult {
 #[tokio::test]
 async fn api_and_methods() -> TestResult {
     let (app, db, _tmp) = app("api", true).await?;
+    // Signed out, unknown /api paths are 401 JSON, never the shell.
     let (res, body) = call(&app, Method::GET, "/api/nope").await?;
-    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(
         header(&res, "content-type"),
         Some("application/json; charset=utf-8")
     );
-    assert_eq!(body, br#"{"error":"not found"}"#);
+    assert_eq!(body, br#"{"error":"unauthorized"}"#);
 
     let (res, _) = call(&app, Method::POST, "/api/nope").await?;
-    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
 
     for path in ["/servers/123", "/assets/app.js"] {
         let (res, _) = call(&app, Method::POST, path).await?;
