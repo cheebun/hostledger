@@ -60,6 +60,10 @@ The owner, tracking a personal inventory of hosting services and comparing how m
     the detail page — the provider's product name (e.g. "CX22", "RS 2000 G12"). Searchable and available
     as an optional list column. The CPU model stays in the existing CPU field; no separate field.
 
+12. **Monitoring** (decided 2026-12-14): Prometheus monitors hostledger's own health through a `/metrics`
+    scrape endpoint (requests, latency, errors, database health, version). Kept as wanted (same day):
+    the public server page, the `/api` for scripts with named API tokens, and IP whois.
+
 ## Success
 
 After importing the owner's existing data, every capability-map feature works on SQLite
@@ -75,3 +79,5 @@ After importing the owner's existing data, every capability-map feature works on
 - OpenBao or any secret-manager integration
 - "Equivalent config" top-up calculations (e.g. per-GB disk adjustment); original price is entered by hand
 - Dashboard total-savings aggregate
+- VPS metrics from Prometheus on the server detail page, and the ping tool (removed 2026-12-14)
+- fail2ban integration (not requested, removed 2026-12-14)

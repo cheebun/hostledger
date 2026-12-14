@@ -20,7 +20,7 @@ spec `docs/spec/SPEC-<module-id>.md`, written in build order.
 | `settings` | App settings (currencies, due-soon window, theme), account/password change, token management UI, user prefs; **no** About & licensing section | `auth`, `pricing` |
 | `api` | `/api` Bearer-token JSON, **stable JSON contract** (read everything, CRUD servers, pagination) | `services`, `extras` |
 | `data-transfer` | JSON/CSV export; `import` CLI for own JSON, my-idlers JSON/CSV, **previous inventory `.db`** (benchmark, seedbox, shared and reseller rows skipped) into SQLite or PG | `services`, `extras` |
-| `monitoring` | Prometheus instant-query client, live metrics on server detail (cached, singleflight), ping tool | `servers`, `settings` |
+| `monitoring` | hostledger's **own** health for Prometheus (revised 2026-12-14): `/metrics` scrape endpoint (HTTP requests, latency, errors, DB health, build info), optional ServiceMonitor in the chart. No VPS metrics on server detail, no ping tool | `foundation`, `deploy` |
 | `public-page` | Optional unauthenticated `/public` server list, cached, invalidated on writes | `servers`, `settings` |
 | `deploy` | Multi-arch core + dashboard images, Helm chart (OCI + HTTP repo), CI, release-please, third-party notices; **first PG verification** at cluster deployment ([SPEC-deploy](SPEC-deploy.md)) | `foundation` |
 
@@ -36,10 +36,14 @@ foundation
         → servers
           → services
             → extras, dashboard, settings   (parallel)
-              → api, data-transfer, monitoring, public-page   (parallel)
+              → api, data-transfer, public-page   (parallel)
 ```
 
 `pricing` only needs `foundation`, so it can start right after `foundation`.
+`monitoring` only needs `foundation` and `deploy`, so it can be scheduled at any point (decided 2026-12-14).
+
+Owner review 2026-12-14: `public-page`, `api` (with API tokens) and IP whois in `extras` are confirmed as wanted;
+fail2ban integration and the ping tool were inherited from the previous app without being requested and are removed.
 
 ## Cross-cutting decisions (decided 2026-12-08, licence revised the same day)
 
