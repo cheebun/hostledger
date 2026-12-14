@@ -73,6 +73,29 @@ pub async fn create(db: &Db, email: &str, password_hash: &str) -> Result<bool, s
     Ok(done.rows_affected() == 1)
 }
 
+/// Stores the new hash and deletes every session of the user except `keep` (a session's
+/// `token_hash`), in one transaction. Used by the password-change endpoint.
+pub async fn change_password(
+    db: &Db,
+    user_id: i64,
+    password_hash: &str,
+    keep: &str,
+) -> Result<(), sqlx::Error> {
+    let mut tx = db.pool.begin().await?;
+    sqlx::query("UPDATE users SET password_hash = $1, updated_at = $2 WHERE id = $3")
+        .bind(password_hash)
+        .bind(now())
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2")
+        .bind(user_id)
+        .bind(keep)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await
+}
+
 /// Stores the new hash and signs the user out everywhere, in one transaction.
 pub async fn set_password(db: &Db, user_id: i64, password_hash: &str) -> Result<(), sqlx::Error> {
     let mut tx = db.pool.begin().await?;

@@ -7,6 +7,7 @@ pub(crate) mod limiter;
 pub mod password;
 pub mod principal;
 pub mod session;
+pub mod tokens;
 pub mod users;
 
 use base64::Engine;
