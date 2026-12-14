@@ -18,6 +18,17 @@ export const strings = {
     services: 'Services',
     settings: 'Settings',
   },
+  login: {
+    title: 'Sign in',
+    email: 'Email',
+    password: 'Password',
+    submit: 'Sign in',
+    invalid: 'Invalid email or password.',
+    tooMany: (seconds?: number) =>
+      seconds === undefined ? 'Too many attempts. Try again later.' : `Too many attempts. Try again in ${seconds} seconds.`,
+    failed: 'Sign-in failed. Try again.',
+  },
+  signOut: 'Sign out',
   empty: { body: 'Nothing here yet' },
   notFound: { title: 'Page not found', body: 'No page exists at this address:' },
   error: { title: 'Something went wrong', body: 'This page failed to load.', reload: 'Reload' },

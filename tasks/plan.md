@@ -34,7 +34,7 @@ auth seam.
 - [x] `make test && make lint` green; curl walk-through (login → cookie → CSRF → token → revoke → 401) in the PR
 
 ### Phase 2: Dashboard
-- [ ] Task 5: `/login` page, gate, CSRF header hook, `onUnauthorized`, sign-out, redirect sanitising (vitest)
+- [x] Task 5: `/login` page, gate, CSRF header hook, `onUnauthorized`, sign-out, redirect sanitising (vitest)
 - [ ] Task 6: e2e signed in (setup project + `storageState`), `/login` in the matrix, auth flows
 
 ### Checkpoint B

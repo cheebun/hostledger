@@ -1,4 +1,5 @@
 import { NavList } from './NavList'
+import { SignOutButton } from './SignOutButton'
 import { ThemeMenu } from './ThemeMenu'
 import { strings } from '@/strings'
 
@@ -10,7 +11,8 @@ export function Sidebar() {
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
         <NavList />
       </div>
-      <div className="flex shrink-0 items-center border-t px-3 py-2">
+      <div className="flex shrink-0 items-center gap-1 border-t px-3 py-2">
+        <SignOutButton className="flex-1" />
         <ThemeMenu />
       </div>
     </aside>

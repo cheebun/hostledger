@@ -1,14 +1,13 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { CSPProvider } from '@base-ui/react/csp-provider'
-import { QueryClientProvider } from '@tanstack/react-query'
-import { createQueryClient } from '@/api/queryClient'
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import appCss from '../styles.css?url'
-import { ClientOnly, HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
+import { ClientOnly, HeadContent, Outlet, Scripts, createRootRouteWithContext } from '@tanstack/react-router'
 import { useThemeEffect } from '@/stores/preferences'
 import { AppFrame } from '@/components/layout/AppFrame'
 import { NotFound } from '@/components/layout/NotFound'
 
-export const Route = createRootRoute({
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
@@ -29,8 +28,7 @@ export const Route = createRootRoute({
 
 function RootComponent() {
   useThemeEffect()
-  // One client per app instance, never shared across renders of the root.
-  const [queryClient] = useState(createQueryClient)
+  const { queryClient } = Route.useRouteContext()
   return (
     <RootDocument>
       {/* SPA shell: routes below the root are never prerendered, so the first client render must not render

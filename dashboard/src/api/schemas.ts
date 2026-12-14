@@ -8,3 +8,7 @@ export const ErrorEnvelope = z.object({
 
 /** `GET /api/version`. */
 export const Version = z.object({ name: z.literal('hostledger-core'), version: z.string() })
+
+/** `GET /api/auth/session` and `POST /api/auth/login`. */
+export const Session = z.object({ email: z.string(), csrf_token: z.string() })
+export type Session = z.infer<typeof Session>

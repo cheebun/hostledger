@@ -71,9 +71,12 @@ describe('apiFetch', () => {
 
   it('applies the request-header hook', async () => {
     const fetch = stubFetch(async () => jsonResponse(200, version))
-    setRequestHeaders(() => ({ 'X-CSRF-Token': 'tok' }))
+    const hook = vi.fn(() => ({ 'X-CSRF-Token': 'tok' }))
+    setRequestHeaders(hook)
     await apiFetch('/api/version', Version)
+    await apiFetch('/api/things', z.unknown(), { method: 'post', json: {} })
     expect(new Headers(fetch.mock.calls[0][1].headers).get('X-CSRF-Token')).toBe('tok')
+    expect(hook.mock.calls).toEqual([['GET'], ['POST']])
   })
 
   it('resolves 204 to undefined without parsing', async () => {
@@ -109,7 +112,21 @@ describe('apiFetch', () => {
     onUnauthorized(hook)
     const e = await apiErrorOf(apiFetch('/api/version', Version))
     expect(e.status).toBe(401)
-    expect(hook).toHaveBeenCalledOnce()
+    expect(hook).toHaveBeenCalledExactlyOnceWith('/api/version')
+  })
+
+  it.each([
+    ['30', 30],
+    ['0', 0],
+    ['Wed, 21 Oct 2026 07:28:00 GMT', undefined],
+    ['-1', undefined],
+    [null, undefined],
+  ])('reads Retry-After %j as %j', async (header, retryAfter) => {
+    const headers = new Headers({ 'Content-Type': 'application/json' })
+    if (header !== null) headers.set('Retry-After', header)
+    stubFetch(async () => new Response(JSON.stringify({ error: 'too many attempts' }), { status: 429, headers }))
+    const e = await apiErrorOf(apiFetch('/api/auth/login', Version, { method: 'POST', json: {} }))
+    expect([e.status, e.message, e.retryAfter]).toEqual([429, 'too many attempts', retryAfter])
   })
 
   it('does not call the unauthorized hook on other errors', async () => {
