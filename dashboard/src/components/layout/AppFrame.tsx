@@ -17,7 +17,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <a
         href="#main"
         onClick={skipToMain}
-        className="sr-only z-50 rounded-lg bg-background px-4 py-3 font-medium ring-2 ring-ring focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-50 rounded-lg bg-background font-medium ring-2 ring-ring focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:px-4 focus:py-3"
       >
         {strings.frame.skipToContent}
       </a>

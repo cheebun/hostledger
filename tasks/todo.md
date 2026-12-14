@@ -131,7 +131,7 @@ session-dismissable) and unreachable Alert with Retry; `/api/version` refetch ev
 ---
 
 ## Checkpoint B
-- [ ] Owner looks at the frame on desktop and a phone width
+- [x] Owner looks at the frame on desktop and a phone width (approved 2026-12-14)
 
 ---
 
@@ -141,11 +141,11 @@ session-dismissable) and unreachable Alert with Retry; `/api/version` refetch ev
 webkit: overflow, console, CSP; axe (no serious/critical); touch targets ≥ 44 × 44 at 360 px.
 
 **Acceptance criteria:**
-- [ ] Route list derived from `src/nav.ts`, so a new nav entry is tested automatically
-- [ ] Suite runs in < 5 min locally
+- [x] Route list derived from `src/nav.ts`, so a new nav entry is tested automatically
+- [x] Suite runs in < 5 min locally
 
 **Verification:**
-- [ ] `pnpm --dir dashboard e2e` green
+- [x] `pnpm --dir dashboard e2e` green
 
 **Dependencies:** Task 6
 **Files:** `dashboard/e2e/matrix.spec.ts`, `dashboard/e2e/fixtures.ts`

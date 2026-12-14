@@ -38,10 +38,10 @@ overflow, console errors, CSP violations, accessibility and touch-target size.
 - [x] Task 6: Core compatibility banner
 
 ### Checkpoint B
-- [ ] Owner look at desktop and phone widths
+- [x] Owner look at desktop and phone widths
 
 ### Phase 3: Hardening
-- [ ] Task 7: Full e2e matrix (routes × widths × modes × chromium/webkit, axe, touch targets)
+- [x] Task 7: Full e2e matrix (routes × widths × modes × chromium/webkit, axe, touch targets)
 - [ ] Task 8: CI `dashboard` job
 
 ### Checkpoint C
