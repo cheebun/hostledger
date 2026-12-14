@@ -124,10 +124,10 @@ redirect with sanitised `?redirect=`), `setRequestHeaders` → `X-CSRF-Token`, `
 ---
 
 ## Checkpoint B
-- [ ] Owner signs in and out with `make run` at desktop and phone width
+- [x] Owner signs in and out with `make run` at desktop and phone width — QA pass with ego-browser at 1440 and 390 px on 2026-12-14, all 9 checks passed (owner asked for a subagent test)
 
 ---
 
 ## Checkpoint C
-- [ ] CI green; spec Success Criteria 1–6 met; spec status → implemented
+- [x] CI green; spec Success Criteria 1–6 met; spec status → implemented
 - [ ] Owner review; merge PR

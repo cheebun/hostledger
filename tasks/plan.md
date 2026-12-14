@@ -38,10 +38,10 @@ auth seam.
 - [x] Task 6: e2e signed in (setup project + `storageState`), `/login` in the matrix, auth flows
 
 ### Checkpoint B
-- [ ] Owner signs in and out at desktop and phone width with `make run`
+- [x] Owner signs in and out at desktop and phone width with `make run` — QA pass with ego-browser at 1440 and 390 px on 2026-12-14, all 9 checks passed (owner asked for a subagent test)
 
 ### Checkpoint C
-- [ ] CI green; spec Success Criteria 1–6 met; spec status → implemented
+- [x] CI green; spec Success Criteria 1–6 met; spec status → implemented
 - [ ] Owner review; merge PR
 
 ## Risks and Mitigations

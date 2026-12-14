@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { CircleAlertIcon } from 'lucide-react'
@@ -15,7 +15,7 @@ export const Route = createFileRoute('/login')({
   validateSearch: (search: Record<string, unknown>): { redirect?: string } =>
     typeof search.redirect === 'string' ? { redirect: search.redirect } : {},
   beforeLoad: async ({ context }) => {
-    // Signed out (401) or core unreachable: show the form.
+    // Signed out (null) or core unreachable: show the form.
     const session = await context.queryClient.ensureQueryData(sessionQuery).catch(() => undefined)
     if (session) throw redirect({ to: '/' })
   },
@@ -37,6 +37,7 @@ function LoginPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [error, setError] = useState<string>()
+  const passwordRef = useRef<HTMLInputElement>(null)
 
   const login = useMutation({
     mutationFn: (body: { email: string; password: string }) =>
@@ -46,7 +47,14 @@ function LoginPage() {
       queryClient.setQueryData(sessionQuery.queryKey, session)
       await navigate({ href: sanitizeRedirect(target), replace: true })
     },
-    onError: (e) => setError(errorMessage(e)),
+    onError: (e) => {
+      setError(errorMessage(e))
+      // Keep the email; the password is retyped.
+      if (passwordRef.current) {
+        passwordRef.current.value = ''
+        passwordRef.current.focus()
+      }
+    },
   })
 
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -77,6 +85,7 @@ function LoginPage() {
               name="password"
               type="password"
               autoComplete="current-password"
+              ref={passwordRef}
               required
               className={INPUT_CLASS}
             />

@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type ConsoleMessage, type Page } from '@playwright/test'
 
 declare global {
   interface Window {
@@ -6,8 +6,15 @@ declare global {
   }
 }
 
+/** A console error a test causes on purpose: its text, logged for a request to exactly this path (no query). */
+export type ConsoleAllowance = { text: RegExp; path: string }
+
+/** The browser's log line for a failed request answered with `status` (a 3-digit pattern, e.g. `'401'`, `'50\\d'`). */
+export const failedResource = (status: string): RegExp =>
+  new RegExp(`^Failed to load resource: the server responded with a status of ${status}\\b`)
+
 /** Every test fails on a console error, an uncaught page error or a CSP violation on any document it loaded. */
-export const test = base.extend<{ cleanPage: void; allowedConsoleErrors: RegExp[] }>({
+export const test = base.extend<{ cleanPage: void; allowedConsoleErrors: ConsoleAllowance[] }>({
   /** Console errors a test causes on purpose (e.g. the browser's log line for a mocked 5xx); set with `test.use`. */
   allowedConsoleErrors: [[], { option: true }],
   cleanPage: [
@@ -22,8 +29,13 @@ export const test = base.extend<{ cleanPage: void; allowedConsoleErrors: RegExp[
           window.__reportCsp?.(`${e.violatedDirective} blocked ${e.blockedURI || 'inline'}`)
         })
       })
+      const allowed = (msg: ConsoleMessage) => {
+        const url = msg.location().url
+        const path = url ? new URL(url).pathname : ''
+        return allowedConsoleErrors.some((a) => a.path === path && a.text.test(msg.text()))
+      }
       page.on('console', (msg) => {
-        if (msg.type() === 'error' && allowedConsoleErrors.some((re) => re.test(msg.text()))) return
+        if (msg.type() === 'error' && allowed(msg)) return
         if (msg.type() === 'error' || msg.text().includes('Content Security Policy')) {
           problems.push(`console.${msg.type()}: ${msg.text()}`)
         }

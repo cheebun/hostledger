@@ -6,11 +6,16 @@ import { Session } from '@/api/schemas'
 const SESSION_PATH = '/api/auth/session'
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
-/** The signed-in session. Never stale and never collected: the CSRF header reads it from the cache, and a session
- * that ends is noticed by the next 401, which clears the cache. */
+/** The signed-in session, or `null` when signed out (401; other errors throw). Never stale and never collected: the
+ * CSRF header reads it from the cache, a cached `null` spares the refetch on every navigation while signed out, and a
+ * session that ends is noticed by the next 401, which clears the cache. */
 export const sessionQuery = queryOptions({
   queryKey: ['session'],
-  queryFn: ({ signal }) => apiFetch(SESSION_PATH, Session, { signal }),
+  queryFn: ({ signal }): Promise<Session | null> =>
+    apiFetch(SESSION_PATH, Session, { signal }).catch((e: unknown) => {
+      if (e instanceof ApiError && e.status === 401) return null
+      throw e
+    }),
   staleTime: Infinity,
   gcTime: Infinity,
 })
@@ -38,13 +43,8 @@ type GateContext = {
 
 /** `beforeLoad` gate of the `/_app` layout: every page in the frame goes through it. */
 export async function requireSession({ context, location }: GateContext): Promise<void> {
-  try {
-    await context.queryClient.ensureQueryData(sessionQuery)
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 401) {
-      throw redirect({ to: '/login', search: { redirect: location.pathname + location.searchStr } })
-    }
-    throw e
+  if (!(await context.queryClient.ensureQueryData(sessionQuery))) {
+    throw redirect({ to: '/login', search: { redirect: location.pathname + location.searchStr } })
   }
 }
 

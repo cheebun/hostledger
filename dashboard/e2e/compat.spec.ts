@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
-import { expect, expectNoHorizontalOverflow, test } from './fixtures'
+import { expect, expectNoHorizontalOverflow, failedResource, test } from './fixtures'
 
 const dashboardVersion: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 const [major, minor] = dashboardVersion.split('.').map(Number)
@@ -80,7 +80,7 @@ test('an incompatible core shows a banner that stays dismissed for this core ver
 
 test.describe('with a failing core', () => {
   // The browser logs every mocked 5xx response as a console error; nothing else is allowed.
-  test.use({ allowedConsoleErrors: [/^Failed to load resource: the server responded with a status of 50\d\b/] })
+  test.use({ allowedConsoleErrors: [{ text: failedResource('50\\d'), path: '/api/version' }] })
 
   test('an unreachable core shows an error alert whose Retry refetches', async ({ page }) => {
     let reply: Reply = { status: 500, body: { error: 'internal server error' } }
