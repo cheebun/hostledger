@@ -23,16 +23,6 @@ rustc-ice-*.txt
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 
-# Frontend
-dashboard/node_modules/
-dashboard/dist/
-dashboard/.output/
-dashboard/.tanstack/
-dashboard/.vinxi/
-dashboard/test-results/
-dashboard/playwright-report/
-dashboard/blob-report/
-
 # Local config and data — never commit
 .env
 .env.*

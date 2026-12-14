@@ -63,8 +63,10 @@ while major is `0`) is specified in `frontend-shell`, not here.
 - release-please manifest (`release-please-config.json`, proven by dry run 2026-12-08 with release-please 17.12.0),
   **two packages**, one release PR (`separate-pull-requests: false`), `include-component-in-tag: true`,
   `initial-version: 0.1.0` (otherwise the first release is 1.0.0):
-  - **core** = path `.` with `exclude-paths: ["dashboard"]`, `release-type: simple`, tags `core-vX.Y.Z`, changelog
-    `CHANGELOG.md`. `extra-files`: `crates/hostledger-core/Cargo.toml` (toml `$.package.version`), `Cargo.lock`
+  - **core** = path `.` with `exclude-paths: ["dashboard", "docs", "tasks"]`, `release-type: simple`,
+    tags `core-vX.Y.Z`, changelog `CHANGELOG.md`. docs/ and tasks/ never ship, so they don't release core.
+    release-please 17.12 exclude-paths match directory prefixes only, so a root-level file (e.g. `.gitignore`)
+    always counts for core. `extra-files`: `crates/hostledger-core/Cargo.toml` (toml `$.package.version`), `Cargo.lock`
     (toml `$.package[?(@.name.value==='hostledger-core')].version` — the `.value` is how release-please 17.12 wraps
     parsed TOML; re-check on upgrade), `charts/hostledger/Chart.yaml` (generic markers on `version` and `appVersion`).
     `release-type: rust` is not usable: it rejects the workspace-only root `Cargo.toml`.

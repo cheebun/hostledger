@@ -1,0 +1,9 @@
+# Dependencies, build output and test reports (anchored to dashboard/)
+/node_modules/
+/dist/
+/.output/
+/.tanstack/
+/.vinxi/
+/test-results/
+/playwright-report/
+/blob-report/
