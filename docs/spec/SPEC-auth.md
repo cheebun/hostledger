@@ -1,6 +1,6 @@
 # Spec: auth — V1
 
-Status: approved 2026-12-14
+Status: implemented 2026-12-14; approved 2026-12-14
 Module: `auth` ([capability map](capability-map.md)); builds on [SPEC-foundation](SPEC-foundation.md) and
 [SPEC-frontend-shell](SPEC-frontend-shell.md) (fills its auth seam).
 

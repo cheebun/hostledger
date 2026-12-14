@@ -52,6 +52,16 @@ describe('requireSession', () => {
     expect(e.options).toMatchObject({ to: '/login', search: { redirect: '/servers?q=1' } })
   })
 
+  it('caches the signed-out 401 as null, so the next navigation does not refetch it', async () => {
+    const fetch = vi.fn(async () => jsonResponse(401, { error: 'unauthorized' }))
+    vi.stubGlobal('fetch', fetch)
+    const queryClient = createQueryClient()
+    await expect(queryClient.fetchQuery(sessionQuery)).resolves.toBeNull()
+    const e = await requireSession({ context: { queryClient }, location }).catch((err) => err)
+    expect(isRedirect(e)).toBe(true)
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+
   it('rethrows other errors', async () => {
     vi.stubGlobal('fetch', async () => jsonResponse(403, { error: 'forbidden' }))
     const e = await requireSession({ context: { queryClient: createQueryClient() }, location }).catch((err) => err)

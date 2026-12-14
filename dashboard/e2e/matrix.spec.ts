@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { nav } from '../src/nav'
 import { strings } from '../src/strings'
-import { expect, expectNoHorizontalOverflow, test } from './fixtures'
+import { expect, expectNoHorizontalOverflow, failedResource, test } from './fixtures'
 
 // Every test loads its own page and only reads from the core, so they can share it in parallel.
 test.describe.configure({ mode: 'parallel' })
@@ -132,7 +132,7 @@ test.describe('signed out', () => {
   // The session check answers 401, which the browser logs as a failed resource.
   test.use({
     storageState: { cookies: [], origins: [] },
-    allowedConsoleErrors: [/^Failed to load resource: the server responded with a status of 401\b/],
+    allowedConsoleErrors: [{ text: failedResource('401'), path: '/api/auth/session' }],
   })
   const login: Route = { path: '/login', heading: strings.login.title }
 
