@@ -98,12 +98,12 @@ not-found (shows the path, wrapped) and error pages. Remove the Task 2 demo.
 policy; `ErrorEnvelope` and `Version` schemas; `QueryClientProvider` in the root.
 
 **Acceptance criteria:**
-- [ ] vitest covers: 404 envelope, 422 with fields, non-JSON error body, schema mismatch, network error, timeout,
+- [x] vitest covers: 404 envelope, 422 with fields, non-JSON error body, schema mismatch, network error, timeout,
       retry policy (no retry on 4xx, ≤ 2 on 5xx/status 0, mutations none), header hook applied
-- [ ] Only same-origin `/api/...` paths accepted (absolute URLs rejected)
+- [x] Only same-origin `/api/...` paths accepted (absolute URLs rejected)
 
 **Verification:**
-- [ ] vitest green; typecheck clean
+- [x] vitest green; typecheck clean
 
 **Dependencies:** Task 4
 **Files:** `dashboard/src/api/{client,queryClient,schemas}.ts(+tests)`, `dashboard/src/routes/__root.tsx`
@@ -117,12 +117,12 @@ policy; `ErrorEnvelope` and `Version` schemas; `QueryClientProvider` in the root
 session-dismissable) and unreachable Alert with Retry; `/api/version` refetch every 5 min.
 
 **Acceptance criteria:**
-- [ ] vitest: version-pair table incl. `dev`, `0.0.0`, 0.x minor rule, 1.x major rule, malformed strings
-- [ ] e2e with mocked `/api/version`: compatible → none; incompatible → banner, dismiss survives navigation;
+- [x] vitest: version-pair table incl. `dev`, `0.0.0`, 0.x minor rule, 1.x major rule, malformed strings
+- [x] e2e with mocked `/api/version`: compatible → none; incompatible → banner, dismiss survives navigation;
       500 → unreachable alert, Retry refetches
 
 **Verification:**
-- [ ] vitest + e2e green
+- [x] vitest + e2e green
 
 **Dependencies:** Task 5
 **Files:** `dashboard/vite.config.ts`, `dashboard/src/lib/version.ts(+test)`, `dashboard/src/components/layout/CompatBanner.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/compat.spec.ts`
