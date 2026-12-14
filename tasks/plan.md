@@ -25,7 +25,7 @@ auth seam.
 ## Task List
 
 ### Phase 1: Core
-- [ ] Task 1: Migration `0002_auth`, users repository, first-run admin, `passwd`, bcrypt (incl. imported `$2y$`)
+- [x] Task 1: Migration `0002_auth`, users repository, first-run admin, `passwd`, bcrypt (incl. imported `$2y$`)
 - [ ] Task 2: Sessions — login / logout / session endpoints, cookie, `Principal`, protected `/api`, CSRF, login Origin check
 - [ ] Task 3: Throttling, client IP, log lines, `docs/fail2ban.md`
 - [ ] Task 4: API tokens (create / list / revoke, Bearer, `last_used_at`) and password change

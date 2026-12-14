@@ -51,7 +51,7 @@ async fn round_trip(pool: &AnyPool, backend: Backend) -> TestResult {
     let applied: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations")
         .fetch_one(pool)
         .await?;
-    assert_eq!(applied, 1);
+    assert_eq!(applied, migrator.iter().count() as i64);
     sqlx::query("INSERT INTO meta (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = excluded.value")
         .bind("schema")
         .bind("v1")
