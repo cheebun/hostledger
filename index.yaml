@@ -4,6 +4,22 @@ entries:
   - annotations:
       licenses: MIT
     apiVersion: v2
+    appVersion: 0.2.0
+    created: "2026-12-14T09:11:21.229144492Z"
+    description: Self-hosted inventory of servers, hosting, domains and services with
+      prices, due dates and deal savings.
+    digest: ff19d5189c40227aff2aed4251509474d7d808aba79a0429747a2eba329985aa
+    home: https://github.com/cheebun/hostledger
+    name: hostledger
+    sources:
+    - https://github.com/cheebun/hostledger
+    type: application
+    urls:
+    - https://github.com/cheebun/hostledger/releases/download/core-v0.2.0/hostledger-0.2.0.tgz
+    version: 0.2.0
+  - annotations:
+      licenses: MIT
+    apiVersion: v2
     appVersion: 0.1.0
     created: "2026-12-09T01:44:26.007892621Z"
     description: Self-hosted inventory of servers, hosting, domains and services with
@@ -17,4 +33,4 @@ entries:
     urls:
     - https://github.com/cheebun/hostledger/releases/download/core-v0.1.0/hostledger-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-09T01:44:26.007222873Z"
+generated: "2026-12-14T09:11:21.228375683Z"
