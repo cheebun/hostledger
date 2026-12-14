@@ -225,8 +225,9 @@ Everything in CI section above; plus locally: `helm template` assertions as a sc
 ## Out of Scope (Deferred)
 
 - PostgreSQL install test (deferred with PostgreSQL; chart path linted only)
-- systemd unit (dropped); fail2ban filter (moved to `auth`)
-- Chart signing/provenance, Artifact Hub, HPA, ServiceMonitor, NetworkPolicy, backups/VolumeSnapshots
+- systemd unit (dropped); fail2ban filter (removed from scope 2026-12-14, never requested)
+- Chart signing/provenance, Artifact Hub, HPA, NetworkPolicy, backups/VolumeSnapshots
+- ServiceMonitor (→ `monitoring`, 2026-12-14)
 
 ## Open Questions
 
@@ -234,7 +235,7 @@ Everything in CI section above; plus locally: `helm template` assertions as a sc
    (TOML/JSON updaters) — must bump the member crate *and* `Cargo.lock` so `--locked` builds pass. First task proves it
    on a throwaway branch/fork before the real config lands.
 2. ~~**systemd / fail2ban**~~ — resolved 2026-12-08: no systemd unit (Docker/Kubernetes is the target);
-   the login-failure log line and the fail2ban filter belong to the `auth` module.
+   the login-failure log line belongs to the `auth` module; the fail2ban filter was dropped on 2026-12-14.
 3. **Cross-compiling C on 6 targets**: `ring` 0.17.14 and bundled SQLite on riscv64 / ppc64le / s390x are unproven in this
    setup. First image task builds all six; if one target can't build, options are dropping that platform or switching
    the TLS backend for PostgreSQL — to be decided with the owner, not silently.
