@@ -95,10 +95,11 @@ if [[ -n $want_version ]]; then
 fi
 echo "ok: /api/version $(cat "$tmp/version.json")"
 
+# Signed out, every non-public /api path is 401, unknown ones included.
 code=$(curl -sS --max-time 10 -o "$tmp/nope.json" -w '%{http_code}' "$base/api/nope")
-[[ $code == 404 ]] || fail "/api/nope status $code, want 404"
-jq -e '.error | type == "string"' "$tmp/nope.json" >/dev/null || fail "/api/nope body is not a JSON error: $(cat "$tmp/nope.json")"
-echo "ok: /api/nope 404 JSON"
+[[ $code == 401 ]] || fail "/api/nope status $code, want 401 (signed out)"
+jq -e '.error == "unauthorized"' "$tmp/nope.json" >/dev/null || fail "/api/nope body is not the 401 JSON error: $(cat "$tmp/nope.json")"
+echo "ok: /api/nope 401 JSON"
 
 # Distroless has no shell; read modes from the tar stream docker cp produces.
 docker cp "$name:/data" - | tar -tvf - >"$tmp/data.list"
