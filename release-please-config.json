@@ -9,7 +9,9 @@
       "package-name": "hostledger-core",
       "release-type": "simple",
       "exclude-paths": [
-        "dashboard"
+        "dashboard",
+        "docs",
+        "tasks"
       ],
       "extra-files": [
         {

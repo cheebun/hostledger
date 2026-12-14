@@ -85,6 +85,13 @@ type:  feat | fix | refactor | docs | test | ci | chore
 scope: config | db | http | core | dashboard | chart | ci | repo | <capability-map module id>
 ```
 
+### Releases
+
+release-please assigns commits to releases by changed path, not by scope: `dashboard/` releases the
+dashboard; any other path outside `docs/` and `tasks/` releases core, root-level files included.
+So dashboard-only config and ignore entries live under `dashboard/`, and when squashing, root-level
+changes must not be folded into `dashboard` feat/fix commits.
+
 ## Parallel Work
 
 When several agents work at once, each file has exactly one owner per task.
