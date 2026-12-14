@@ -1,7 +1,9 @@
 //! Owner account, sessions and API tokens (SPEC-auth).
 
+mod client_ip;
 mod csrf;
 pub mod handlers;
+pub(crate) mod limiter;
 pub mod password;
 pub mod principal;
 pub mod session;

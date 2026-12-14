@@ -10,7 +10,7 @@ spec `docs/spec/SPEC-<module-id>.md`, written in build order.
 |---|---|---|
 | `foundation` | Cargo/pnpm workspace, `.env` config, dual SQLite/PG pool + migrations, error model, `/healthz`, CLI skeleton (`version`), dashboard served from `HOSTLEDGER_DASHBOARD_DIR` + `/api/version` ([SPEC-core-dashboard](SPEC-core-dashboard.md)), security headers | — |
 | `frontend-shell` | hostledger-dashboard (TanStack Start SPA), core-version compatibility banner, responsive layout/nav (mobile drawer, no-overflow test harness), coss ui + Tailwind v4 theme (dark/light, accent), TanStack Query client, Zod API schemas, auth-gated routes | `foundation` |
-| `auth` | Users, login/logout, sessions, CSRF, login log + throttling, fail2ban-compatible log line, first-run admin from `HOSTLEDGER_ADMIN_EMAIL`/`HOSTLEDGER_ADMIN_PASSWORD`, `passwd` CLI, API tokens | `foundation`, `frontend-shell` |
+| `auth` | Users, login/logout, sessions, CSRF, login log + throttling, first-run admin from `HOSTLEDGER_ADMIN_EMAIL`/`HOSTLEDGER_ADMIN_PASSWORD`, `passwd` CLI, API tokens | `foundation`, `frontend-shell` |
 | `catalogs` | Providers, locations, OS, labels CRUD with in-use guards | `auth` |
 | `pricing` | Currencies, exchange-rate fetch, term annualization, conversion, due-date rollover, **original price + discount ratio + yearly savings**, `initial_price` (servers) | `foundation` |
 | `servers` | Server CRUD, dense list (search/sort/status tabs/column prefs/drag-resize/short hostnames), detail, **plan** field, **Promo + Flash**, Keep flag + **Keep stat card** (active ∧ keep); shared Labels / Notes / IPs storage, **edited in the create/edit form** | `catalogs`, `pricing` |

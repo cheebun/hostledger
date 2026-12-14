@@ -5,7 +5,8 @@ pub mod error;
 mod middleware;
 mod spa;
 
-use std::sync::Arc;
+use std::net::SocketAddr;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::extract::{Request, State};
@@ -30,6 +31,8 @@ pub struct AppState {
     /// Sent on every response: `BASE_CSP` plus the dashboard's inline-script hashes.
     pub csp: HeaderValue,
     dashboard: Option<Arc<spa::Dashboard>>,
+    /// Never held across an `.await`.
+    pub(crate) throttle: Arc<Mutex<crate::auth::limiter::LoginThrottle>>,
 }
 
 impl AppState {
@@ -47,6 +50,7 @@ impl AppState {
             config,
             csp,
             dashboard,
+            throttle: Arc::default(),
         })
     }
 }
@@ -114,12 +118,16 @@ pub async fn serve(
     drain: Duration,
 ) -> std::io::Result<()> {
     let (signalled_tx, signalled_rx) = tokio::sync::oneshot::channel();
-    let server = axum::serve(listener, app)
-        .with_graceful_shutdown(async move {
-            shutdown.await;
-            let _ = signalled_tx.send(());
-        })
-        .into_future();
+    // The peer address is the login limiters' key (see `auth::client_ip`).
+    let server = axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(async move {
+        shutdown.await;
+        let _ = signalled_tx.send(());
+    })
+    .into_future();
     tokio::pin!(server);
     tokio::select! {
         r = &mut server => return r,

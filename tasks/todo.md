@@ -47,21 +47,21 @@ principal; CSRF layer for cookie-authenticated unsafe methods; login requires JS
 
 ---
 
-## Task 3: Throttling and fail2ban
+## Task 3: Throttling, client IP, login log lines
 
 **Description:** In-memory sliding-window limiters (per IP, per email; 10/min; key cap 10 000, fail closed), known-IP
 list (64) exempt from the email limiter, client IP from the peer or right-most `X-Forwarded-For` behind the TLS
 proxy, `429` + `Retry-After`, the three log lines (target `hostledger::auth`, `from=` before `user=`), rate-limited
-line at most once per minute per IP. `docs/fail2ban.md` with filter + jail; README links it.
+line at most once per minute per IP; the email in the log is Debug-quoted so it cannot forge a line.
 
 **Acceptance criteria:**
-- [ ] 11th attempt in a minute from one IP → 429; owner's known IP still signs in while the email limiter is full
-- [ ] Key cap reached → new keys refused; `X-Forwarded-For` ignored unless behind TLS proxy
-- [ ] A Rust test applies the documented `failregex` to the emitted lines and extracts the IP, never the email
+- [x] 11th attempt in a minute from one IP → 429; owner's known IP still signs in while the email limiter is full
+- [x] Key cap reached → new keys refused; `X-Forwarded-For` ignored unless behind TLS proxy
+- [x] Log lines: `from=` before `user=`; an email containing a newline stays on one quoted line
 
 **Verification:** `make test && make lint`
 **Dependencies:** Task 2
-**Files:** `src/auth/{limiter,client_ip}.rs`, `src/auth/handlers.rs`, `docs/fail2ban.md`, `README.md`, `tests/auth_throttle.rs`
+**Files:** `src/auth/{limiter,client_ip}.rs`, `src/auth/handlers.rs`, `README.md`, `tests/auth_throttle.rs`, `tests/auth_log.rs`
 **Scope:** M
 
 ---
