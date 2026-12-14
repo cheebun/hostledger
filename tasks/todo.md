@@ -96,7 +96,7 @@ redirect with sanitised `?redirect=`), `setRequestHeaders` → `X-CSRF-Token`, `
 `/login`, sign-out item in sidebar and drawer, `Session` schema, strings in `src/strings.ts`.
 
 **Acceptance criteria:**
-- [ ] vitest: redirect sanitising (`//x`, `https://x`, `/\x`, empty → `/`), gate on 200 / 401
+- [x] vitest: redirect sanitising (`//x`, `https://x`, `/\x`, empty → `/`), gate on 200 / 401
 - [ ] Unauthenticated `/servers` → `/login?redirect=/servers` → sign in → `/servers`
 
 **Verification:** typecheck, vitest, build; existing e2e still green (temporarily via a signed-in fixture if needed)

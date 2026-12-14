@@ -10,6 +10,8 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly fields?: Record<string, string>,
+    /** Seconds from a 429's `Retry-After` header, when it is a whole number. */
+    readonly retryAfter?: number,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -22,16 +24,16 @@ export type ApiInit = Omit<RequestInit, 'body'> & {
   json?: unknown
 }
 
-let requestHeaders: () => Record<string, string> = () => ({})
-let unauthorized: () => void = () => {}
+let requestHeaders: (method: string) => Record<string, string> = () => ({})
+let unauthorized: (path: string) => void = () => {}
 
-/** Extra headers on every request (auth: the CSRF header). */
-export function setRequestHeaders(fn: () => Record<string, string>): void {
+/** Extra headers on every request, given its upper-case method (auth: the CSRF header). */
+export function setRequestHeaders(fn: (method: string) => Record<string, string>): void {
   requestHeaders = fn
 }
 
-/** Called on every 401 before its `ApiError` is thrown (auth: drop the session). */
-export function onUnauthorized(fn: () => void): void {
+/** Called with the request path on every 401 before its `ApiError` is thrown (auth: drop the session). */
+export function onUnauthorized(fn: (path: string) => void): void {
   unauthorized = fn
 }
 
@@ -43,7 +45,7 @@ export async function apiFetch<T>(path: string, schema: z.ZodType<T>, init: ApiI
   const { json, signal: callerSignal, ...rest } = init
   const headers = new Headers(rest.headers)
   if (!headers.has('Accept')) headers.set('Accept', 'application/json')
-  for (const [name, value] of Object.entries(requestHeaders())) headers.set(name, value)
+  for (const [name, value] of Object.entries(requestHeaders((rest.method ?? 'GET').toUpperCase()))) headers.set(name, value)
   if (json !== undefined) headers.set('Content-Type', 'application/json')
 
   const timeout = AbortSignal.timeout(TIMEOUT_MS)
@@ -67,10 +69,13 @@ export async function apiFetch<T>(path: string, schema: z.ZodType<T>, init: ApiI
   }
 
   if (!res.ok) {
-    if (res.status === 401) unauthorized()
+    if (res.status === 401) unauthorized(path)
+    const retryHeader = res.headers.get('Retry-After') ?? ''
+    // The HTTP-date form is ignored; the core sends seconds.
+    const retryAfter = /^\d+$/.test(retryHeader) ? Number(retryHeader) : undefined
     const envelope = ErrorEnvelope.safeParse(await res.json().catch(() => undefined))
-    if (envelope.success) throw new ApiError(res.status, envelope.data.error, envelope.data.fields)
-    throw new ApiError(res.status, strings.api.httpStatus(res.status))
+    if (envelope.success) throw new ApiError(res.status, envelope.data.error, envelope.data.fields, retryAfter)
+    throw new ApiError(res.status, strings.api.httpStatus(res.status), undefined, retryAfter)
   }
   if (res.status === 204) return undefined as T
 

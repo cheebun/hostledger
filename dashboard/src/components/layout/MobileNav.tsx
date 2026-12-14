@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { MenuIcon } from 'lucide-react'
 import { NavList } from './NavList'
+import { SignOutButton } from './SignOutButton'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetHeader, SheetPanel, SheetPopup, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { strings } from '@/strings'
@@ -27,6 +28,7 @@ export function MobileNav() {
         </SheetHeader>
         <SheetPanel className="px-3">
           <NavList onNavigate={() => setOpen(false)} />
+          <SignOutButton className="mt-4 w-full" />
         </SheetPanel>
       </SheetPopup>
     </Sheet>
