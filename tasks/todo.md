@@ -16,12 +16,12 @@ console error, page error or `securitypolicyviolation`, and an overflow assertio
 #418 on the placeholder page.
 
 **Acceptance criteria:**
-- [ ] `/` at 320 and 1440 px: no overflow, no console error (React #418 gone), no CSP violation
-- [ ] Root cause of #418 written in the commit message and the spec's "React error #418" section
+- [x] `/` at 320 and 1440 px: no overflow, no console error (React #418 gone), no CSP violation
+- [x] Root cause of #418 written in the commit message and the spec's "React error #418" section
 
 **Verification:**
-- [ ] `pnpm --dir dashboard e2e` green on chromium and webkit
-- [ ] Reintroducing a mismatch (temporarily) makes the test fail
+- [x] `pnpm --dir dashboard e2e` green on chromium and webkit
+- [x] Reintroducing a mismatch (temporarily) makes the test fail
 
 **Dependencies:** None
 **Files:** `dashboard/package.json`, `dashboard/playwright.config.ts`, `dashboard/e2e/fixtures.ts`, `dashboard/e2e/smoke.spec.ts`, `dashboard/src/routes/__root.tsx`
@@ -36,11 +36,11 @@ console error, page error or `securitypolicyviolation`, and an overflow assertio
 Separator; `src/lib/utils.ts`. Configure Base UI so it injects no `<style>` elements.
 
 **Acceptance criteria:**
-- [ ] A temporary demo on `/` rendering each primitive (Sheet and Menu opened) passes the Task 1 fixture: zero CSP violations
-- [ ] `csp-hashes.mjs` still passes (no inline style in the shell); built CSS served from `/assets/`
+- [x] A temporary demo on `/` rendering each primitive (Sheet and Menu opened) passes the Task 1 fixture: zero CSP violations
+- [x] `csp-hashes.mjs` still passes (no inline style in the shell); built CSS served from `/assets/`
 
 **Verification:**
-- [ ] e2e green; `pnpm --dir dashboard build` clean
+- [x] e2e green; `pnpm --dir dashboard build` clean
 
 **Dependencies:** Task 1
 **Files:** `dashboard/package.json`, `dashboard/vite.config.ts`, `dashboard/components.json`, `dashboard/src/styles.css`, `dashboard/src/lib/utils.ts`, `dashboard/src/components/ui/*`
@@ -54,12 +54,12 @@ Separator; `src/lib/utils.ts`. Configure Base UI so it injects no `<style>` elem
 presets in CSS; ThemeMenu (mode radio items + accent swatches with labels); `src/strings.ts`.
 
 **Acceptance criteria:**
-- [ ] Store: garbage / wrong-shape `localStorage` → defaults (vitest)
-- [ ] Reload after choosing dark + `rose`: `.dark` and `data-accent="rose"` present at `DOMContentLoaded` (e2e)
-- [ ] `system` follows `prefers-color-scheme` changes live (e2e with emulated media)
+- [x] Store: garbage / wrong-shape `localStorage` → defaults (vitest)
+- [x] Reload after choosing dark + `rose`: `.dark` and `data-accent="rose"` present at `DOMContentLoaded` (e2e)
+- [x] `system` follows `prefers-color-scheme` changes live (e2e with emulated media)
 
 **Verification:**
-- [ ] vitest + e2e green
+- [x] vitest + e2e green
 
 **Dependencies:** Task 2
 **Files:** `dashboard/vite.config.ts`, `dashboard/public/theme-init.js`, `dashboard/src/stores/preferences.ts(+test)`, `dashboard/src/components/layout/ThemeMenu.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/theme.spec.ts`
@@ -68,7 +68,7 @@ presets in CSS; ThemeMenu (mode radio items + accent swatches with labels); `src
 ---
 
 ## Checkpoint A
-- [ ] All green; owner opens `make run` and tries the theme menu
+- [x] All green; owner opens `make run` and tries the theme menu
 
 ---
 
@@ -79,12 +79,12 @@ Sidebar (≥ lg), TopBar + MobileNav sheet (< lg), skip link, EmptyState; pages 
 not-found (shows the path, wrapped) and error pages. Remove the Task 2 demo.
 
 **Acceptance criteria:**
-- [ ] Every route renders in the frame; active item has `aria-current="page"`
-- [ ] Drawer: opens, traps focus, Escape and navigation close it, focus returns to the menu button
-- [ ] 300-character unknown path: not-found page, no overflow at 320 px
+- [x] Every route renders in the frame; active item has `aria-current="page"`
+- [x] Drawer: opens, traps focus, Escape and navigation close it, focus returns to the menu button
+- [x] 300-character unknown path: not-found page, no overflow at 320 px
 
 **Verification:**
-- [ ] e2e (routes at 320/1440, drawer flow) green
+- [x] e2e (routes at 320/1440, drawer flow) green
 
 **Dependencies:** Task 3
 **Files:** `dashboard/src/routes/*`, `dashboard/src/components/layout/{AppFrame,Sidebar,TopBar,MobileNav,EmptyState}.tsx`, `dashboard/src/nav.ts`, `dashboard/src/auth/gate.ts`, `dashboard/src/strings.ts`, `dashboard/e2e/frame.spec.ts`

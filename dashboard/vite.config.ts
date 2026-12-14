@@ -1,7 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 
 // Build metadata, outside dist/client so it is never served or shipped.
 const metaDir = new URL('./dist/meta/', import.meta.url)
@@ -41,6 +43,7 @@ function bundledPackages(): Plugin {
 }
 
 export default defineConfig({
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
     port: 3000,
     // Backend routes go to the Rust server started separately (`make run`).
@@ -49,6 +52,7 @@ export default defineConfig({
     ),
   },
   plugins: [
+    tailwindcss(),
     tanstackStart({ spa: { enabled: true } }),
     // react's vite plugin must come after start's vite plugin
     viteReact(),
