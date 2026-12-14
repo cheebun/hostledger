@@ -17,9 +17,11 @@ const AXE_WIDTHS = [360, 1440]
 const MODES = ['light', 'dark'] as const
 const MIN_TARGET = 44
 
+type Route = { path: string; heading: string }
+
 const routeName = (path: string) => (path.length > 20 ? `${path.slice(0, 12)}… (${path.length} chars)` : path)
 
-async function openRoute(page: Page, route: (typeof routes)[number]) {
+async function openRoute(page: Page, route: Route) {
   await page.goto(route.path)
   await expect(page.locator('main#main').getByRole('heading', { level: 1, name: route.heading })).toBeVisible()
 }
@@ -78,24 +80,29 @@ async function expectTouchTargets(page: Page, state: string) {
   expect(small, `targets under ${MIN_TARGET}×${MIN_TARGET} with ${state}:\n${small.join('\n')}`).toEqual([])
 }
 
+async function expectWidthsAndModes(page: Page, route: Route, colorScheme: (typeof MODES)[number]) {
+  await page.emulateMedia({ colorScheme })
+  await openRoute(page, route)
+  // The default theme mode is `system`, so the emulated scheme decides the class.
+  if (colorScheme === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+  else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/)
+
+  for (const width of WIDTHS) {
+    await test.step(`${width}px`, async () => {
+      await page.setViewportSize({ width, height: 800 })
+      await expectNoHorizontalOverflow(page)
+      if (AXE_WIDTHS.includes(width)) await expectNoSeriousAxeViolations(page)
+    })
+  }
+}
+
+const widthsTitle = (route: Route, colorScheme: string) =>
+  `${routeName(route.path)} ${colorScheme}: no overflow at any width, axe clean at ${AXE_WIDTHS.join(' and ')}px`
+
 for (const route of routes) {
   for (const colorScheme of MODES) {
-    test(`${routeName(route.path)} ${colorScheme}: no overflow at any width, axe clean at ${AXE_WIDTHS.join(' and ')}px`, async ({
-      page,
-    }) => {
-      await page.emulateMedia({ colorScheme })
-      await openRoute(page, route)
-      // The default theme mode is `system`, so the emulated scheme decides the class.
-      if (colorScheme === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/)
-      else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/)
-
-      for (const width of WIDTHS) {
-        await test.step(`${width}px`, async () => {
-          await page.setViewportSize({ width, height: 800 })
-          await expectNoHorizontalOverflow(page)
-          if (AXE_WIDTHS.includes(width)) await expectNoSeriousAxeViolations(page)
-        })
-      }
+    test(widthsTitle(route, colorScheme), async ({ page }) => {
+      await expectWidthsAndModes(page, route, colorScheme)
     })
   }
 
@@ -120,3 +127,24 @@ for (const route of routes) {
     await expectTouchTargets(page, 'the drawer open')
   })
 }
+
+test.describe('signed out', () => {
+  // The session check answers 401, which the browser logs as a failed resource.
+  test.use({
+    storageState: { cookies: [], origins: [] },
+    allowedConsoleErrors: [/^Failed to load resource: the server responded with a status of 401\b/],
+  })
+  const login: Route = { path: '/login', heading: strings.login.title }
+
+  for (const colorScheme of MODES) {
+    test(widthsTitle(login, colorScheme), async ({ page }) => {
+      await expectWidthsAndModes(page, login, colorScheme)
+    })
+  }
+
+  test(`/login: touch targets ≥ ${MIN_TARGET}px at 360px`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    await openRoute(page, login)
+    await expectTouchTargets(page, 'the form')
+  })
+})

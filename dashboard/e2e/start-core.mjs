@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { ADMIN_EMAIL, ADMIN_PASSWORD } from './admin.ts'
 
 const port = process.argv[2]
 if (!/^\d+$/.test(port ?? '')) {
@@ -37,6 +38,8 @@ const core = spawn(bin, [], {
     HOSTLEDGER_ADDR: `127.0.0.1:${port}`,
     HOSTLEDGER_DASHBOARD_DIR: dashboardDir,
     DATABASE_URL: `sqlite://${join(dataDir, 'e2e.db')}`,
+    HOSTLEDGER_ADMIN_EMAIL: ADMIN_EMAIL,
+    HOSTLEDGER_ADMIN_PASSWORD: ADMIN_PASSWORD,
   },
 })
 core.on('exit', (code, signal) => {
