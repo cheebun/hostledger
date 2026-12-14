@@ -1,0 +1,122 @@
+import AxeBuilder from '@axe-core/playwright'
+import type { Page } from '@playwright/test'
+import { nav } from '../src/nav'
+import { strings } from '../src/strings'
+import { expect, expectNoHorizontalOverflow, test } from './fixtures'
+
+// Every test loads its own page and only reads from the core, so they can share it in parallel.
+test.describe.configure({ mode: 'parallel' })
+
+/** Every nav entry plus a 300-character unknown path; a new nav entry joins the matrix automatically. */
+const routes = [
+  ...nav.map(({ to, label }) => ({ path: to, heading: label })),
+  { path: `/${'a'.repeat(299)}`, heading: strings.notFound.title },
+]
+const WIDTHS = [320, 360, 390, 768, 1024, 1440]
+const AXE_WIDTHS = [360, 1440]
+const MODES = ['light', 'dark'] as const
+const MIN_TARGET = 44
+
+const routeName = (path: string) => (path.length > 20 ? `${path.slice(0, 12)}… (${path.length} chars)` : path)
+
+async function openRoute(page: Page, route: (typeof routes)[number]) {
+  await page.goto(route.path)
+  await expect(page.locator('main#main').getByRole('heading', { level: 1, name: route.heading })).toBeVisible()
+}
+
+/** Resolves once no CSS transition or animation is running, so popups are measured at their final size. */
+async function settled(page: Page) {
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
+}
+
+async function expectNoSeriousAxeViolations(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).analyze()
+  const serious = violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
+  expect(serious, serious.join('\n')).toEqual([])
+}
+
+/** Visible, non-inert interactive elements smaller than 44 × 44, described by tag, name and size. */
+async function smallTargets(page: Page) {
+  return page.evaluate((min) => {
+    const selector = [
+      'a[href]',
+      'button',
+      'input:not([type=hidden])',
+      'select',
+      'textarea',
+      'summary',
+      '[role=button]',
+      '[role=link]',
+      '[role^=menuitem]',
+      '[role=tab]',
+      '[role=option]',
+      '[role=checkbox]',
+      '[role=radio]',
+      '[role=switch]',
+      '[tabindex]:not([tabindex="-1"])',
+    ].join(',')
+    return [...document.querySelectorAll<HTMLElement>(selector)]
+      .filter((el) => !el.closest('[inert]'))
+      .filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+      // A clipped element is visually hidden (sr-only); the skip link is measured separately while focused.
+      .filter((el) => getComputedStyle(el).clipPath === 'none')
+      .map((el) => ({ el, rect: el.getBoundingClientRect() }))
+      .filter(({ rect }) => rect.width < min || rect.height < min)
+      .map(({ el, rect }) => {
+        const name = (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40)
+        const role = el.getAttribute('role')
+        return `<${el.tagName.toLowerCase()}${role ? ` role=${role}` : ''}> "${name}" ${Math.round(rect.width)}×${Math.round(rect.height)}`
+      })
+  }, MIN_TARGET)
+}
+
+async function expectTouchTargets(page: Page, state: string) {
+  await settled(page)
+  const small = await smallTargets(page)
+  expect(small, `targets under ${MIN_TARGET}×${MIN_TARGET} with ${state}:\n${small.join('\n')}`).toEqual([])
+}
+
+for (const route of routes) {
+  for (const colorScheme of MODES) {
+    test(`${routeName(route.path)} ${colorScheme}: no overflow at any width, axe clean at ${AXE_WIDTHS.join(' and ')}px`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme })
+      await openRoute(page, route)
+      // The default theme mode is `system`, so the emulated scheme decides the class.
+      if (colorScheme === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+      else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/)
+
+      for (const width of WIDTHS) {
+        await test.step(`${width}px`, async () => {
+          await page.setViewportSize({ width, height: 800 })
+          await expectNoHorizontalOverflow(page)
+          if (AXE_WIDTHS.includes(width)) await expectNoSeriousAxeViolations(page)
+        })
+      }
+    })
+  }
+
+  test(`${routeName(route.path)}: touch targets ≥ ${MIN_TARGET}px at 360px, drawer and theme menu closed and open`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    await openRoute(page, route)
+    await expectTouchTargets(page, 'the drawer closed')
+
+    await page.getByRole('link', { name: strings.frame.skipToContent }).focus()
+    await expectTouchTargets(page, 'the skip link focused')
+
+    await page.getByRole('button', { name: strings.theme.menu }).click()
+    await expect(page.getByRole('menu')).toBeVisible()
+    await expectTouchTargets(page, 'the theme menu open')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toBeHidden()
+
+    await page.getByRole('button', { name: strings.frame.openNav }).click()
+    await expect(page.getByRole('dialog', { name: strings.app.name })).toBeVisible()
+    await expectTouchTargets(page, 'the drawer open')
+  })
+}

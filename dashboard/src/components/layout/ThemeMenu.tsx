@@ -43,7 +43,7 @@ export function ThemeMenu() {
           <MenuGroupLabel>{strings.theme.mode}</MenuGroupLabel>
           <MenuRadioGroup value={mode} onValueChange={(v: Mode) => setMode(v)}>
             {MODES.map((m) => (
-              <MenuRadioItem key={m} value={m}>
+              <MenuRadioItem key={m} value={m} className="min-h-11">
                 {strings.theme.modes[m]}
               </MenuRadioItem>
             ))}
@@ -54,7 +54,7 @@ export function ThemeMenu() {
           <MenuGroupLabel>{strings.theme.accent}</MenuGroupLabel>
           <MenuRadioGroup value={accent} onValueChange={(v: Accent) => setAccent(v)}>
             {ACCENTS.map((a) => (
-              <MenuRadioItem key={a} value={a}>
+              <MenuRadioItem key={a} value={a} className="min-h-11">
                 <span className="flex items-center gap-2">
                   <span aria-hidden="true" className={cn('size-3 shrink-0 rounded-full', SWATCH[a])} />
                   {strings.theme.accents[a]}
