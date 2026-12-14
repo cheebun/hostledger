@@ -97,7 +97,7 @@ redirect with sanitised `?redirect=`), `setRequestHeaders` → `X-CSRF-Token`, `
 
 **Acceptance criteria:**
 - [x] vitest: redirect sanitising (`//x`, `https://x`, `/\x`, empty → `/`), gate on 200 / 401
-- [ ] Unauthenticated `/servers` → `/login?redirect=/servers` → sign in → `/servers`
+- [x] Unauthenticated `/servers` → `/login?redirect=/servers` → sign in → `/servers`
 
 **Verification:** typecheck, vitest, build; existing e2e still green (temporarily via a signed-in fixture if needed)
 **Dependencies:** Checkpoint A
@@ -113,8 +113,8 @@ redirect with sanitised `?redirect=`), `setRequestHeaders` → `X-CSRF-Token`, `
 `auth.spec.ts`: redirect round trip, wrong password message, sign out, sign-out clears access.
 
 **Acceptance criteria:**
-- [ ] Matrix covers `/login` at all widths × modes with axe and touch targets
-- [ ] Full `pnpm --dir dashboard e2e` < 5 min locally and green in CI
+- [x] Matrix covers `/login` at all widths × modes with axe and touch targets
+- [x] Full `pnpm --dir dashboard e2e` < 5 min locally and green in CI
 
 **Verification:** e2e green chromium + webkit; CI `dashboard` job green
 **Dependencies:** Task 5

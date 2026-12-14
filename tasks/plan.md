@@ -35,7 +35,7 @@ auth seam.
 
 ### Phase 2: Dashboard
 - [x] Task 5: `/login` page, gate, CSRF header hook, `onUnauthorized`, sign-out, redirect sanitising (vitest)
-- [ ] Task 6: e2e signed in (setup project + `storageState`), `/login` in the matrix, auth flows
+- [x] Task 6: e2e signed in (setup project + `storageState`), `/login` in the matrix, auth flows
 
 ### Checkpoint B
 - [ ] Owner signs in and out at desktop and phone width with `make run`

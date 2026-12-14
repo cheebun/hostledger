@@ -1,5 +1,6 @@
 import process from 'node:process'
 import { defineConfig, devices } from '@playwright/test'
+import { AUTH_STATE } from './e2e/admin'
 
 // Tests the BUILT dashboard: run `pnpm --dir dashboard build` before `pnpm --dir dashboard e2e`.
 const port = Number(process.env.E2E_PORT ?? 18321)
@@ -12,8 +13,18 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL, trace: 'retain-on-failure' },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    // Signs in once; both browsers start every test with that session.
+    { name: 'setup', testMatch: /auth\.setup\.ts$/ },
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'], storageState: AUTH_STATE },
+      dependencies: ['setup'],
+    },
+    {
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'], storageState: AUTH_STATE },
+      dependencies: ['setup'],
+    },
   ],
   webServer: {
     command: `node e2e/start-core.mjs ${port}`,
