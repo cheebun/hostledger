@@ -8,7 +8,7 @@ Module: `auth` ([capability map](capability-map.md)); builds on [SPEC-foundation
 
 Lock hostledger to its owner. One account (decided 2026-12-14: **single user**), signed in with email + password
 through the dashboard, kept signed in by a session cookie; scripts use named **API tokens** (decided 2026-12-14:
-several named tokens, each revocable). Failed logins are throttled and logged in a form fail2ban can act on.
+several named tokens, each revocable). Failed logins are throttled and logged.
 
 After this module: opening `http://127.0.0.1:8080` without a session lands on `/login`; every `/api` route except
 the public ones answers `401` without a session or token.
@@ -88,7 +88,7 @@ the SHA-256 of the value. Expired rows are deleted lazily on each successful log
 `hl_` + base64url(32 random bytes). Looked up by SHA-256; unknown or revoked → `401`. `last_used_at` is written at
 most once per minute per token.
 
-### Throttling and the fail2ban line
+### Throttling and login log
 
 - Per source IP: 10 login attempts per minute. Per email: 10 per minute, except from IPs that have signed in
   successfully before (in-memory list of the last 64), so a stranger cannot lock the owner out.
@@ -97,11 +97,11 @@ most once per minute per token.
 - Unknown email still runs one bcrypt verify against a fixed dummy hash, so timing does not reveal whether the
   email exists.
 - Source IP: the socket peer; the right-most `X-Forwarded-For` entry only when `HOSTLEDGER_BEHIND_TLS_PROXY` is set.
-- Log lines (tracing, target `hostledger::auth`), field order fixed for filters, the attacker-controlled email last:
+- Log lines (tracing, target `hostledger::auth`), the attacker-controlled email last and Debug-quoted so it cannot
+  forge a line:
   - `login failed from=<ip> user=<email>` (WARN)
   - `login rate-limited from=<ip>` (WARN, at most once per minute per IP)
   - `login ok from=<ip> user=<email>` (INFO)
-- `docs/fail2ban.md` ships a filter (`failregex = login (failed|rate-limited) from=<HOST>`) and a jail example.
 
 ## Dashboard
 
@@ -142,8 +142,7 @@ most once per minute per token.
 1. Without a session, every dashboard route redirects to `/login`; `/api/*` (except the three public ones) → `401`.
 2. Sign in, reload, navigate: still signed in; sign out → back to `/login`, old cookie rejected.
 3. A Bearer token works with `curl` against a protected route; after revoke → `401`.
-4. 11 bad passwords in a minute from one IP → `429` and one `rate-limited` log line; the fail2ban filter in the docs
-   matches the emitted lines (tested with `fail2ban-regex` in CI if available, else a Rust test with the same regex).
+4. 11 bad passwords in a minute from one IP → 429 and one rate-limited log line.
 5. A password hash imported in `$2y$` form verifies.
 6. CI green; the Playwright matrix now runs signed in and includes `/login`.
 
@@ -154,6 +153,7 @@ most once per minute per token.
 - 2FA / WebAuthn
 - Account email change and the token/password UI (→ `settings`)
 - Persisting limiter state across restarts
+- fail2ban integration (not requested, removed 2026-12-14)
 
 ## Open Questions
 

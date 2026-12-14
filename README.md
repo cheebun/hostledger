@@ -56,6 +56,10 @@ Instead of the dashboard image you can extract `hostledger-dashboard-A.B.C.tar.g
 Release into a directory and bind-mount that at `/dashboard` (its third-party notices are under `licenses/`).
 
 Behind a TLS-terminating reverse proxy, also set `HOSTLEDGER_BEHIND_TLS_PROXY=true` (Secure cookies, HSTS).
+The proxy must pass the original `Host` header (nginx: `proxy_set_header Host $host;`): sign-in compares the
+browser's `Origin` with `Host` and refuses a mismatch with `403`. With `HOSTLEDGER_BEHIND_TLS_PROXY` set, the
+client IP used for sign-in throttling and the login log is the right-most `X-Forwarded-For` entry, so the proxy
+must append the client address there.
 For PostgreSQL instead of SQLite, set `DATABASE_URL=postgres://user:pass@host:5432/db`.
 
 ## Install with Helm

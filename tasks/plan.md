@@ -7,7 +7,7 @@ this file.
 ## Overview
 
 One owner account (first-run from env, `passwd` CLI), session cookie + CSRF for the dashboard, named API tokens for
-scripts, login throttling with fail2ban-ready log lines, and the dashboard's `/login` page filling the frontend-shell
+scripts, login throttling with login log lines, and the dashboard's `/login` page filling the frontend-shell
 auth seam.
 
 ## Architecture Decisions
@@ -27,7 +27,7 @@ auth seam.
 ### Phase 1: Core
 - [x] Task 1: Migration `0002_auth`, users repository, first-run admin, `passwd`, bcrypt (incl. imported `$2y$`)
 - [x] Task 2: Sessions — login / logout / session endpoints, cookie, `Principal`, protected `/api`, CSRF, login Origin check
-- [ ] Task 3: Throttling, client IP, log lines, `docs/fail2ban.md`
+- [x] Task 3: Throttling, client IP, login log lines
 - [ ] Task 4: API tokens (create / list / revoke, Bearer, `last_used_at`) and password change
 
 ### Checkpoint A

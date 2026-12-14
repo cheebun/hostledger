@@ -1,15 +1,19 @@
 //! `/api/auth/{session,login,logout}` (SPEC-auth "HTTP API").
 
 use std::collections::BTreeMap;
+use std::net::SocketAddr;
+use std::sync::PoisonError;
+use std::time::Instant;
 
 use axum::body::Bytes;
-use axum::extract::State;
+use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
 use serde::Deserialize;
 
+use super::client_ip::client_ip;
 use super::principal::Principal;
 use super::{AuthError, password, session, users};
 use crate::http::error::json_error;
@@ -84,8 +88,13 @@ fn same_origin(headers: &HeaderMap) -> bool {
     matches!((origin, host), (Some(o), Some(h)) if o.eq_ignore_ascii_case(h))
 }
 
+/// Login log target. The email is attacker-controlled, so it is Debug-quoted: a newline or `from=` inside it
+/// cannot forge a line or a second `from=`.
+const LOG: &str = "hostledger::auth";
+
 async fn login(
     State(app): State<AppState>,
+    peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<Response, AppError> {
@@ -112,6 +121,29 @@ async fn login(
         return Err(AppError::Validation(fields));
     }
 
+    let ip = client_ip(
+        &headers,
+        peer.map(|Extension(ConnectInfo(p))| p),
+        app.config.behind_tls_proxy,
+    );
+    let now = Instant::now();
+    let checked = app
+        .throttle
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .check(ip, &body.email, now);
+    if let Err(refused) = checked {
+        if refused.log {
+            tracing::warn!(target: LOG, from = %ip, "login rate-limited");
+        }
+        let d = refused.retry_after;
+        let secs = (d.as_secs() + u64::from(d.subsec_nanos() > 0)).max(1);
+        let mut res = json_error(StatusCode::TOO_MANY_REQUESTS, "too many attempts");
+        res.headers_mut()
+            .insert(header::RETRY_AFTER, header::HeaderValue::from(secs));
+        return Ok(res);
+    }
+
     let user = users::find_by_email(&app.db, &body.email)
         .await
         .map_err(AuthError::from)?;
@@ -124,12 +156,18 @@ async fn login(
         }
     };
     let Some(user) = user.filter(|_| ok) else {
+        tracing::warn!(target: LOG, from = %ip, user = ?body.email, "login failed");
         return Ok(json_error(
             StatusCode::UNAUTHORIZED,
             "invalid email or password",
         ));
     };
     let (value, csrf) = session::create(&app.db, user.id).await?;
+    app.throttle
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .succeeded(ip);
+    tracing::info!(target: LOG, from = %ip, user = ?user.email, "login ok");
     let cookie = session::set_cookie(Some(&value), app.config.behind_tls_proxy);
     Ok((
         [(header::SET_COOKIE, cookie)],
