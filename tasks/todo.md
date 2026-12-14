@@ -36,9 +36,9 @@ principal; CSRF layer for cookie-authenticated unsafe methods; login requires JS
 `Origin` when present; dummy-hash verify for unknown emails.
 
 **Acceptance criteria:**
-- [ ] Login → cookie → `GET /api/auth/session` 200; expired / unknown / logged-out cookie → 401
-- [ ] Unsafe method with cookie: no/wrong `X-CSRF-Token` → 403, correct → passes
-- [ ] Login with foreign `Origin` or non-JSON body → rejected; `/api/version`, `/healthz` stay public
+- [x] Login → cookie → `GET /api/auth/session` 200; expired / unknown / logged-out cookie → 401
+- [x] Unsafe method with cookie: no/wrong `X-CSRF-Token` → 403, correct → passes
+- [x] Login with foreign `Origin` or non-JSON body → rejected; `/api/version`, `/healthz` stay public
 
 **Verification:** `make test && make lint`
 **Dependencies:** Task 1

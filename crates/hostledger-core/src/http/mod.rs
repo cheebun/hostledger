@@ -61,6 +61,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/healthz", get(healthz))
         .route("/api/version", get(version))
+        .merge(crate::auth::handlers::routes())
         .fallback(fallback)
         .method_not_allowed_fallback(method_not_allowed)
 }
@@ -84,19 +85,24 @@ async fn fallback(State(app): State<AppState>, req: Request) -> Response {
     spa::serve(app.dashboard.as_deref(), req).await
 }
 
-/// Public (also once `auth` lands): the dashboard checks compatibility before login.
+/// Public: the dashboard checks compatibility before login.
 async fn version() -> Json<serde_json::Value> {
     Json(serde_json::json!({ "name": "hostledger-core", "version": crate::VERSION }))
 }
 
-/// Outermost first: security headers (so panic 500s get them too), then panic -> 500 JSON.
+/// Outermost first: security headers (so panic 500s get them too), panic -> 500 JSON, then the
+/// `/api` auth guard (public-route list, principal, CSRF), which also covers the fallback.
 pub fn with_middleware(r: Router<AppState>, state: AppState) -> Router {
-    r.layer(CatchPanicLayer::custom(middleware::panic_response))
-        .layer(mw::from_fn_with_state(
-            state.clone(),
-            middleware::security_headers,
-        ))
-        .with_state(state)
+    r.layer(mw::from_fn_with_state(
+        state.clone(),
+        crate::auth::principal::guard,
+    ))
+    .layer(CatchPanicLayer::custom(middleware::panic_response))
+    .layer(mw::from_fn_with_state(
+        state.clone(),
+        middleware::security_headers,
+    ))
+    .with_state(state)
 }
 
 /// Serves until `shutdown` resolves, then stops accepting and lets in-flight

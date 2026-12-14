@@ -144,14 +144,15 @@ async fn healthz_ok_then_unhealthy_after_close() -> TestResult {
 }
 
 #[tokio::test]
-async fn api_unknown_routes_are_404_json() -> TestResult {
+async fn api_unknown_routes_are_401_json_when_signed_out() -> TestResult {
     for (db, _tmp) in backends("api404").await? {
         let app = app(state(db.clone(), false)?);
+        // Signed in they are 404 (tests/auth_session.rs); signed out the API is not mapped.
         for path in ["/api", "/api/", "/api/nope", "/api/a/b?x=1"] {
             let (res, body) = call(&app, path).await?;
-            assert_eq!(res.status(), StatusCode::NOT_FOUND, "{path}");
+            assert_eq!(res.status(), StatusCode::UNAUTHORIZED, "{path}");
             assert_eq!(header(&res, "content-type"), Some(JSON_TYPE), "{path}");
-            assert_eq!(body, r#"{"error":"not found"}"#, "{path}");
+            assert_eq!(body, r#"{"error":"unauthorized"}"#, "{path}");
         }
         // Not under /api and no dashboard configured: the plain-text hint (tests/spa.rs covers it).
         for path in ["/apix", "/nope"] {
@@ -227,7 +228,7 @@ async fn security_headers_on_200_404_500() -> TestResult {
             let app = app(state(db.clone(), tls)?);
             for (path, status) in [
                 ("/healthz", StatusCode::OK),
-                ("/api/nope", StatusCode::NOT_FOUND),
+                ("/api/nope", StatusCode::UNAUTHORIZED),
                 ("/nope", StatusCode::NOT_FOUND),
                 ("/api/version", StatusCode::OK),
                 ("/panic", StatusCode::INTERNAL_SERVER_ERROR),

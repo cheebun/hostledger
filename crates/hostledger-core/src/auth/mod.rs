@@ -1,6 +1,10 @@
 //! Owner account, sessions and API tokens (SPEC-auth).
 
+mod csrf;
+pub mod handlers;
 pub mod password;
+pub mod principal;
+pub mod session;
 pub mod users;
 
 use base64::Engine;
@@ -20,6 +24,12 @@ pub enum AuthError {
     Random(#[from] getrandom::Error),
     #[error("blocking task failed: {0}")]
     Join(#[from] tokio::task::JoinError),
+}
+
+impl From<AuthError> for crate::http::AppError {
+    fn from(e: AuthError) -> Self {
+        Self::Internal(e.into())
+    }
 }
 
 /// Unix seconds UTC.

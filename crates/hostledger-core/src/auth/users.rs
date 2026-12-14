@@ -33,6 +33,15 @@ pub async fn find_by_email(db: &Db, email: &str) -> Result<Option<User>, sqlx::E
         .transpose()
 }
 
+pub async fn find_by_id(db: &Db, id: i64) -> Result<Option<User>, sqlx::Error> {
+    sqlx::query("SELECT id, email, password_hash FROM users WHERE id = $1")
+        .bind(id)
+        .fetch_optional(&db.pool)
+        .await?
+        .map(user)
+        .transpose()
+}
+
 /// The owner account, if it exists yet.
 pub async fn owner(db: &Db) -> Result<Option<User>, sqlx::Error> {
     sqlx::query("SELECT id, email, password_hash FROM users ORDER BY id LIMIT 1")
