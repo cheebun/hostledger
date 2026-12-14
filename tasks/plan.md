@@ -28,10 +28,10 @@ auth seam.
 - [x] Task 1: Migration `0002_auth`, users repository, first-run admin, `passwd`, bcrypt (incl. imported `$2y$`)
 - [x] Task 2: Sessions — login / logout / session endpoints, cookie, `Principal`, protected `/api`, CSRF, login Origin check
 - [x] Task 3: Throttling, client IP, login log lines
-- [ ] Task 4: API tokens (create / list / revoke, Bearer, `last_used_at`) and password change
+- [x] Task 4: API tokens (create / list / revoke, Bearer, `last_used_at`) and password change
 
 ### Checkpoint A
-- [ ] `make test && make lint` green; curl walk-through (login → cookie → CSRF → token → revoke → 401) in the PR
+- [x] `make test && make lint` green; curl walk-through (login → cookie → CSRF → token → revoke → 401) in the PR
 
 ### Phase 2: Dashboard
 - [ ] Task 5: `/login` page, gate, CSRF header hook, `onUnauthorized`, sign-out, redirect sanitising (vitest)

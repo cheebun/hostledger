@@ -6,12 +6,20 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
-use super::{AuthError, csrf, session};
+use super::{AuthError, csrf, now, session, tokens};
 use crate::http::AppState;
 use crate::http::error::json_error;
 
 /// `/api` routes reachable without a principal (method is checked by the router).
 const PUBLIC: &[&str] = &["/api/version", "/api/auth/session", "/api/auth/login"];
+
+/// A Bearer token cannot manage tokens, change the password or log out.
+fn session_only(path: &str) -> bool {
+    matches!(
+        path,
+        "/api/tokens" | "/api/auth/password" | "/api/auth/logout"
+    ) || path.starts_with("/api/tokens/")
+}
 
 #[derive(Clone, Debug)]
 pub enum Principal {
@@ -21,12 +29,30 @@ pub enum Principal {
         csrf_token: String,
         token_hash: String,
     },
+    /// `Authorization: Bearer hl_…`; no CSRF, never reaches session-only routes.
+    Token { token_id: i64, user_id: i64 },
 }
 
 async fn resolve(app: &AppState, headers: &HeaderMap) -> Result<Option<Principal>, AuthError> {
-    if headers.contains_key(header::AUTHORIZATION) {
-        // Task 4: Bearer tokens. An Authorization header never falls back to the cookie.
-        return Ok(None);
+    // An Authorization header never falls back to the cookie, whatever is wrong with it.
+    if let Some(value) = headers.get(header::AUTHORIZATION) {
+        let Some(token) = tokens::bearer(value) else {
+            return Ok(None);
+        };
+        let Some(found) = tokens::find(&app.db, token).await? else {
+            return Ok(None);
+        };
+        let t = now();
+        if tokens::due(found.last_used_at, t)
+            && let Err(e) = tokens::touch(&app.db, found.id, t).await
+        {
+            // Bookkeeping only: the request is still served.
+            tracing::warn!(token_id = found.id, error = %e, "could not record token use");
+        }
+        return Ok(Some(Principal::Token {
+            token_id: found.id,
+            user_id: found.user_id,
+        }));
     }
     let Some(value) = session::cookie(headers, session::COOKIE) else {
         return Ok(None);
@@ -54,6 +80,9 @@ pub async fn guard(State(app): State<AppState>, mut req: Request, next: Next) ->
     match &principal {
         // Unknown paths too, so a signed-out caller cannot map the API.
         None if !public => return json_error(StatusCode::UNAUTHORIZED, "unauthorized"),
+        Some(Principal::Token { .. }) if session_only(path) => {
+            return json_error(StatusCode::FORBIDDEN, "session required");
+        }
         // Login is the only public write; it has its own Content-Type and Origin checks.
         Some(Principal::Session { csrf_token, .. })
             if !public

@@ -73,9 +73,9 @@ line at most once per minute per IP; the email in the log is Debug-quoted so it 
 `PUT /api/auth/password` (session only, keeps current session, drops others, `422` on wrong current password).
 
 **Acceptance criteria:**
-- [ ] Create shows the token once; list never does; revoke → that token 401; names validated (1–64, unique)
-- [ ] Bearer reaches a protected route without CSRF but gets 403 on `/api/tokens` and `/api/auth/password`
-- [ ] Password change: other sessions 401, current session OK, new password works, old fails
+- [x] Create shows the token once; list never does; revoke → that token 401; names validated (1–64, unique)
+- [x] Bearer reaches a protected route without CSRF but gets 403 on `/api/tokens` and `/api/auth/password`
+- [x] Password change: other sessions 401, current session OK, new password works, old fails
 
 **Verification:** `make test && make lint`
 **Dependencies:** Task 3
@@ -85,7 +85,7 @@ line at most once per minute per IP; the email in the log is Debug-quoted so it 
 ---
 
 ## Checkpoint A
-- [ ] All green; curl walk-through recorded in the PR description
+- [x] All green; curl walk-through recorded in the PR description
 
 ---
 
