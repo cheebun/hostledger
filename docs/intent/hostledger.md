@@ -64,6 +64,15 @@ The owner, tracking a personal inventory of hosting services and comparing how m
     scrape endpoint (requests, latency, errors, database health, version). Kept as wanted (same day):
     the public server page, the `/api` for scripts with named API tokens, and IP whois.
 
+13. **Auto-renew** (decided 2026-12-15): every recurring price has an Auto-renew switch (new items: off;
+    imported items: on, matching the previous app). Auto-renew on → a past due date rolls forward by the
+    billing term. Auto-renew off → once the due date has passed, the item is set inactive automatically.
+
+14. **Catalogs** (decided 2026-12-15): providers, locations, OS and labels, each managed on its own page
+    under a "Catalogs" group in the sidebar (as in the previous app). Forms create a missing entry from
+    the dropdown itself ("Create …"), without leaving the form. Exchange rates are fetched automatically
+    and stored in the database; the last good rates stay in use when a fetch fails.
+
 ## Success
 
 After importing the owner's existing data, every capability-map feature works on SQLite
