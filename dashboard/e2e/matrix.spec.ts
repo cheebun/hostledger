@@ -128,6 +128,30 @@ for (const route of routes) {
   })
 }
 
+test(`drawer at 320px: the grouped nav scrolls inside it, Sign out is reachable, targets ≥ ${MIN_TARGET}px`, async ({
+  page,
+}) => {
+  // Short enough that the drawer content is taller than the screen.
+  await page.setViewportSize({ width: 320, height: 480 })
+  await openRoute(page, { path: '/', heading: strings.nav.dashboard })
+  await page.getByRole('button', { name: strings.frame.openNav }).click()
+  const drawer = page.getByRole('dialog', { name: strings.app.name })
+  await expect(drawer).toBeVisible()
+
+  const scroller = drawer.locator('[data-slot=scroll-area-viewport]')
+  const { scrollHeight, clientHeight } = await scroller.evaluate((el) => ({
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+  }))
+  expect(scrollHeight, 'drawer content scrolls').toBeGreaterThan(clientHeight)
+  const signOut = drawer.getByRole('button', { name: strings.signOut })
+  await signOut.scrollIntoViewIfNeeded()
+  await expect(signOut).toBeInViewport()
+
+  await expectNoHorizontalOverflow(page)
+  await expectTouchTargets(page, 'the drawer open at 320px')
+})
+
 test.describe('signed out', () => {
   // The session check answers 401, which the browser logs as a failed resource.
   test.use({

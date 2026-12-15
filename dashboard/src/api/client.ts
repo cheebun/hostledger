@@ -12,6 +12,8 @@ export class ApiError extends Error {
     readonly fields?: Record<string, string>,
     /** Seconds from a 429's `Retry-After` header, when it is a whole number. */
     readonly retryAfter?: number,
+    /** The parsed JSON error body, for endpoints that send more than the envelope (e.g. a 409's `used`). */
+    readonly body?: unknown,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -39,6 +41,15 @@ export function onUnauthorized(fn: (path: string) => void): void {
 
 /** Same-origin `/api` request whose 2xx body must match `schema`; 204 resolves to `undefined`. */
 export async function apiFetch<T>(path: string, schema: z.ZodType<T>, init: ApiInit = {}): Promise<T> {
+  return (await apiRequest(path, schema, init)).data
+}
+
+/** `apiFetch` that also returns the 2xx status, for endpoints where it carries meaning (201 vs 200). */
+export async function apiRequest<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  init: ApiInit = {},
+): Promise<{ status: number; data: T }> {
   // A single leading slash followed by `api/` can only resolve to this origin.
   if (!path.startsWith('/api/')) throw new TypeError(`apiFetch: not an /api/ path: ${path}`)
 
@@ -73,11 +84,12 @@ export async function apiFetch<T>(path: string, schema: z.ZodType<T>, init: ApiI
     const retryHeader = res.headers.get('Retry-After') ?? ''
     // The HTTP-date form is ignored; the core sends seconds.
     const retryAfter = /^\d+$/.test(retryHeader) ? Number(retryHeader) : undefined
-    const envelope = ErrorEnvelope.safeParse(await res.json().catch(() => undefined))
-    if (envelope.success) throw new ApiError(res.status, envelope.data.error, envelope.data.fields, retryAfter)
+    const body: unknown = await res.json().catch(() => undefined)
+    const envelope = ErrorEnvelope.safeParse(body)
+    if (envelope.success) throw new ApiError(res.status, envelope.data.error, envelope.data.fields, retryAfter, body)
     throw new ApiError(res.status, strings.api.httpStatus(res.status), undefined, retryAfter)
   }
-  if (res.status === 204) return undefined as T
+  if (res.status === 204) return { status: 204, data: undefined as T }
 
   let body: unknown
   try {
@@ -91,5 +103,5 @@ export async function apiFetch<T>(path: string, schema: z.ZodType<T>, init: ApiI
     console.error(`apiFetch ${path}: response does not match the schema`, parsed.error.issues)
     throw new ApiError(0, strings.api.unexpected)
   }
-  return parsed.data
+  return { status: res.status, data: parsed.data }
 }
