@@ -36,6 +36,7 @@ async fn list(State(app): State<AppState>) -> Result<Response, AppError> {
         .collect();
     Ok(Json(json!({
         "base": "USD",
+        "enabled": app.rates.enabled(),
         "source_date": meta.source_date,
         "fetched_at": meta.fetched_at,
         "last_error_at": meta.last_error_at,

@@ -390,7 +390,7 @@ async fn api(db: &Db) -> TestResult {
     let res = call(&app, Method::GET, "/api/rates", me).await?;
     assert_eq!(
         res.body,
-        json!({ "base": "USD", "source_date": null, "fetched_at": null,
+        json!({ "base": "USD", "enabled": true, "source_date": null, "fetched_at": null,
                 "last_error_at": null, "last_error": null, "rates": {} })
     );
 
@@ -450,6 +450,9 @@ async fn api(db: &Db) -> TestResult {
     assert_eq!(res.status, StatusCode::CONFLICT);
     assert_eq!(res.body, json!({ "error": "rate fetching is disabled" }));
     assert_eq!(mock.hits(), 1);
+    let res = call(&off, Method::GET, "/api/rates", me).await?;
+    assert_eq!(res.status, StatusCode::OK);
+    assert_eq!(res.body["enabled"], false);
     Ok(())
 }
 

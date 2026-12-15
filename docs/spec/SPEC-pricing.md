@@ -94,7 +94,7 @@ here), run at startup and daily at 00:10 UTC:
 | Route | Result |
 |---|---|
 | `GET /api/currencies` | `200 ["USD","EUR",…]`: the seven common codes first, then every other code with a stored rate |
-| `GET /api/rates` | `200 {"base":"USD","source_date","fetched_at","last_error_at","last_error","rates":{"EUR":"0.9213000000",…}}` (rates as decimal strings with 10 places, USD included) |
+| `GET /api/rates` | `200 {"base":"USD","enabled":true,"source_date","fetched_at","last_error_at","last_error","rates":{"EUR":"0.9213000000",…}}` (rates as decimal strings with 10 places, USD included; `enabled` is false when `HOSTLEDGER_RATES_URL` is empty) |
 | `POST /api/rates/refresh` | `202 {"status":"started"}` fetch started; `429` + `Retry-After` within a minute of the last one; `409` when fetching is disabled |
 
 Service endpoints (later modules) return, next to the native fields, `monthly_cents`, `yearly_cents` and the discount
@@ -107,7 +107,7 @@ values in the display currency, computed by this library on the server.
   (hidden for `one_time`), `OriginalPriceField` (collapsed until used; all three parts or none), `formatMoney`
   (Intl.NumberFormat, en-US) and `DiscountBadge`. This behaviour stays the requirement.
 - Only the Settings page's "Exchange rates" card stays here: source date, last fetch, last error if any, and a
-  Refresh button.
+  Refresh button. When `enabled` is false the card shows the disabled state on load, with Refresh disabled.
 - Strings in `src/strings.ts`.
 
 ## Testing Strategy
