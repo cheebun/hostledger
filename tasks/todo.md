@@ -18,9 +18,9 @@ lockstep; no commit mixes `crates/` and `dashboard/`.
 `PATCH/DELETE /api/catalogs/{kind}/{id}`. Delete guard counts usage and deletes in one transaction.
 
 **Acceptance criteria:**
-- [ ] Find-or-create is case-insensitive: `201` new, `200` existing; rename onto another entry's name → `422 fields.name`
-- [ ] Delete of an entry referenced by a test table registered in `usage` → `409 {"error":"in use","used":n}`; otherwise `204`
-- [ ] Unknown kind / id → `404`; signed out `401`; Bearer allowed; cookie write without CSRF `403`
+- [x] Find-or-create is case-insensitive: `201` new, `200` existing; rename onto another entry's name → `422 fields.name`
+- [x] Delete of an entry referenced by a test table registered in `usage` → `409 {"error":"in use","used":n}`; otherwise `204`
+- [x] Unknown kind / id → `404`; signed out `401`; Bearer allowed; cookie write without CSRF `403`
 
 **Verification:** `make test && make lint`; PG variants compile.
 **Dependencies:** None

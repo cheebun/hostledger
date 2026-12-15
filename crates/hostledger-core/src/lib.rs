@@ -8,6 +8,7 @@ pub const VERSION: &str = match option_env!("HOSTLEDGER_VERSION") {
 };
 
 pub mod auth;
+pub mod catalogs;
 pub mod config;
 pub mod db;
 pub mod http;

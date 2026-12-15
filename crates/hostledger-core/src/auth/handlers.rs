@@ -12,12 +12,11 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post, put};
 use axum::{Extension, Json, Router};
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
 
 use super::client_ip::client_ip;
 use super::principal::Principal;
 use super::{AuthError, password, session, tokens, users};
-use crate::http::error::json_error;
+use crate::http::error::{field_error, json_error, parse_body};
 use crate::http::{AppError, AppState};
 
 pub fn routes() -> Router<AppState> {
@@ -41,16 +40,6 @@ fn require_session(principal: Principal) -> Result<(i64, String), Response> {
         } => Ok((user_id, token_hash)),
         Principal::Token { .. } => Err(json_error(StatusCode::FORBIDDEN, "session required")),
     }
-}
-
-/// The request body as `T`; anything unparsable is `400 invalid JSON body`.
-fn parse_body<T: DeserializeOwned>(body: &Bytes) -> Result<T, Response> {
-    serde_json::from_slice(body)
-        .map_err(|_| json_error(StatusCode::BAD_REQUEST, "invalid JSON body"))
-}
-
-fn field_error(field: &str, msg: &str) -> AppError {
-    AppError::Validation(BTreeMap::from([(field.to_owned(), msg.to_owned())]))
 }
 
 fn session_body(email: &str, csrf_token: &str) -> Json<serde_json::Value> {
