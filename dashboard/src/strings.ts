@@ -57,7 +57,7 @@ export const strings = {
     currency: 'Currency',
     perUsd: 'Per 1 USD',
     noRate: 'No rate',
-    lastError: (when: string) => `The last fetch failed at ${when}`,
+    lastError: 'The last fetch failed at',
     refresh: 'Refresh',
     updated: 'Exchange rates updated.',
     fetchFailed: 'The fetch failed; the stored rates are kept.',

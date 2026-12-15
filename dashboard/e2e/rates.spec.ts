@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test'
+import type { Locator, Page, Route } from '@playwright/test'
 import { strings } from '../src/strings'
 import { expect, expectNoHorizontalOverflow, failedResource, test } from './fixtures'
 
@@ -15,6 +15,7 @@ const status = (page: Page) => card(page).locator('p[role=status]')
 
 const fetched = {
   base: 'USD',
+  enabled: true,
   source_date: '2026-12-14',
   fetched_at: 1765843200, // 2025-12-16 00:00 UTC
   last_error_at: null,
@@ -25,32 +26,49 @@ const fetched = {
 const json = (route: Route, status: number, body: unknown, headers: Record<string, string> = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers, body: JSON.stringify(body) })
 
+/** How many lines the first occurrence of `text` inside `scope` is rendered on (0 when absent). */
+const lineCount = (scope: Locator, text: string) =>
+  scope.evaluate((el, text) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = node.textContent?.indexOf(text) ?? -1
+      if (at < 0) continue
+      const range = document.createRange()
+      range.setStart(node, at)
+      range.setEnd(node, at + text.length)
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size
+    }
+    return 0
+  }, text)
+
 async function open(page: Page) {
   await page.goto('/settings')
   await expect(page.locator('main#main').getByRole('heading', { level: 1, name: strings.nav.settings })).toBeVisible()
   await expect(card(page)).toBeVisible()
 }
 
-test('real core with fetching disabled: never fetched, Refresh says so and stays disabled', async ({ page }) => {
+test('real core with fetching disabled: the card says so on load and Refresh is disabled', async ({ page }) => {
   await open(page)
   await expect(card(page).getByText(R.neverFetched)).toBeVisible()
   await expect(card(page).getByRole('table')).toHaveCount(0)
-
-  await refreshButton(page).click()
   await expect(status(page)).toHaveText(R.disabled)
   await expect(refreshButton(page)).toBeDisabled()
 })
 
-test('a failed last fetch shows the warning; long error text wraps at 320px', async ({ page }) => {
+test('a failed last fetch shows the warning; long error text wraps, timestamps stay on one line at 320px', async ({ page }) => {
   const error = `upstream answered HTTP 503 ${'x'.repeat(200)}`
   await page.route('**/api/rates', (route) =>
     json(route, 200, { ...fetched, last_error_at: 1765881296, last_error: error }),
   )
   await page.setViewportSize({ width: 320, height: 800 })
   await open(page)
+  await expect(card(page).getByText('2026-12-14')).toBeVisible()
+  for (const when of ['2025-12-16 10:34 UTC', '2025-12-16 00:00 UTC']) {
+    expect(await lineCount(card(page), when), `${when} on one line`).toBe(1)
+  }
 
   const warning = card(page).getByRole('alert')
-  await expect(warning).toContainText(R.lastError('2025-12-16 10:34 UTC'))
+  await expect(warning).toContainText(`${R.lastError} 2025-12-16 10:34 UTC`)
   await expect(warning).toContainText(error)
   await expectNoHorizontalOverflow(page)
 

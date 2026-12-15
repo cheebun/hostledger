@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test'
 import { strings } from '../src/strings'
-import { expect, expectNoHorizontalOverflow, failedResource, test } from './fixtures'
+import {
+  expect,
+  expectNoHorizontalOverflow,
+  expectNoSeriousAxeViolations,
+  failedResource,
+  settled,
+  test,
+} from './fixtures'
 
 // Every test writes its own uniquely named entries, so they can share the core's database in parallel.
 test.describe.configure({ mode: 'parallel' })
@@ -44,6 +51,36 @@ test('adds an entry; the same name in another case shows the existing one', asyn
   await expect(status(page)).toHaveText(C.exists(name))
   await expect(row(page, name)).toHaveAttribute('data-highlighted', 'true')
   await expect(main(page).getByRole('listitem').filter({ hasText: new RegExp(name, 'i') })).toHaveCount(1)
+})
+
+test('the "already exists" message and highlight clear when the add field changes or a rename starts', async ({
+  page,
+}) => {
+  const [a, b] = [`Vultr-${uid()}`, `Linode-${uid()}`]
+  await open(page, '/catalogs/providers', strings.nav.providers)
+  await add(page, a)
+  await expect(row(page, a)).toBeVisible()
+  await add(page, b)
+  await expect(row(page, b)).toBeVisible()
+
+  const addExisting = async () => {
+    await add(page, a)
+    await expect(status(page)).toHaveText(C.exists(a))
+    await expect(row(page, a)).toHaveAttribute('data-highlighted', 'true')
+  }
+  const expectCleared = async () => {
+    await expect(status(page)).toHaveText('')
+    await expect(row(page, a)).not.toHaveAttribute('data-highlighted')
+  }
+
+  await addExisting()
+  await addField(page).fill(`${a}x`)
+  await expectCleared()
+
+  await addField(page).fill('')
+  await addExisting()
+  await main(page).getByRole('button', { name: C.renameLabel(b) }).click()
+  await expectCleared()
 })
 
 test('renames inline; a taken name shows the error and Escape cancels', async ({ page }) => {
@@ -99,6 +136,20 @@ test('deletes an entry only after confirmation', async ({ page }) => {
   await expect(status(page)).toHaveText(C.deleted(name))
   await expect(addField(page)).toBeFocused()
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the delete dialog is axe clean in ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme })
+    const name = `axe-${uid()}`
+    await open(page, '/catalogs/labels', strings.nav.labels)
+    if (colorScheme === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+    await add(page, name)
+    await row(page, name).getByRole('button', { name: C.deleteLabel(name) }).click()
+    await expect(page.getByRole('alertdialog', { name: C.deleteTitle(name) })).toBeVisible()
+    await settled(page)
+    await expectNoSeriousAxeViolations(page)
+  })
+}
 
 test('the sidebar count shows the fresh server count after add and after delete', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })

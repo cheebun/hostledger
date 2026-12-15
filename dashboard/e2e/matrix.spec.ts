@@ -1,8 +1,14 @@
-import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { nav } from '../src/nav'
 import { strings } from '../src/strings'
-import { expect, expectNoHorizontalOverflow, failedResource, test } from './fixtures'
+import {
+  expect,
+  expectNoHorizontalOverflow,
+  expectNoSeriousAxeViolations,
+  failedResource,
+  settled,
+  test,
+} from './fixtures'
 
 // Every test loads its own page and only reads from the core, so they can share it in parallel.
 test.describe.configure({ mode: 'parallel' })
@@ -24,19 +30,6 @@ const routeName = (path: string) => (path.length > 20 ? `${path.slice(0, 12)}…
 async function openRoute(page: Page, route: Route) {
   await page.goto(route.path)
   await expect(page.locator('main#main').getByRole('heading', { level: 1, name: route.heading })).toBeVisible()
-}
-
-/** Resolves once no CSS transition or animation is running, so popups are measured at their final size. */
-async function settled(page: Page) {
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
-}
-
-async function expectNoSeriousAxeViolations(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).analyze()
-  const serious = violations
-    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    .map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
-  expect(serious, serious.join('\n')).toEqual([])
 }
 
 /** Visible, non-inert interactive elements smaller than 44 × 44, described by tag, name and size. */
