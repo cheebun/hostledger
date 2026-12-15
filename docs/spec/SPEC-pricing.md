@@ -102,10 +102,12 @@ values in the display currency, computed by this library on the server.
 
 ## Dashboard
 
-- Form components in `src/components/pricing/` for later modules: `PriceField` (amount `inputmode="decimal"`,
-  currency select, term select), `AutoRenewSwitch` (hidden for `one_time`), `OriginalPriceField` (collapsed until
-  used; all three parts or none), `formatMoney` (Intl.NumberFormat, en-US) and `DiscountBadge`.
-- Settings page gets an "Exchange rates" card: source date, last fetch, last error if any, and a Refresh button.
+- The form components move to `servers` (owner decision 2026-12-15), built and tested there with the server
+  create/edit form: `PriceField` (amount `inputmode="decimal"`, currency select, term select), `AutoRenewSwitch`
+  (hidden for `one_time`), `OriginalPriceField` (collapsed until used; all three parts or none), `formatMoney`
+  (Intl.NumberFormat, en-US) and `DiscountBadge`. This behaviour stays the requirement.
+- Only the Settings page's "Exchange rates" card stays here: source date, last fetch, last error if any, and a
+  Refresh button.
 - Strings in `src/strings.ts`.
 
 ## Testing Strategy
@@ -116,9 +118,10 @@ values in the display currency, computed by this library on the server.
 - Rust integration with a local mock rate server (axum on a random port, `HOSTLEDGER_RATES_URL` pointing at it):
   success stores rates; bad JSON / timeout / 500 keep the old rates and record the error; refresh throttle; signed-out
   `401`. No test reaches the real internet.
-- vitest: `formatMoney`, amount parsing (`12.5`, `12,50` rejected or normalised — one rule, tested), the
-  original-price all-or-none rule. Playwright: the Settings rates card in the matrix; refresh flow with the core's
-  mock URL.
+- Moved to `servers` with the form components: vitest for `formatMoney`, amount parsing (`12.5`, `12,50` rejected
+  or normalised — one rule, tested), the original-price all-or-none rule.
+- Playwright: the Settings rates card in the matrix; refresh flow (disabled state from the e2e core, other answers
+  mocked with `page.route`).
 
 ## Boundaries
 
