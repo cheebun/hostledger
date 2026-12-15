@@ -18,7 +18,7 @@ components that `servers` and `services` reuse.
 | Crate | Version | Use |
 |---|---|---|
 | reqwest | 0.13.5 | HTTPS client for the rate fetch (`rustls-no-provider`, no native-tls, no aws-lc; system roots through rustls-platform-verifier); `extras` reuses it for IP whois |
-| rustls | 0.23 (already in the tree through sqlx) | direct dependency only to install the `ring` crypto provider for reqwest (aws-lc does not cross-compile for every image platform) |
+| rustls | 0.23 | selects the ring crypto provider for reqwest (reqwest 0.13 has no ring feature; aws-lc doesn't cross-compile to all 6 targets) — approved 2026-12-15 |
 | time | 0.3.55 | calendar dates (`YYYY-MM-DD`), month arithmetic, today in UTC |
 
 ## Price fields (embedded in each service table by later modules)
