@@ -54,6 +54,11 @@ function CatalogPage({ kind, title }: { kind: CatalogKind; title: string }) {
   const [highlight, setHighlight] = useState<number>()
   const addRef = useRef<HTMLInputElement>(null)
   const invalidate = () => queryClient.invalidateQueries({ queryKey: CATALOGS_KEY })
+  // A stale "already exists" and its highlight would read as being about the new edit.
+  const clearNotice = () => {
+    setStatus('')
+    setHighlight(undefined)
+  }
 
   useEffect(() => {
     if (highlight !== undefined) document.getElementById(rowId(highlight))?.scrollIntoView({ block: 'nearest' })
@@ -65,6 +70,7 @@ function CatalogPage({ kind, title }: { kind: CatalogKind; title: string }) {
       <AddForm
         kind={kind}
         inputRef={addRef}
+        onEdit={clearNotice}
         onAdded={(entry, created) => {
           setHighlight(entry.id)
           setStatus(created ? strings.catalogs.added(entry.name) : strings.catalogs.exists(entry.name))
@@ -96,6 +102,7 @@ function CatalogPage({ kind, title }: { kind: CatalogKind; title: string }) {
               kind={kind}
               entry={entry}
               highlighted={entry.id === highlight}
+              onRenameStart={clearNotice}
               onRenamed={(renamed) => {
                 setStatus(strings.catalogs.renamed(renamed.name))
                 void invalidate()
@@ -120,10 +127,12 @@ const rowId = (id: number) => `catalog-entry-${id}`
 function AddForm({
   kind,
   inputRef,
+  onEdit,
   onAdded,
 }: {
   kind: CatalogKind
   inputRef: RefObject<HTMLInputElement | null>
+  onEdit: () => void
   onAdded: (entry: CatalogEntry, created: boolean) => void
 }) {
   const [name, setName] = useState('')
@@ -151,6 +160,7 @@ function AddForm({
             onChange={(e) => {
               setName(e.target.value)
               if (add.isError) add.reset()
+              onEdit()
             }}
             autoComplete="off"
             className={INPUT_CLASS}
@@ -169,12 +179,14 @@ function Row({
   kind,
   entry,
   highlighted,
+  onRenameStart,
   onRenamed,
   onDeleted,
 }: {
   kind: CatalogKind
   entry: CatalogEntry
   highlighted: boolean
+  onRenameStart: () => void
   onRenamed: (entry: CatalogEntry) => void
   onDeleted: () => void
 }) {
@@ -222,7 +234,10 @@ function Row({
               variant="outline"
               className={BUTTON_CLASS}
               aria-label={strings.catalogs.renameLabel(entry.name)}
-              onClick={() => setEditing(true)}
+              onClick={() => {
+                onRenameStart()
+                setEditing(true)
+              }}
             >
               {strings.catalogs.rename}
             </Button>

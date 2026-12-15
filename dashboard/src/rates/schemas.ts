@@ -3,6 +3,8 @@ import { z } from '@/lib/zod'
 /** `GET /api/rates`: fetch metadata (Unix seconds) and each currency's units per 1 USD as a 10-place decimal string. */
 export const Rates = z.object({
   base: z.literal('USD'),
+  /** False when the server has no rate source configured; a refresh then answers 409. */
+  enabled: z.boolean(),
   source_date: z.string().nullable(),
   fetched_at: z.number().int().nullable(),
   last_error_at: z.number().int().nullable(),

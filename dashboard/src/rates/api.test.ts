@@ -5,6 +5,7 @@ import type { Rates } from './schemas'
 
 const before: Rates = {
   base: 'USD',
+  enabled: true,
   source_date: '2026-12-14',
   fetched_at: 100,
   last_error_at: null,

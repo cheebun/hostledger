@@ -48,8 +48,8 @@ export function RatesCard() {
           variant="outline"
           className={BUTTON_CLASS}
           loading={refresh.isPending}
-          // A 409 means the server never fetches; trying again cannot help.
-          disabled={!rates.data || isDisabled(refresh.error)}
+          // A server that never fetches (reported up front, or by a 409): trying cannot help.
+          disabled={!rates.data?.enabled || isDisabled(refresh.error)}
           onClick={() => rates.data && refresh.mutate(rates.data)}
         >
           <RefreshCwIcon aria-hidden />
@@ -57,7 +57,7 @@ export function RatesCard() {
         </Button>
       </div>
       <p role="status" className="min-h-5 text-muted-foreground text-sm">
-        {refresh.isError ? refreshError(refresh.error) : status}
+        {refresh.isError ? refreshError(refresh.error) : rates.data?.enabled === false ? R.disabled : status}
       </p>
       {rates.isPending ? (
         <Spinner className="size-6" />
@@ -85,7 +85,9 @@ function Details({ data }: { data: Rates }) {
       {data.last_error_at !== null && (
         <Alert variant="warning">
           <TriangleAlertIcon aria-hidden />
-          <AlertTitle>{R.lastError(formatUtc(data.last_error_at))}</AlertTitle>
+          <AlertTitle>
+            {R.lastError} <Timestamp seconds={data.last_error_at} />
+          </AlertTitle>
           {data.last_error && <AlertDescription className="wrap-anywhere">{data.last_error}</AlertDescription>}
         </Alert>
       )}
@@ -96,7 +98,9 @@ function Details({ data }: { data: Rates }) {
           <dt className="text-muted-foreground">{R.sourceDate}</dt>
           <dd>{data.source_date}</dd>
           <dt className="text-muted-foreground">{R.lastFetch}</dt>
-          <dd>{formatUtc(data.fetched_at)}</dd>
+          <dd>
+            <Timestamp seconds={data.fetched_at} />
+          </dd>
           <dt className="text-muted-foreground">{R.currencies}</dt>
           <dd>{count}</dd>
         </dl>
@@ -127,5 +131,14 @@ function Details({ data }: { data: Rates }) {
         </table>
       )}
     </>
+  )
+}
+
+/** A UTC time that never breaks across lines (a hyphen is a break opportunity). */
+function Timestamp({ seconds }: { seconds: number }) {
+  return (
+    <time dateTime={new Date(seconds * 1000).toISOString()} className="whitespace-nowrap">
+      {formatUtc(seconds)}
+    </time>
   )
 }
