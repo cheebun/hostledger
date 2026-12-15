@@ -23,6 +23,23 @@ pub enum AppError {
     Internal(#[from] anyhow::Error),
 }
 
+impl From<sqlx::Error> for AppError {
+    fn from(e: sqlx::Error) -> Self {
+        Self::Internal(e.into())
+    }
+}
+
+/// `422` with a single field message.
+pub fn field_error(field: &str, msg: &str) -> AppError {
+    AppError::Validation(BTreeMap::from([(field.to_owned(), msg.to_owned())]))
+}
+
+/// The request body as `T`; anything unparsable is `400 invalid JSON body`.
+pub fn parse_body<T: serde::de::DeserializeOwned>(body: &[u8]) -> Result<T, Response> {
+    serde_json::from_slice(body)
+        .map_err(|_| json_error(StatusCode::BAD_REQUEST, "invalid JSON body"))
+}
+
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         match self {
@@ -45,7 +62,7 @@ pub fn json_error(status: StatusCode, msg: &str) -> Response {
 }
 
 /// JSON with the content type fixed by the /api error contract (SPEC-foundation).
-fn json_response(status: StatusCode, body: serde_json::Value) -> Response {
+pub fn json_response(status: StatusCode, body: serde_json::Value) -> Response {
     let mut res = (status, Json(body)).into_response();
     res.headers_mut().insert(
         header::CONTENT_TYPE,

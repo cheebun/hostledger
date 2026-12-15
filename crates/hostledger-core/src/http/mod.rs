@@ -31,6 +31,8 @@ pub struct AppState {
     /// Sent on every response: `BASE_CSP` plus the dashboard's inline-script hashes.
     pub csp: HeaderValue,
     dashboard: Option<Arc<spa::Dashboard>>,
+    /// Who references catalog entries; `catalogs::usage::REFS` outside tests.
+    pub catalog_usage: &'static [crate::catalogs::usage::Usage],
     /// Never held across an `.await`.
     pub(crate) throttle: Arc<Mutex<crate::auth::limiter::LoginThrottle>>,
 }
@@ -50,6 +52,7 @@ impl AppState {
             config,
             csp,
             dashboard,
+            catalog_usage: crate::catalogs::usage::REFS,
             throttle: Arc::default(),
         })
     }
@@ -66,6 +69,7 @@ pub fn routes() -> Router<AppState> {
         .route("/healthz", get(healthz))
         .route("/api/version", get(version))
         .merge(crate::auth::handlers::routes())
+        .merge(crate::catalogs::handlers::routes())
         .fallback(fallback)
         .method_not_allowed_fallback(method_not_allowed)
 }

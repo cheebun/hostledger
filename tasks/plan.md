@@ -33,7 +33,7 @@ modules reuse.
 ## Task List
 
 ### Phase 1: Core
-- [ ] Task 1: catalogs core — migration `0003_catalogs`, repository, `/api/catalogs*`, find-or-create, rename, usage registry + delete guard
+- [x] Task 1: catalogs core — migration `0003_catalogs`, repository, `/api/catalogs*`, find-or-create, rename, usage registry + delete guard
 - [ ] Task 2: pricing library — `Price` / `OriginalPrice` validation + SQL fragment, annualize, convert, discount, initial price, month arithmetic, due sweep with registry
 - [ ] Task 3: exchange rates — migration `0004_rates`, `reqwest` fetcher (startup + daily, retries, keep last good), `/api/currencies`, `/api/rates`, `/api/rates/refresh`, sweep scheduler
 
