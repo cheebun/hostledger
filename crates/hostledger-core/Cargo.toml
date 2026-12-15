@@ -26,6 +26,8 @@ bcrypt = "0.19"
 sha2 = "0.11"
 getrandom = "0.4"
 base64 = "0.23"
+# Calendar dates for prices and due dates: `YYYY-MM-DD` parsing / formatting, month arithmetic.
+time = { version = "0.3", features = ["parsing", "formatting", "macros"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
