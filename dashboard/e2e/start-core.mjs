@@ -40,6 +40,8 @@ const core = spawn(bin, [], {
     DATABASE_URL: `sqlite://${join(dataDir, 'e2e.db')}`,
     HOSTLEDGER_ADMIN_EMAIL: ADMIN_EMAIL,
     HOSTLEDGER_ADMIN_PASSWORD: ADMIN_PASSWORD,
+    // Empty: never fetch exchange rates, so e2e runs stay off the network.
+    HOSTLEDGER_RATES_URL: '',
   },
 })
 core.on('exit', (code, signal) => {
