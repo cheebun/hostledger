@@ -33,6 +33,8 @@ pub struct AppState {
     dashboard: Option<Arc<spa::Dashboard>>,
     /// Who references catalog entries; `catalogs::usage::REFS` outside tests.
     pub catalog_usage: &'static [crate::catalogs::usage::Usage],
+    /// Tables the due-date sweep visits; `pricing::due::TABLES` outside tests.
+    pub due_tables: &'static [crate::pricing::due::DueTable],
     /// Never held across an `.await`.
     pub(crate) throttle: Arc<Mutex<crate::auth::limiter::LoginThrottle>>,
 }
@@ -53,6 +55,7 @@ impl AppState {
             csp,
             dashboard,
             catalog_usage: crate::catalogs::usage::REFS,
+            due_tables: crate::pricing::due::TABLES,
             throttle: Arc::default(),
         })
     }
