@@ -17,7 +17,8 @@ components that `servers` and `services` reuse.
 
 | Crate | Version | Use |
 |---|---|---|
-| reqwest | 0.13.5 | HTTPS client for the rate fetch (rustls, no native-tls; JSON); `extras` reuses it for IP whois |
+| reqwest | 0.13.5 | HTTPS client for the rate fetch (`rustls-no-provider`, no native-tls, no aws-lc; system roots through rustls-platform-verifier); `extras` reuses it for IP whois |
+| rustls | 0.23 (already in the tree through sqlx) | direct dependency only to install the `ring` crypto provider for reqwest (aws-lc does not cross-compile for every image platform) |
 | time | 0.3.55 | calendar dates (`YYYY-MM-DD`), month arithmetic, today in UTC |
 
 ## Price fields (embedded in each service table by later modules)
@@ -38,18 +39,28 @@ column list and binds, so every service repository uses the same SQL fragment.
 
 ## Exchange rates
 
-- Table `exchange_rates(currency TEXT PK, per_usd_e10 BIGINT NOT NULL)`: units of the currency per 1 USD × 10¹⁰
-  (fixed point, no floats); USD itself is 10¹⁰. Table `exchange_rates_meta` (single row): `source_date`,
-  `fetched_at`, `last_error_at`, `last_error` (short, no URL credentials).
+- Table `exchange_rates(currency TEXT PK, per_usd_e10 BIGINT NOT NULL, updated_at BIGINT NOT NULL)`: units of the
+  currency per 1 USD × 10¹⁰ (fixed point, no floats); USD itself is 10¹⁰. Table `exchange_rates_meta` (single row,
+  `id = 1`, inserted by the migration): `source_date`, `fetched_at`, `last_error_at`, `last_error` (short: no URL,
+  no body).
 - Source: `HOSTLEDGER_RATES_URL`, default `https://api.frankfurter.dev/v1/latest?base=USD` (European Central Bank
-  rates, no key, no sign-up; about 30 currencies incl. all seven above). The request carries no user data, only a
-  `User-Agent: hostledger/<version>`. Empty value → never fetch (rates stay whatever is stored; conversions that need a
-  missing rate return "no rate").
-- Response read: `rates` object of `CODE → number`, plus `date`; anything else is rejected without touching the table.
-- Schedule: at startup when the stored rates are older than 24 h, then every 24 h; 10 s timeout, 3 tries with
-  backoff. Failure keeps the stored rates and records `last_error`. One fetch at a time per process; several replicas
-  fetching the same day only rewrite identical rows.
-- `POST /api/rates/refresh` (session + CSRF) triggers a fetch now; at most once per minute (`429` otherwise).
+  rates, no key, no sign-up; about 30 currencies incl. all seven above). Must be `https` (`http` only to a loopback
+  host, for tests), else startup fails naming the variable; credentials in it are redacted from logs. The request
+  carries no user data, only a `User-Agent: hostledger-core/<version>`; redirects are not followed; the body is
+  capped at 1 MiB. Empty value → never fetch (rates stay whatever is stored; conversions that need a missing rate
+  return "no rate"). TLS: rustls with the ring provider, roots from the system store.
+- Response read (strict): a JSON object with `date` (`YYYY-MM-DD`) and a non-empty `rates` object of
+  `CODE → number` (3 letters A–Z, positive), plus `base` = `USD` if present. Each number's decimal text is converted
+  to `per_usd_e10` exactly, rounded half up once. Any violation rejects the whole response without touching the
+  table. On success every rate (and USD) is upserted in one transaction; currencies missing from the response keep
+  their rows.
+- Schedule: at startup when the stored rates are older than 24 h (or never fetched), then every 24 h; 10 s timeout,
+  3 tries with about 1 s and 3 s between them (server errors, `429` and network errors only). Failure keeps the
+  stored rates and records `last_error`. One fetch at a time per process; several replicas fetching the same day
+  only rewrite identical rows.
+- `POST /api/rates/refresh` (session + CSRF, or Bearer) answers `202` and fetches in the background; at most once
+  per minute per process (`429` + `Retry-After` otherwise); `409 {"error":"rate fetching is disabled"}` when the
+  URL is empty.
 
 ## Arithmetic (`pricing` library, all integer)
 
@@ -83,8 +94,8 @@ here), run at startup and daily at 00:10 UTC:
 | Route | Result |
 |---|---|
 | `GET /api/currencies` | `200 ["USD","EUR",…]`: the seven common codes first, then every other code with a stored rate |
-| `GET /api/rates` | `200 {"base":"USD","source_date","fetched_at","last_error_at","rates":{"EUR":"0.9213…"}}` (rates as decimal strings) |
-| `POST /api/rates/refresh` | `202` fetch started; `429` + `Retry-After` within a minute of the last one |
+| `GET /api/rates` | `200 {"base":"USD","source_date","fetched_at","last_error_at","last_error","rates":{"EUR":"0.9213000000",…}}` (rates as decimal strings with 10 places, USD included) |
+| `POST /api/rates/refresh` | `202 {"status":"started"}` fetch started; `429` + `Retry-After` within a minute of the last one; `409` when fetching is disabled |
 
 Service endpoints (later modules) return, next to the native fields, `monthly_cents`, `yearly_cents` and the discount
 values in the display currency, computed by this library on the server.

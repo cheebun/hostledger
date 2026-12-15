@@ -6,7 +6,10 @@ pub mod convert;
 pub mod dates;
 pub mod discount;
 pub mod due;
+pub mod handlers;
 pub mod money;
+pub mod rates;
+pub mod scheduler;
 pub mod term;
 
 use std::collections::BTreeMap;

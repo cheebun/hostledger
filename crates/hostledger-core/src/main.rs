@@ -12,6 +12,7 @@ use hostledger_core::auth::{self, password, users};
 use hostledger_core::config::Config;
 use hostledger_core::db::Db;
 use hostledger_core::http::{self, AppState};
+use hostledger_core::pricing;
 use tokio::signal::unix::{SignalKind, signal};
 use tracing_subscriber::EnvFilter;
 
@@ -87,6 +88,8 @@ async fn serve(db: Db, cfg: Config) -> anyhow::Result<()> {
         .with_context(|| format!("binding {addr}"))?;
     tracing::info!(addr = %listener.local_addr()?, "listening");
 
+    // After migrations; neither job holds up the listener or /healthz.
+    let jobs = pricing::scheduler::spawn(&state);
     let app = http::router(state);
     let shutdown = async move {
         tokio::select! {
@@ -95,7 +98,9 @@ async fn serve(db: Db, cfg: Config) -> anyhow::Result<()> {
         }
         tracing::info!("shutdown signal received, draining");
     };
-    http::serve(listener, app, shutdown, DRAIN_TIMEOUT).await?;
+    let served = http::serve(listener, app, shutdown, DRAIN_TIMEOUT).await;
+    jobs.stop().await;
+    served?;
     tracing::info!("server stopped");
     Ok(())
 }

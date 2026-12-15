@@ -62,6 +62,12 @@ client IP used for sign-in throttling and the login log is the right-most `X-For
 must append the client address there.
 For PostgreSQL instead of SQLite, set `DATABASE_URL=postgres://user:pass@host:5432/db`.
 
+Exchange rates are fetched once a day from `HOSTLEDGER_RATES_URL` (default
+`https://api.frankfurter.dev/v1/latest?base=USD`, European Central Bank rates, no key) and stored in the database.
+The request carries no data about your inventory. Set `HOSTLEDGER_RATES_URL=` (empty) to never fetch; another
+source must be `https` and answer `{"date":"YYYY-MM-DD","rates":{"EUR":0.92,…}}` against USD, without redirects.
+HTTPS uses the system's CA certificates (the core image ships them). With the chart, set it through `extraEnv`.
+
 ## Install with Helm
 
 The chart installs core plus the dashboard (copied by an init container). Two sources, same chart:

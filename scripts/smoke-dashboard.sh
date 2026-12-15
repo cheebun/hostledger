@@ -70,6 +70,7 @@ docker run -d --name "$name" --platform "$platform" \
   -v "$data_volume:/data" \
   -v "$web_volume:/dashboard:ro" \
   -e HOSTLEDGER_DASHBOARD_DIR=/dashboard \
+  -e HOSTLEDGER_RATES_URL= \
   -p 127.0.0.1::8080 \
   "$core" >/dev/null
 hostport=$(docker port "$name" 8080/tcp | head -n1)

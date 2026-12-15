@@ -62,10 +62,11 @@ process environment wins over `.env`. Invalid values abort startup with a messag
 | `HOSTLEDGER_BEHIND_TLS_PROXY` | false | `1/true/yes`: Secure cookies, HSTS, trust `X-Forwarded-For` |
 | `HOSTLEDGER_ADMIN_EMAIL` / `HOSTLEDGER_ADMIN_PASSWORD` | `admin@localhost` / generated | first-run admin only; consumed by `auth` |
 | `HOSTLEDGER_DASHBOARD_DIR` | — | dashboard build directory, read at startup; unset → API only (see [SPEC-core-dashboard](SPEC-core-dashboard.md)) |
+| `HOSTLEDGER_RATES_URL` | Frankfurter (ECB) | exchange-rate source; `https` (`http` only to loopback); empty → never fetch. The one variable where empty differs from unset (see [SPEC-pricing](SPEC-pricing.md)) |
 | `RUST_LOG` | `info` | tracing filter |
 
-Secrets (`DATABASE_URL` password, `HOSTLEDGER_DB_PASSWORD`, `HOSTLEDGER_ADMIN_PASSWORD`) are never logged;
-`Config`'s `Debug` impl redacts them.
+Secrets (`DATABASE_URL` password, `HOSTLEDGER_DB_PASSWORD`, `HOSTLEDGER_ADMIN_PASSWORD`, the password and query of
+`HOSTLEDGER_RATES_URL`) are never logged; `Config`'s `Debug` impl redacts them.
 
 ## Database layer
 

@@ -260,6 +260,8 @@ fn bin(tmp: &TempDir, args: &[&str]) -> Command {
         .env_remove("HOSTLEDGER_ADMIN_EMAIL")
         .env_remove("HOSTLEDGER_ADMIN_PASSWORD")
         .env_remove("HOSTLEDGER_DASHBOARD_DIR")
+        // Never reach the real rate source from a test.
+        .env("HOSTLEDGER_RATES_URL", "")
         .env_remove("RUST_LOG");
     cmd
 }

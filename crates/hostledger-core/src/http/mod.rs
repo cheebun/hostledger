@@ -35,6 +35,8 @@ pub struct AppState {
     pub catalog_usage: &'static [crate::catalogs::usage::Usage],
     /// Tables the due-date sweep visits; `pricing::due::TABLES` outside tests.
     pub due_tables: &'static [crate::pricing::due::DueTable],
+    /// Exchange-rate fetcher for `HOSTLEDGER_RATES_URL`; one per process.
+    pub rates: Arc<crate::pricing::rates::Fetcher>,
     /// Never held across an `.await`.
     pub(crate) throttle: Arc<Mutex<crate::auth::limiter::LoginThrottle>>,
 }
@@ -51,12 +53,15 @@ impl AppState {
         };
         Ok(Self {
             db,
-            config,
             csp,
             dashboard,
             catalog_usage: crate::catalogs::usage::REFS,
             due_tables: crate::pricing::due::TABLES,
+            rates: Arc::new(crate::pricing::rates::Fetcher::new(
+                config.rates_url.clone(),
+            )),
             throttle: Arc::default(),
+            config,
         })
     }
 }
@@ -73,6 +78,7 @@ pub fn routes() -> Router<AppState> {
         .route("/api/version", get(version))
         .merge(crate::auth::handlers::routes())
         .merge(crate::catalogs::handlers::routes())
+        .merge(crate::pricing::handlers::routes())
         .fallback(fallback)
         .method_not_allowed_fallback(method_not_allowed)
 }
