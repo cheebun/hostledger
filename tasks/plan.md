@@ -43,7 +43,7 @@ picker and the price form components moved to `servers` (owner decision 2026-12-
 ### Phase 2: Dashboard
 - [x] Task 4: nav groups + "Catalogs" sidebar/drawer with counts; `/catalogs/$kind` page (add, rename, delete with confirm, in-use reason)
 - [x] Task 5: Moved to `servers` (owner decision 2026-12-15) — `CatalogPicker` is built and tested with the server form
-- [ ] Task 6: Settings exchange-rates card + nav highlights sub-pages (the pricing form components moved to `servers`)
+- [x] Task 6: Settings exchange-rates card + nav highlights sub-pages (the pricing form components moved to `servers`)
 
 ### Checkpoint B
 - [ ] Browser QA pass (ego-browser subagent, desktop + phone) of the catalog pages and the rates card; owner looks

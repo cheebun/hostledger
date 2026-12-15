@@ -125,13 +125,13 @@ moved to `servers` (owner decision 2026-12-15). Navigation: an entry is active o
 `/` only on `/` exactly.
 
 **Acceptance criteria:**
-- [ ] e2e (real core, fetching disabled): never-fetched / disabled state; Refresh → disabled message
-- [ ] e2e (`page.route` mocks): error warning; Refresh 202 then polled data shows the new date; 429 → retry message
-- [ ] Nav: sub-pages highlight their entry, `/` only exact; matrix stays green
+- [x] e2e (real core, fetching disabled): never-fetched / disabled state; Refresh → disabled message
+- [x] e2e (`page.route` mocks): error warning; Refresh 202 then polled data shows the new date; 429 → retry message
+- [x] Nav: sub-pages highlight their entry, `/` only exact; matrix stays green (179 e2e tests, 2.4 min locally)
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 4
-**Files:** `dashboard/src/routes/_app.settings.tsx`, `dashboard/src/rates/*`, `dashboard/src/components/layout/NavList.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/{rates,nav}.spec.ts`
+**Files:** `dashboard/src/routes/_app.settings.tsx`, `dashboard/src/rates/*`, `dashboard/src/nav{,.test}.ts`, `dashboard/src/components/layout/NavList.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/{rates,frame}.spec.ts`
 **Scope:** M
 
 ---

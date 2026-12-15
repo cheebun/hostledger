@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { EmptyState } from '@/components/layout/EmptyState'
+import { RatesCard } from '@/rates/RatesCard'
 import { strings } from '@/strings'
 
 export const Route = createFileRoute('/_app/settings')({
@@ -8,5 +8,10 @@ export const Route = createFileRoute('/_app/settings')({
 })
 
 function SettingsPage() {
-  return <EmptyState title={strings.nav.settings} />
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="font-bold text-2xl">{strings.nav.settings}</h1>
+      <RatesCard />
+    </div>
+  )
 }
