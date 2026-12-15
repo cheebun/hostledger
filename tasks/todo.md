@@ -96,7 +96,10 @@ Schemas next to the page; strings in `src/strings.ts`.
 
 ---
 
-## Task 5: CatalogPicker
+## Task 5: CatalogPicker — moved to `servers` (owner decision 2026-12-15)
+
+- [x] Moved to `servers` (owner decision 2026-12-15): built and tested there with the server create/edit form; no
+  test-only page. Original scope kept below for reference.
 
 **Description:** `src/components/catalog/CatalogPicker.tsx` on the coss ui Combobox (Base UI): single-select
 (provider, location, OS) and multi-select (labels), case-insensitive filter, `Create "<typed>"` option only when
@@ -104,9 +107,8 @@ nothing matches, selects the created entry; keyboard-operable, 44 px targets, fu
 e2e that is not part of the production build.
 
 **Acceptance criteria:**
-- [ ] vitest: filtering and when the create option appears
-- [ ] e2e: create-in-place selects the new entry; multi-select adds and removes labels; keyboard only works
-- [ ] `dist/client` contains no trace of the test page
+- vitest: filtering and when the create option appears (→ servers)
+- e2e: create-in-place selects the new entry; multi-select adds and removes labels; keyboard only works (→ servers)
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 4
@@ -115,20 +117,21 @@ e2e that is not part of the production build.
 
 ---
 
-## Task 6: Pricing components and rates card
+## Task 6: Settings exchange-rates card + nav highlights sub-pages
 
-**Description:** `src/components/pricing/`: `PriceField` (amount `inputmode="decimal"`, currency from
-`/api/currencies`, term), `AutoRenewSwitch` (hidden for `one_time`), `OriginalPriceField` (collapsed, all or none),
-`formatMoney`, `DiscountBadge`. Settings page: "Exchange rates" card (source date, last fetch, last error, Refresh).
-e2e core started with a mock rates URL.
+**Description:** Settings page: "Exchange rates" card (source date, last fetch in UTC, number of currencies, the
+seven common rates per 1 USD, last error, Refresh with polling; 429 and 409 messages). The pricing form components
+moved to `servers` (owner decision 2026-12-15). Navigation: an entry is active on its own path and its sub-pages;
+`/` only on `/` exactly.
 
 **Acceptance criteria:**
-- [ ] vitest: `formatMoney`, amount parsing rule, original-price all-or-none
-- [ ] e2e: rates card shows the date; Refresh works, then shows the throttle message; matrix stays green
+- [ ] e2e (real core, fetching disabled): never-fetched / disabled state; Refresh → disabled message
+- [ ] e2e (`page.route` mocks): error warning; Refresh 202 then polled data shows the new date; 429 → retry message
+- [ ] Nav: sub-pages highlight their entry, `/` only exact; matrix stays green
 
 **Verification:** typecheck, vitest, build, e2e
-**Dependencies:** Task 5
-**Files:** `dashboard/src/components/pricing/*`, `dashboard/src/routes/_app.settings.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/{start-core.mjs,rates.spec.ts}`
+**Dependencies:** Task 4
+**Files:** `dashboard/src/routes/_app.settings.tsx`, `dashboard/src/rates/*`, `dashboard/src/components/layout/NavList.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/{rates,nav}.spec.ts`
 **Scope:** M
 
 ---

@@ -10,8 +10,8 @@ history of this file.
 Two modules in one branch. `catalogs`: four name lists (providers, locations, OS, labels) with API, a "Catalogs"
 sidebar group, one page per catalog and a picker that creates a missing entry in place. `pricing`: the shared price
 fields and integer money library (annualize, convert, discount, initial price), exchange rates fetched daily and stored
-in the database, the due-date sweep (auto-renew on → roll forward, off → inactive), and the form components later
-modules reuse.
+in the database, the due-date sweep (auto-renew on → roll forward, off → inactive), and the Settings rates card. The
+picker and the price form components moved to `servers` (owner decision 2026-12-15).
 
 ## Architecture Decisions
 
@@ -42,11 +42,11 @@ modules reuse.
 
 ### Phase 2: Dashboard
 - [x] Task 4: nav groups + "Catalogs" sidebar/drawer with counts; `/catalogs/$kind` page (add, rename, delete with confirm, in-use reason)
-- [ ] Task 5: `CatalogPicker` (single + multi, `Create "…"`), vitest + e2e on a page that is not in the production build
-- [ ] Task 6: pricing form components (`PriceField`, `AutoRenewSwitch`, `OriginalPriceField`, `formatMoney`, `DiscountBadge`) + Settings "Exchange rates" card
+- [x] Task 5: Moved to `servers` (owner decision 2026-12-15) — `CatalogPicker` is built and tested with the server form
+- [ ] Task 6: Settings exchange-rates card + nav highlights sub-pages (the pricing form components moved to `servers`)
 
 ### Checkpoint B
-- [ ] Browser QA pass (ego-browser subagent, desktop + phone) of the catalog pages, the picker and the rates card; owner looks
+- [ ] Browser QA pass (ego-browser subagent, desktop + phone) of the catalog pages and the rates card; owner looks
 
 ### Checkpoint C
 - [ ] CI green; both specs' Success Criteria met; spec statuses → implemented
@@ -60,7 +60,6 @@ modules reuse.
 | Rate source down or changes its format | Med | Keep last good rates; strict parse rejects anything unexpected; URL configurable; Settings card shows the error |
 | Month clamping bugs (Jan 31, Feb 29) roll due dates wrong | Med | Each step computed from the stored date + n × months; table tests for every edge |
 | Drawer with 9 entries + Sign out too tall at 320 px | Med | Drawer scrolls; matrix checks overflow and touch targets at 320/360 |
-| Test-only picker page leaks into the production build | Med | Gate it at build time (dev/e2e only); a check in Task 5 that `dist/client` contains no trace of it |
 | Matrix gets slower with 4 more routes | Low | Same per-route test shape; budget stays < 5 min, measured in Task 4 |
 | Sweep deactivates items because "today" is UTC | Low | Decided (UTC); documented in the spec; can add `HOSTLEDGER_TIMEZONE` later |
 

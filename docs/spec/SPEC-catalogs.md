@@ -52,7 +52,8 @@ providers | locations | os | labels
 - **Picker** (`src/components/catalog/CatalogPicker.tsx`, coss ui Combobox on Base UI): single-select for
   provider / location / OS, multi-select for labels; type to filter; when no entry matches, the last option is
   `Create "<typed>"`, which calls `POST` and selects the result. Keyboard-operable, 44 px targets, full-height sheet
-  on phones. Used by `servers` / `services`; here it is covered by vitest and a test-only e2e page.
+  on phones. **Built and tested in `servers`** with its first real user, the server create/edit form (owner
+  decision 2026-12-15); this behaviour stays the requirement. Reused by `services`.
 - Strings in `src/strings.ts`; any coss ui component copied in is reviewed for inline `<style>` (CSP unchanged).
 
 ## Testing Strategy
@@ -60,10 +61,9 @@ providers | locations | os | labels
 - Rust (temp SQLite per test; PG variants compiled): CRUD per kind, case-insensitive find-or-create, rename
   collision, name validation (empty, 65 chars, control chars, trimming), unknown kind/id, delete guard with a test
   table registered in `usage`, signed-out `401`, Bearer allowed, cookie write without CSRF `403`.
-- vitest: picker filtering, create option shown only when nothing matches case-insensitively.
 - Playwright: the four catalog pages join the matrix automatically (routes come from `nav.ts`); add / rename /
-  delete flow; picker create flow on a test-only page excluded from the production build; drawer with the longer nav
-  at 320 px (no overflow, scrolls).
+  delete flow; drawer with the longer nav at 320 px (no overflow, scrolls). The picker's vitest and e2e move to
+  `servers` (tested through the server form, no test-only page).
 
 ## Boundaries
 
@@ -74,7 +74,8 @@ providers | locations | os | labels
 
 1. Sidebar and drawer show the Catalogs group with live counts; each page adds, renames and deletes entries.
 2. "hetzner" and "Hetzner" can't both exist; creating either returns the same entry.
-3. The picker creates a missing entry without leaving the page and selects it.
+3. ~~The picker creates a missing entry without leaving the page and selects it.~~ Moved to `servers`
+   (owner decision 2026-12-15).
 4. Deleting an in-use entry is refused (`409`) and the page says why.
 5. Matrix (widths × modes × browsers, axe, touch targets) green including the new pages; CI green.
 
