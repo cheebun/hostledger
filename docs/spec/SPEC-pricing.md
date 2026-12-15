@@ -28,6 +28,7 @@ components that `servers` and `services` reuse.
 | `currency` | TEXT, ISO 4217 upper-case | any code known to the rate source; forms list USD, EUR, GBP, CAD, AUD, JPY, CNY first |
 | `term` | TEXT | `monthly`, `quarterly`, `semiannual`, `annual`, `biennial`, `triennial`, `one_time` |
 | `next_due_date` | TEXT `YYYY-MM-DD`, nullable | |
+| `due_day` | INTEGER 1–31, nullable | billing day: the day of `next_due_date` when it was last set (`Price::new`, on every create and edit); NULL without a date; never changed by the sweep |
 | `auto_renew` | INTEGER 0/1 (PG BOOLEAN) | default 0 for new items; import sets 1 |
 | `original_price_cents`, `original_currency`, `original_term` | nullable, all or none | price before the discount |
 | `initial_price_cents`, `initial_currency` | nullable, servers only | first purchase price |
@@ -56,10 +57,11 @@ column list and binds, so every service repository uses the same SQL fragment.
   half-up to the cent. `one_time` has no monthly/yearly cost (excluded from recurring totals, shown as-is).
 - **Convert** between currencies through USD with the stored rates, in `i128`, rounded half-up once at the end.
   Missing rate → `None`; callers show the native amount and mark it "not converted".
-- **Discount** (requirement 5): both prices annualized and converted to the display currency;
-  `ratio = price / original` (e.g. 0.42 → shown as "58 % off") and `yearly_savings = original − price`. Mixed
-  `one_time` vs recurring, or a missing rate → no ratio. Original price lower than the price → ratio > 1, savings
-  negative, shown as such (it was a price increase).
+- **Discount** (requirement 5): both prices converted to the display currency, annualized when both recur;
+  `ratio = price / original` (e.g. 0.42 → shown as "58 % off") and `savings = original − price`, marked as yearly
+  savings. Both `one_time` (a lifetime deal at $40 that was $100): the one-off amounts are compared as they are and
+  the savings are marked as one-time. Mixed `one_time` vs recurring, or a missing rate → no ratio. Original price
+  lower than the price → ratio > 1, savings negative, shown as such (it was a price increase).
 - **Initial price** (servers): same comparison of the current price against `initial_*` ("+12 % since purchase").
 - **Display currency**: `USD` until the `settings` module adds the setting.
 
@@ -68,8 +70,10 @@ column list and binds, so every service repository uses the same SQL fragment.
 `pricing::due::sweep(db, table, today)` for each registered service table (registry like `catalogs::usage`, empty
 here), run at startup and daily at 00:10 UTC:
 - `auto_renew = 1`, recurring term, `next_due_date < today` → move it forward by whole terms to the first date ≥ today.
-  Month arithmetic keeps the day of the month and clamps to the month's last day (Jan 31 → Feb 28 → Mar 31: each step
-  is computed from the stored date + n × months, so a clamped month doesn't shift later ones).
+  The billing day is kept: the new date is the stored date's year and month + n × months, on day
+  `min(due_day, last day of that month)`, so Jan 31 → Feb 28 → Mar 31 → Apr 30 → May 31 even across separate
+  sweeps. A NULL `due_day` falls back to the stored date's day. Only `next_due_date` is written; `due_day` never
+  changes here.
 - `auto_renew = 0`, `next_due_date < today` → set the service inactive (`active = 0`); the date stays.
 - `one_time` and empty dates are never touched. One UPDATE per rule per table; idempotent; logs counts.
 - "Today" is the UTC date (assumption, see Open Questions).

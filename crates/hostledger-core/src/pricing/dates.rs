@@ -23,12 +23,17 @@ pub fn format_date(d: Date) -> String {
 /// `date` plus `months` with the day kept, clamped to the target month's last day
 /// (Jan 31 + 1 → Feb 28/29). `None` past the supported year range.
 pub fn add_months_clamped(date: Date, months: u32) -> Option<Date> {
+    add_months_on_day(date, months, date.day())
+}
+
+/// The month `months` after `date`'s, on `day` clamped to that month's last day
+/// (Feb 28 + 1 on day 31 → Mar 31). `None` past the supported year range.
+pub fn add_months_on_day(date: Date, months: u32, day: u8) -> Option<Date> {
     let index = i64::from(date.year()) * 12 + i64::from(u8::from(date.month())) - 1;
     let index = index + i64::from(months);
     let year = i32::try_from(index.div_euclid(12)).ok()?;
     let month = Month::try_from(u8::try_from(index.rem_euclid(12) + 1).ok()?).ok()?;
-    let day = date.day().min(month.length(year));
-    Date::from_calendar_date(year, month, day).ok()
+    Date::from_calendar_date(year, month, day.clamp(1, month.length(year))).ok()
 }
 
 #[cfg(test)]
@@ -59,6 +64,25 @@ mod tests {
             );
         }
         assert_eq!(add_months_clamped(date!(9999 - 12 - 01), 1), None);
+    }
+
+    #[test]
+    fn moves_to_the_given_day() {
+        let cases = [
+            (date!(2027 - 02 - 28), 1, 31, date!(2027 - 03 - 31)),
+            (date!(2027 - 03 - 31), 1, 31, date!(2027 - 04 - 30)),
+            (date!(2028 - 01 - 31), 1, 30, date!(2028 - 02 - 29)),
+            (date!(2027 - 02 - 28), 0, 31, date!(2027 - 02 - 28)),
+            (date!(2027 - 11 - 30), 3, 31, date!(2028 - 02 - 29)),
+            (date!(2027 - 04 - 30), 1, 15, date!(2027 - 05 - 15)),
+        ];
+        for (from, months, day, want) in cases {
+            assert_eq!(
+                add_months_on_day(from, months, day),
+                Some(want),
+                "{from} + {months} on {day}"
+            );
+        }
     }
 
     #[test]

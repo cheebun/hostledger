@@ -40,8 +40,9 @@ auto-renew items by whole terms to the first date ≥ today, deactivate non-rene
 
 **Acceptance criteria:**
 - [x] Table tests: every term, rounding edges, JPY, missing rate → `None`, mixed one-time vs recurring → no ratio
-- [x] Month clamping: Jan 31 → Feb 28/29 → Mar 31 computed from the stored date; Dec → Jan; leap and non-leap years
-  (within one roll; once a clamped date is stored, later rolls start from it: open question, see `shortcut:` in `due.rs`)
+- [x] Month clamping: Jan 31 → Feb 28/29 → Mar 31 on the billing day (`due_day`), also across separate sweeps;
+  Dec → Jan; leap and non-leap years
+- [x] Discount: both `one_time` compares the one-off amounts (one-time savings); mixed terms → none
 - [x] Sweep on a test table: multi-term roll, deactivation, one-time untouched, second run changes nothing
 
 **Verification:** `make test && make lint`
