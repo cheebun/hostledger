@@ -61,8 +61,8 @@ rates and record `last_error`; at startup when older than 24 h, then every 24 h.
 00:10 UTC. `GET /api/currencies`, `GET /api/rates`, `POST /api/rates/refresh` (session + CSRF, once a minute).
 
 **Acceptance criteria:**
-- [ ] Mock server: success stores rates and survives a restart; bad JSON / 500 / timeout keep old rates and record the error
-- [ ] Refresh: `202`, then `429` + `Retry-After` within a minute; Bearer can read rates
+- [x] Mock server: success stores rates and survives a restart; bad JSON / 500 / timeout keep old rates and record the error
+- [x] Refresh: `202`, then `429` + `Retry-After` within a minute; Bearer can read rates
 - [ ] `cargo tree -i aws-lc-sys` empty; all 6 core-image CI jobs green
 
 **Verification:** `make test && make lint`; CI image jobs

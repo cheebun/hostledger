@@ -58,6 +58,7 @@ docker volume create "$volume" >/dev/null
 docker run -d --name "$name" --platform "$platform" \
   --read-only --tmpfs /tmp \
   -v "$volume:/data" \
+  -e HOSTLEDGER_RATES_URL= \
   -p 127.0.0.1::8080 \
   "$image" >/dev/null
 hostport=$(docker port "$name" 8080/tcp | head -n1)

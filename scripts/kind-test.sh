@@ -74,7 +74,8 @@ kind load docker-image "$CORE" "$DASH" --name "$CLUSTER"
 helm install "$REL" "$CHART" \
   --set core.image.repository="${CORE%:*}" --set core.image.tag="${CORE##*:}" --set core.image.pullPolicy=Never \
   --set dashboard.image.repository="${DASH%:*}" --set dashboard.image.tag="${DASH##*:}" \
-  --set dashboard.image.pullPolicy=Never
+  --set dashboard.image.pullPolicy=Never \
+  --set 'extraEnv[0].name=HOSTLEDGER_RATES_URL' --set-string 'extraEnv[0].value='
 kubectl rollout status "deploy/$REL" --timeout 3m
 forward
 probe

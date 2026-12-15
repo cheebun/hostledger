@@ -9,6 +9,7 @@ use url::Url;
 const DEFAULT_DATABASE_URL: &str = "sqlite://./data/hostledger.db";
 const DEFAULT_ADDR: &str = "127.0.0.1:8080";
 const DEFAULT_ADMIN_EMAIL: &str = "admin@localhost";
+const DEFAULT_RATES_URL: &str = "https://api.frankfurter.dev/v1/latest?base=USD";
 
 pub struct Config {
     /// Fully resolved: `HOSTLEDGER_DB_USER`/`HOSTLEDGER_DB_PASSWORD` applied.
@@ -19,6 +20,8 @@ pub struct Config {
     pub admin_password: Option<String>,
     /// Only parsed here; `AppState::new` checks its contents.
     pub dashboard_dir: Option<PathBuf>,
+    /// Exchange-rate source; `None` (set to empty) never fetches. May hold credentials.
+    pub rates_url: Option<Url>,
 }
 
 /// Messages never echo `DATABASE_URL` or any password.
@@ -43,6 +46,38 @@ pub enum ConfigError {
     AdminEmail(String),
     #[error("HOSTLEDGER_ADMIN_PASSWORD: length must be between 8 and 72 bytes (inclusive)")]
     AdminPasswordLength,
+    #[error("HOSTLEDGER_RATES_URL: {0}")]
+    RatesUrl(&'static str),
+}
+
+/// `https`, or `http` to a loopback host (local mock servers). Errors never echo the URL.
+fn rates_url(value: &str) -> Result<Url, ConfigError> {
+    let url = Url::parse(value).map_err(|_| ConfigError::RatesUrl("not a valid URL"))?;
+    let loopback = match url.host() {
+        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+        Some(url::Host::Domain(d)) => d == "localhost",
+        None => false,
+    };
+    match url.scheme() {
+        "https" => Ok(url),
+        "http" if loopback => Ok(url),
+        _ => Err(ConfigError::RatesUrl(
+            "must be an https URL (http only to a loopback host), or empty to disable fetching",
+        )),
+    }
+}
+
+/// Password and query (API keys) replaced by `***`.
+fn redact_url(url: &Url) -> String {
+    let mut u = url.clone();
+    if u.password().is_some() {
+        let _ = u.set_password(Some("***"));
+    }
+    if u.query().is_some() {
+        u.set_query(Some("***"));
+    }
+    u.into()
 }
 
 impl Config {
@@ -61,8 +96,8 @@ impl Config {
     }
 
     /// Pure core: `get("NAME")` returns the value or `None`. An empty value is treated as unset.
-    pub fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Result<Config, ConfigError> {
-        let get = |k: &str| get(k).filter(|v| !v.is_empty());
+    pub fn from_lookup(raw: impl Fn(&str) -> Option<String>) -> Result<Config, ConfigError> {
+        let get = |k: &str| raw(k).filter(|v| !v.is_empty());
 
         let database_url = get("DATABASE_URL").unwrap_or_else(|| DEFAULT_DATABASE_URL.to_owned());
         let scheme = database_url
@@ -116,6 +151,13 @@ impl Config {
             return Err(ConfigError::AdminPasswordLength);
         }
 
+        // The one variable where empty differs from unset: it turns fetching off.
+        let rates_url = match raw("HOSTLEDGER_RATES_URL").as_deref() {
+            Some("") => None,
+            Some(v) => Some(rates_url(v)?),
+            None => Some(rates_url(DEFAULT_RATES_URL)?),
+        };
+
         Ok(Config {
             database_url,
             addr,
@@ -128,6 +170,7 @@ impl Config {
             admin_email,
             admin_password,
             dashboard_dir: get("HOSTLEDGER_DASHBOARD_DIR").map(PathBuf::from),
+            rates_url,
         })
     }
 }
@@ -151,6 +194,7 @@ impl fmt::Debug for Config {
                 &self.admin_password.as_ref().map(|_| "***"),
             )
             .field("dashboard_dir", &self.dashboard_dir)
+            .field("rates_url", &self.rates_url.as_ref().map(redact_url))
             .finish()
     }
 }
@@ -177,6 +221,66 @@ mod tests {
         assert_eq!(c.admin_email, "admin@localhost");
         assert!(c.admin_password.is_none());
         assert!(c.dashboard_dir.is_none());
+        assert_eq!(
+            c.rates_url.as_ref().map(Url::as_str),
+            Some("https://api.frankfurter.dev/v1/latest?base=USD")
+        );
+    }
+
+    #[test]
+    fn empty_rates_url_disables_fetching() {
+        let c = load(&[("HOSTLEDGER_RATES_URL", "")]).unwrap();
+        assert!(c.rates_url.is_none());
+    }
+
+    #[test]
+    fn rates_url_needs_https_or_loopback_http() {
+        for ok in [
+            "https://rates.example/v1/latest?base=USD",
+            "http://127.0.0.1:9000/latest",
+            "http://[::1]:9000/latest",
+            "http://localhost:9000/latest",
+        ] {
+            let c = load(&[("HOSTLEDGER_RATES_URL", ok)]).unwrap();
+            assert_eq!(c.rates_url.as_ref().map(Url::as_str), Some(ok), "{ok}");
+        }
+        for bad in [
+            "http://rates.example/latest",
+            "http://10.0.0.1/latest",
+            "ftp://rates.example/latest",
+            "file:///etc/passwd",
+            "not a url",
+            "http://u:ratesecret@rates.example/",
+        ] {
+            let e = load(&[("HOSTLEDGER_RATES_URL", bad)]).unwrap_err();
+            assert!(matches!(e, ConfigError::RatesUrl(_)), "{bad}");
+            let msg = e.to_string();
+            assert!(msg.starts_with("HOSTLEDGER_RATES_URL: "), "{msg}");
+            assert!(!msg.contains("ratesecret"), "{msg}");
+        }
+    }
+
+    #[test]
+    fn debug_redacts_rates_url_credentials() {
+        let c = load(&[(
+            "HOSTLEDGER_RATES_URL",
+            "https://user:ratesecret@rates.example/v1/latest?app_id=key123",
+        )])
+        .unwrap();
+        let dbg = format!("{c:?}");
+        assert!(!dbg.contains("ratesecret"), "{dbg}");
+        assert!(!dbg.contains("key123"), "{dbg}");
+        assert!(
+            dbg.contains("https://user:***@rates.example/v1/latest?***"),
+            "{dbg}"
+        );
+        let plain = format!("{:?}", load(&[]).unwrap());
+        assert!(
+            plain.contains("https://api.frankfurter.dev/v1/latest?***"),
+            "{plain}"
+        );
+        let off = format!("{:?}", load(&[("HOSTLEDGER_RATES_URL", "")]).unwrap());
+        assert!(off.contains("rates_url: None"), "{off}");
     }
 
     #[test]

@@ -35,7 +35,7 @@ modules reuse.
 ### Phase 1: Core
 - [x] Task 1: catalogs core — migration `0003_catalogs`, repository, `/api/catalogs*`, find-or-create, rename, usage registry + delete guard
 - [x] Task 2: pricing library — `Price` / `OriginalPrice` validation + SQL fragment, annualize, convert, discount, initial price, month arithmetic, due sweep with registry
-- [ ] Task 3: exchange rates — migration `0004_rates`, `reqwest` fetcher (startup + daily, retries, keep last good), `/api/currencies`, `/api/rates`, `/api/rates/refresh`, sweep scheduler
+- [x] Task 3: exchange rates — migration `0004_rates`, `reqwest` fetcher (startup + daily, retries, keep last good), `/api/currencies`, `/api/rates`, `/api/rates/refresh`, sweep scheduler
 
 ### Checkpoint A
 - [ ] `make test && make lint` green; curl walk-through (catalog CRUD, find-or-create, 409 guard, rates, refresh 429) in the PR

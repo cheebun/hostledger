@@ -28,6 +28,13 @@ getrandom = "0.4"
 base64 = "0.23"
 # Calendar dates for prices and due dates: `YYYY-MM-DD` parsing / formatting, month arithmetic.
 time = { version = "0.3", features = ["parsing", "formatting", "macros"] }
+# Exchange-rate fetch. `rustls-no-provider`: reqwest's `rustls` feature pulls aws-lc-rs, which does not
+# cross-compile for every image platform; ring is selected through the direct `rustls` dependency below.
+# Roots come from the system store (rustls-platform-verifier). No `json`: the body is read with a size cap
+# and parsed with serde_json.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+# Only to install ring as rustls' crypto provider for reqwest; already in the tree through sqlx.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
