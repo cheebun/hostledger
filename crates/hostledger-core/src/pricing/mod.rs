@@ -18,7 +18,7 @@ use time::Date;
 
 pub use convert::{Rates, convert};
 pub use dates::add_months_clamped;
-pub use discount::{Discount, discount, initial_change};
+pub use discount::{Discount, Savings, discount, initial_change};
 pub use money::annualize;
 pub use term::Term;
 
@@ -34,6 +34,9 @@ pub struct Price {
     pub currency: String,
     pub term: Term,
     pub next_due_date: Option<Date>,
+    /// Billing day (1–31): the day of `next_due_date` when it was last set. The sweep rolls to
+    /// this day, clamped to each month's end, so Jan 31 → Feb 28 → Mar 31.
+    pub due_day: Option<u8>,
     pub auto_renew: bool,
 }
 
@@ -87,6 +90,7 @@ fn part<T>(errs: &mut FieldErrors, key: &str, r: Option<Result<T, &'static str>>
 
 impl Price {
     /// Every invalid field is reported, under `price`, `currency`, `term` and `next_due_date`.
+    /// Call it on every create and edit: `due_day` is reset to the day of the date given here.
     pub fn new(
         price_cents: i64,
         currency_code: &str,
@@ -111,6 +115,7 @@ impl Price {
                 currency,
                 term,
                 next_due_date,
+                due_day: next_due_date.map(|d| d.day()),
                 auto_renew,
             }),
             _ => Err(errs),
@@ -169,11 +174,12 @@ impl InitialPrice {
 // --- SQL fragment: every service repository stores prices through these ----------------------
 
 /// Price columns of every service table, in the bind order of [`bind_price`].
-pub const PRICE_COLUMNS: [&str; 8] = [
+pub const PRICE_COLUMNS: [&str; 9] = [
     "price_cents",
     "currency",
     "term",
     "next_due_date",
+    "due_day",
     "auto_renew",
     "original_price_cents",
     "original_currency",
@@ -204,7 +210,7 @@ pub fn assignments(columns: &[&str], first: usize) -> String {
 }
 
 /// Binds [`PRICE_COLUMNS`] in order. `auto_renew` is bound as a bool, which SQLite stores as
-/// INTEGER 0/1 and PostgreSQL as BOOLEAN; dates as `TEXT 'YYYY-MM-DD'`.
+/// INTEGER 0/1 and PostgreSQL as BOOLEAN; dates as `TEXT 'YYYY-MM-DD'`; `due_day` as an integer.
 pub fn bind_price<'q>(
     q: AnyQuery<'q>,
     price: &Price,
@@ -214,6 +220,7 @@ pub fn bind_price<'q>(
         .bind(price.currency.clone())
         .bind(price.term.as_str())
         .bind(price.next_due_date.map(dates::format_date))
+        .bind(price.due_day.map(i64::from))
         .bind(price.auto_renew)
         .bind(original.map(|o| o.price_cents))
         .bind(original.map(|o| o.currency.clone()))
@@ -247,9 +254,14 @@ mod tests {
                 currency: "EUR".to_owned(),
                 term: Term::Quarterly,
                 next_due_date: Some(date!(2027 - 01 - 31)),
+                due_day: Some(31),
                 auto_renew: true,
             })
         );
+        let undated = Price::new(100, "USD", "monthly", None, true);
+        assert_eq!(undated.map(|p| p.due_day), Ok(None));
+        let dated = Price::new(100, "USD", "monthly", Some("2027-02-07"), true);
+        assert_eq!(dated.map(|p| p.due_day), Ok(Some(7)));
         let edge = Price::new(MAX_PRICE_CENTS, "JPY", "one_time", None, false);
         assert_eq!(edge.map(|p| p.price_cents), Ok(MAX_PRICE_CENTS));
         assert!(Price::new(0, "USD", "monthly", None, false).is_ok());

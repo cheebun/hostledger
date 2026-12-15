@@ -2,59 +2,81 @@
 
 use super::convert::{Rates, factor};
 use super::money::{cents, div_round, product};
-use super::{InitialPrice, OriginalPrice, Price, Term};
+use super::{InitialPrice, OriginalPrice, Price};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Discount {
     /// price / original in basis points (4200 = 0.42); above 10000 when the price went up.
     pub ratio_bp: i64,
-    /// Yearly original − yearly price in the display currency; negative when the price went up.
-    pub yearly_savings_cents: i64,
+    /// Original − price in the display currency; negative when the price went up.
+    pub savings: Savings,
     /// Whole percent off (58 for a ratio of 0.42); negative when the price went up.
     pub off_percent: i64,
 }
 
-/// Yearly cost of `amount` per `term` in `from`, as cents of `to`, rounded once.
-fn yearly_in(amount: i64, term: Term, from: &str, to: &str, rates: &Rates) -> Option<i64> {
-    let months = i128::from(term.months()?);
+/// What the savings amount covers, in cents of the display currency.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Savings {
+    /// Both prices recurring: saved every year.
+    Yearly(i64),
+    /// Both prices `one_time`: saved once.
+    OneTime(i64),
+}
+
+/// `amount × mul / div` in `from`, as cents of `to`, rounded once.
+fn scaled_in(
+    amount: i64,
+    mul: i128,
+    div: i128,
+    from: &str,
+    to: &str,
+    rates: &Rates,
+) -> Option<i64> {
     let (num, den) = factor(from, to, rates)?;
     cents(div_round(
-        product(&[amount.into(), 12, num])?,
-        product(&[months, den])?,
+        product(&[amount.into(), mul, num])?,
+        product(&[div, den])?,
     ))
 }
 
-/// Both prices annualized and converted to `display`. `None` when either is `one_time`, a rate is
-/// missing, or the original is 0.
+/// Both prices converted to `display`: annualized when both recur, as they are when both are
+/// `one_time`. `None` for one `one_time` against a recurring price, a missing rate, or an
+/// original of 0.
 pub fn discount(
     price: &Price,
     original: &OriginalPrice,
     display: &str,
     rates: &Rates,
 ) -> Option<Discount> {
-    let price_yearly = yearly_in(
-        price.price_cents,
-        price.term,
-        &price.currency,
-        display,
-        rates,
-    )?;
-    let original_yearly = yearly_in(
+    // Months per term; a one-off amount compares as is (1 / 1).
+    let (mp, mo, recurring) = match (price.term.months(), original.term.months()) {
+        (Some(mp), Some(mo)) => (i128::from(mp), i128::from(mo), true),
+        (None, None) => (1, 1, false),
+        _ => return None,
+    };
+    let per = if recurring { 12 } else { 1 };
+    let price_in = scaled_in(price.price_cents, per, mp, &price.currency, display, rates)?;
+    let original_in = scaled_in(
         original.price_cents,
-        original.term,
+        per,
+        mo,
         &original.currency,
         display,
         rates,
     )?;
+    let saved = original_in.checked_sub(price_in)?;
     // The ratio from the exact amounts, both in the price's currency:
     // (p / mp) / (o × num / den / mo) = p × mo × den / (o × mp × num).
     let (num, den) = factor(&original.currency, &price.currency, rates)?;
-    let (mp, mo) = (price.term.months()?, original.term.months()?);
-    let a = product(&[price.price_cents.into(), mo.into(), den])?;
-    let b = product(&[original.price_cents.into(), mp.into(), num])?;
+    let a = product(&[price.price_cents.into(), mo, den])?;
+    let b = product(&[original.price_cents.into(), mp, num])?;
     Some(Discount {
         ratio_bp: cents(div_round(a.checked_mul(10_000)?, b))?,
-        yearly_savings_cents: original_yearly.checked_sub(price_yearly)?,
+        savings: if recurring {
+            Savings::Yearly(saved)
+        } else {
+            Savings::OneTime(saved)
+        },
         off_percent: cents(div_round((b - a).checked_mul(100)?, b))?,
     })
 }
@@ -74,6 +96,7 @@ pub fn initial_change(current: &Price, initial: &InitialPrice, rates: &Rates) ->
 
 #[cfg(test)]
 mod tests {
+    use super::super::Term;
     use super::super::convert::tests::rates;
     use super::*;
 
@@ -83,6 +106,7 @@ mod tests {
             currency: currency.to_owned(),
             term,
             next_due_date: None,
+            due_day: None,
             auto_renew: false,
         }
     }
@@ -107,7 +131,15 @@ mod tests {
     fn d(ratio_bp: i64, yearly_savings_cents: i64, off_percent: i64) -> Option<Discount> {
         Some(Discount {
             ratio_bp,
-            yearly_savings_cents,
+            savings: Savings::Yearly(yearly_savings_cents),
+            off_percent,
+        })
+    }
+
+    fn once(ratio_bp: i64, savings_cents: i64, off_percent: i64) -> Option<Discount> {
+        Some(Discount {
+            ratio_bp,
+            savings: Savings::OneTime(savings_cents),
             off_percent,
         })
     }
@@ -153,11 +185,33 @@ mod tests {
     }
 
     #[test]
-    fn no_discount_for_one_time_missing_rate_or_zero_original() {
+    fn both_one_time_compare_the_one_off_amounts() {
+        use Term::OneTime;
+        // A lifetime deal at 40.00 that was 100.00.
+        assert_eq!(usd(4000, OneTime, 10_000, OneTime), once(4000, 6000, 60));
+        assert_eq!(
+            usd(12_000, OneTime, 10_000, OneTime),
+            once(12_000, -2000, -20)
+        );
+        assert_eq!(usd(1, OneTime, 3, OneTime), once(3333, 2, 67));
+        // 36.80 EUR (= 40.00 USD) against 100.00 USD.
+        let p = price(3680, "EUR", OneTime);
+        let o = original(10_000, "USD", OneTime);
+        let r = rates();
+        assert_eq!(discount(&p, &o, "USD", &r), once(4000, 6000, 60));
+        assert_eq!(discount(&p, &o, "EUR", &r), once(4000, 5520, 60));
+        assert_eq!(usd(4000, OneTime, 0, OneTime), None);
+        assert_eq!(
+            discount(&p, &original(10_000, "CHF", OneTime), "USD", &r),
+            None
+        );
+    }
+
+    #[test]
+    fn no_discount_for_mixed_terms_missing_rate_or_zero_original() {
         use Term::*;
         assert_eq!(usd(500, OneTime, 1200, Annual), None);
         assert_eq!(usd(500, Annual, 1200, OneTime), None);
-        assert_eq!(usd(500, OneTime, 1200, OneTime), None);
         assert_eq!(usd(500, Monthly, 0, Monthly), None);
         let r = rates();
         let p = price(500, "USD", Monthly);

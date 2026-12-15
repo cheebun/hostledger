@@ -61,6 +61,7 @@ async fn create_table(db: &Db) -> TestResult {
             currency TEXT NOT NULL,
             term TEXT NOT NULL,
             next_due_date TEXT,
+            due_day INTEGER,
             auto_renew {boolean} NOT NULL,
             original_price_cents BIGINT,
             original_currency TEXT,
@@ -172,13 +173,59 @@ async fn sweep_rolls_and_deactivates(db: &Db) -> TestResult {
         }
     );
     assert_eq!(state(db, monthly).await?, active("2027-05-15"));
-    // Known limit: the stored Apr 30 has lost the 31st, so the next roll is May 30.
-    assert_eq!(state(db, jan31).await?, active("2027-05-30"));
+    // The billing day (31) survives the stored Apr 30.
+    assert_eq!(state(db, jan31).await?, active("2027-05-31"));
     assert_eq!(
         state(db, due_today).await?,
         (false, Some("2027-04-02".to_owned()))
     );
     assert_eq!(state(db, future).await?, active("2027-05-02"));
+    Ok(())
+}
+
+/// One sweep a day after each due date, as the daily schedule runs them.
+async fn billing_day_across_sweeps(db: &Db) -> TestResult {
+    create_table(db).await?;
+    let jan31 = insert(db, true, "monthly", Some("2027-01-31"), true).await?;
+    let leap = insert(db, true, "monthly", Some("2028-01-31"), true).await?;
+    let unanchored = insert(db, true, "monthly", Some("2027-01-31"), true).await?;
+    // Rows written before the billing day existed.
+    sqlx::query("UPDATE test_due_items SET due_day = NULL WHERE id = $1")
+        .bind(unanchored)
+        .execute(&db.pool)
+        .await?;
+
+    let mut seen = Vec::new();
+    for today in [
+        date!(2027 - 02 - 01),
+        date!(2027 - 03 - 01),
+        date!(2027 - 04 - 01),
+        date!(2027 - 05 - 01),
+    ] {
+        due::sweep(db, TEST_TABLES, today).await?;
+        seen.push((state(db, jan31).await?, state(db, unanchored).await?));
+    }
+    assert_eq!(
+        seen,
+        [
+            (active("2027-02-28"), active("2027-02-28")),
+            (active("2027-03-31"), active("2027-03-28")),
+            (active("2027-04-30"), active("2027-04-28")),
+            (active("2027-05-31"), active("2027-05-28")),
+        ]
+    );
+
+    due::sweep(db, TEST_TABLES, date!(2028 - 02 - 01)).await?;
+    assert_eq!(state(db, leap).await?, active("2028-02-29"));
+    due::sweep(db, TEST_TABLES, date!(2028 - 03 - 01)).await?;
+    assert_eq!(state(db, leap).await?, active("2028-03-31"));
+
+    // The sweep never touches the billing day.
+    let days: Vec<Option<i64>> =
+        sqlx::query_scalar("SELECT due_day FROM test_due_items ORDER BY id")
+            .fetch_all(&db.pool)
+            .await?;
+    assert_eq!(days, [Some(31), Some(31), None]);
     Ok(())
 }
 
@@ -229,6 +276,7 @@ async fn fragment_round_trips(db: &Db) -> TestResult {
             .as_deref(),
         Some("2027-08-31")
     );
+    assert_eq!(row.try_get::<Option<i64>, _>("due_day")?, Some(31));
     assert!(row.try_get::<DbBool, _>("auto_renew")?.0);
     assert_eq!(
         row.try_get::<Option<i64>, _>("original_price_cents")?,
@@ -262,13 +310,14 @@ async fn fragment_round_trips(db: &Db) -> TestResult {
         .await?
         .try_get("id")?;
     let row = sqlx::query(
-        "SELECT next_due_date, auto_renew, original_price_cents, original_currency, \
+        "SELECT next_due_date, due_day, auto_renew, original_price_cents, original_currency, \
          original_term, initial_price_cents, initial_currency FROM test_due_items WHERE id = $1",
     )
     .bind(id)
     .fetch_one(&db.pool)
     .await?;
     assert_eq!(row.try_get::<Option<String>, _>("next_due_date")?, None);
+    assert_eq!(row.try_get::<Option<i64>, _>("due_day")?, None);
     assert!(!row.try_get::<DbBool, _>("auto_renew")?.0);
     assert_eq!(row.try_get::<Option<i64>, _>("original_price_cents")?, None);
     assert_eq!(row.try_get::<Option<String>, _>("original_currency")?, None);
@@ -300,6 +349,10 @@ sqlite_test!(
     sweep_rolls_and_deactivates
 );
 sqlite_test!(
+    separate_sweeps_keep_the_billing_day,
+    billing_day_across_sweeps
+);
+sqlite_test!(
     sweep_with_empty_registry_is_a_no_op,
     empty_registry_touches_nothing
 );
@@ -316,6 +369,7 @@ async fn pg_pricing_due_suite() -> TestResult {
     let result = async {
         db.migrate().await?;
         sweep_rolls_and_deactivates(&db).await?;
+        billing_day_across_sweeps(&db).await?;
         empty_registry_touches_nothing(&db).await?;
         fragment_round_trips(&db).await?;
         sqlx::query("DROP TABLE IF EXISTS test_due_items")

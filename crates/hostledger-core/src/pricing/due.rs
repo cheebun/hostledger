@@ -7,10 +7,10 @@ use sqlx::{AssertSqlSafe, Row};
 use time::Date;
 
 use super::Term;
-use super::dates::{add_months_clamped, format_date, parse_date};
+use super::dates::{add_months_on_day, format_date, parse_date};
 use crate::db::Db;
 
-/// A service table with `id, active, auto_renew, term, next_due_date`. The name is spliced into
+/// A service table with `id, active, auto_renew, term, next_due_date, due_day`. The name is spliced into
 /// SQL, so it must be a compile-time constant, never request data.
 #[derive(Debug, Clone, Copy)]
 pub struct DueTable {
@@ -26,18 +26,19 @@ pub struct SweepCounts {
     pub deactivated: u64,
 }
 
-/// The first `stored + n × term` (n ≥ 1) on or after `today`, each step computed from `stored`
-/// so a clamped month never shifts later ones. `None` for `one_time` or past the year range.
-// shortcut: only within one roll; once a clamped date is stored (Jan 31 → Apr 30) the next roll
-// starts from the 30th, so end-of-month items drift. Needs an anchor-day column to fix.
-pub fn next_due(stored: Date, term: Term, today: Date) -> Option<Date> {
+/// The first `stored + n × term` (n ≥ 1) on or after `today`, on the billing day `due_day`
+/// clamped to the month's last day, so a clamped date (Feb 28 for the 31st) never shifts later
+/// ones. Without a billing day the stored day is kept. `None` for `one_time` or past the year
+/// range.
+pub fn next_due(stored: Date, due_day: Option<u8>, term: Term, today: Date) -> Option<Date> {
+    let day = due_day.unwrap_or(stored.day());
     let months = term.months()?;
     // Whole months from `stored` to `today`: no smaller n can reach today's month.
     let behind = (today.year() - stored.year()) * 12 + i32::from(u8::from(today.month()))
         - i32::from(u8::from(stored.month()));
     let mut n = (u32::try_from(behind.max(0)).ok()? / months).max(1);
     loop {
-        let date = add_months_clamped(stored, n.checked_mul(months)?)?;
+        let date = add_months_on_day(stored, n.checked_mul(months)?, day)?;
         if date >= today {
             return Some(date);
         }
@@ -71,7 +72,7 @@ async fn sweep_table(db: &Db, table: &str, today: Date) -> Result<SweepCounts, s
 
     // Booleans are bound, so the same SQL works on SQLite INTEGER and PostgreSQL BOOLEAN.
     let due = sqlx::query(AssertSqlSafe(format!(
-        "SELECT id, term, next_due_date FROM {table} \
+        "SELECT id, term, next_due_date, due_day FROM {table} \
          WHERE active = $1 AND auto_renew = $2 AND term <> 'one_time' \
          AND next_due_date IS NOT NULL AND next_due_date < $3"
     )))
@@ -86,9 +87,14 @@ async fn sweep_table(db: &Db, table: &str, today: Date) -> Result<SweepCounts, s
         let id: i64 = row.try_get("id")?;
         let term: String = row.try_get("term")?;
         let stored: String = row.try_get("next_due_date")?;
+        // Out of range counts as unset: the stored day is the next best anchor.
+        let due_day = row
+            .try_get::<Option<i64>, _>("due_day")?
+            .and_then(|d| u8::try_from(d).ok())
+            .filter(|d| (1..=31).contains(d));
         let next = Term::parse(&term)
             .zip(parse_date(&stored))
-            .and_then(|(term, stored)| next_due(stored, term, today));
+            .and_then(|(term, stored)| next_due(stored, due_day, term, today));
         let Some(next) = next else {
             tracing::warn!(
                 table,
@@ -97,7 +103,7 @@ async fn sweep_table(db: &Db, table: &str, today: Date) -> Result<SweepCounts, s
             );
             continue;
         };
-        // Guarded by the old date, so an edit made meanwhile wins.
+        // Guarded by the old date, so an edit made meanwhile wins; `due_day` never changes here.
         rolled += sqlx::query(AssertSqlSafe(format!(
             "UPDATE {table} SET next_due_date = $1 WHERE id = $2 AND next_due_date = $3"
         )))
@@ -218,12 +224,80 @@ mod tests {
         ];
         for (stored, term, today, want) in cases {
             assert_eq!(
-                next_due(stored, term, today),
+                next_due(stored, Some(stored.day()), term, today),
                 Some(want),
                 "{stored} {term} {today}"
             );
         }
         let any = date!(2027 - 01 - 01);
-        assert_eq!(next_due(any, OneTime, any), None);
+        assert_eq!(next_due(any, Some(1), OneTime, any), None);
+    }
+
+    /// Rolls `stored` once a day after each due date, as daily sweeps would, storing each result.
+    fn separate_rolls(stored: Date, due_day: Option<u8>, term: Term, rolls: usize) -> Vec<Date> {
+        let mut dates = Vec::new();
+        let mut current = stored;
+        for _ in 0..rolls {
+            let today = current.next_day().unwrap();
+            current = next_due(current, due_day, term, today).unwrap();
+            dates.push(current);
+        }
+        dates
+    }
+
+    #[test]
+    fn keeps_the_billing_day_across_separate_rolls() {
+        assert_eq!(
+            separate_rolls(date!(2027 - 01 - 31), Some(31), Term::Monthly, 4),
+            [
+                date!(2027 - 02 - 28),
+                date!(2027 - 03 - 31),
+                date!(2027 - 04 - 30),
+                date!(2027 - 05 - 31)
+            ]
+        );
+        assert_eq!(
+            separate_rolls(date!(2028 - 01 - 31), Some(31), Term::Monthly, 2),
+            [date!(2028 - 02 - 29), date!(2028 - 03 - 31)]
+        );
+        assert_eq!(
+            separate_rolls(date!(2028 - 02 - 29), Some(29), Term::Annual, 4),
+            [
+                date!(2029 - 02 - 28),
+                date!(2030 - 02 - 28),
+                date!(2031 - 02 - 28),
+                date!(2032 - 02 - 29)
+            ]
+        );
+        assert_eq!(
+            separate_rolls(date!(2027 - 08 - 31), Some(31), Term::Quarterly, 2),
+            [date!(2027 - 11 - 30), date!(2028 - 02 - 29)]
+        );
+    }
+
+    #[test]
+    fn the_billing_day_wins_over_the_stored_day() {
+        // A stored Feb 28 with billing day 30 rolls to Mar 30, several terms at once too.
+        let feb28 = date!(2027 - 02 - 28);
+        assert_eq!(
+            next_due(feb28, Some(30), Term::Monthly, date!(2027 - 03 - 01)),
+            Some(date!(2027 - 03 - 30))
+        );
+        assert_eq!(
+            next_due(feb28, Some(30), Term::Monthly, date!(2027 - 05 - 02)),
+            Some(date!(2027 - 05 - 30))
+        );
+    }
+
+    #[test]
+    fn without_a_billing_day_the_stored_day_is_kept() {
+        assert_eq!(
+            separate_rolls(date!(2027 - 01 - 31), None, Term::Monthly, 3),
+            [
+                date!(2027 - 02 - 28),
+                date!(2027 - 03 - 28),
+                date!(2027 - 04 - 28)
+            ]
+        );
     }
 }
