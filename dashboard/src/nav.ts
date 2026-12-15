@@ -57,6 +57,10 @@ export const navGroups: readonly NavGroup[] = [
 /** Every entry of every group, in order. */
 export const nav: readonly NavEntry[] = navGroups.flatMap((g) => g.entries)
 
+/** Router `activeOptions` of a nav entry: active on its own path and every sub-page (`/servers/12` → Servers);
+ * `/` would prefix every path, so it is active on itself only. */
+export const activeOptions = (to: NavEntry['to']) => ({ exact: to === '/' })
+
 /** The nav entry of a catalog kind, or undefined for a path segment that is not one. */
 export const catalogEntry = (kind: string): CatalogEntry | undefined =>
   nav.find((n): n is CatalogEntry => n.kind === kind)

@@ -35,6 +35,24 @@ for (const width of [320, 1440]) {
   }
 }
 
+// No sub-page route exists yet, so a not-found sub-path stands in: matching is by path, the page does not matter.
+for (const [path, active] of [
+  ['/servers/12', '/servers'],
+  ['/catalogs/providers/12', '/catalogs/providers'],
+  ['/serversx', undefined],
+] as const) {
+  test(`${path} marks ${active ?? 'no entry'} active and never Dashboard`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 800 })
+    await page.goto(path)
+    await expect(page.locator('main#main').getByRole('heading', { level: 1 })).toBeVisible()
+    for (const other of nav) {
+      const link = mainNav(page).getByRole('link', { name: other.label })
+      if (other.to === active) await expect(link).toHaveAttribute('aria-current', 'page')
+      else await expect(link).not.toHaveAttribute('aria-current')
+    }
+  })
+}
+
 test('sidebar from 1024px, top bar with menu button below', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 })
   await page.goto('/')

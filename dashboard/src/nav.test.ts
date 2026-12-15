@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CATALOG_KINDS, catalogEntry, nav, navGroups } from './nav'
+import { activeOptions, CATALOG_KINDS, catalogEntry, nav, navGroups } from './nav'
 import { strings } from './strings'
 
 describe('nav', () => {
@@ -16,6 +16,11 @@ describe('nav', () => {
     )
     // Only catalog entries carry a kind.
     expect(nav.filter((n) => n.kind).length).toBe(CATALOG_KINDS.length)
+  })
+
+  it('marks every entry active on its sub-pages except `/`, which only matches itself', () => {
+    expect(nav.filter((n) => activeOptions(n.to).exact).map((n) => n.to)).toEqual(['/'])
+    expect(activeOptions('/catalogs/os')).toEqual({ exact: false })
   })
 
   it('finds a catalog entry by kind and nothing for anything else', () => {

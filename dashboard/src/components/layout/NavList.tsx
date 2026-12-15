@@ -2,14 +2,14 @@ import { useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { countsQuery } from '@/catalogs/api'
-import { navGroups, type NavEntry, type NavGroup } from '@/nav'
+import { activeOptions, navGroups, type NavEntry, type NavGroup } from '@/nav'
 import { strings } from '@/strings'
 
 const LINK_CLASS =
   'flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium text-muted-foreground text-sm outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:text-foreground'
 
-/** Nav links in their groups, shared by the sidebar and the mobile drawer; Link marks the exact-path match with
- * aria-current="page". Catalog entries show their entry count. */
+/** Nav links in their groups, shared by the sidebar and the mobile drawer; Link marks the entry of the current page
+ * or of one of its sub-pages with aria-current="page". Catalog entries show their entry count. */
 export function NavList({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label={strings.frame.navLabel} className="flex flex-col gap-4">
@@ -53,14 +53,14 @@ function EntryLink({ entry, onNavigate }: { entry: NavEntry; onNavigate?: () => 
     <Link
       to="/catalogs/$kind"
       params={{ kind: entry.kind }}
-      activeOptions={{ exact: true }}
+      activeOptions={activeOptions(entry.to)}
       onClick={onNavigate}
       className={LINK_CLASS}
     >
       {content}
     </Link>
   ) : (
-    <Link to={entry.to} activeOptions={{ exact: true }} onClick={onNavigate} className={LINK_CLASS}>
+    <Link to={entry.to} activeOptions={activeOptions(entry.to)} onClick={onNavigate} className={LINK_CLASS}>
       {content}
     </Link>
   )
