@@ -38,7 +38,7 @@ modules reuse.
 - [x] Task 3: exchange rates — migration `0004_rates`, `reqwest` fetcher (startup + daily, retries, keep last good), `/api/currencies`, `/api/rates`, `/api/rates/refresh`, sweep scheduler
 
 ### Checkpoint A
-- [ ] `make test && make lint` green; curl walk-through (catalog CRUD, find-or-create, 409 guard, rates, refresh 429) in the PR
+- [x] `make test && make lint` green; curl walk-through (catalog CRUD, find-or-create, 409 guard, rates, refresh 429) in the PR
 
 ### Phase 2: Dashboard
 - [ ] Task 4: nav groups + "Catalogs" sidebar/drawer with counts; `/catalogs/$kind` page (add, rename, delete with confirm, in-use reason)

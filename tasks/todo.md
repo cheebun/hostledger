@@ -63,7 +63,7 @@ rates and record `last_error`; at startup when older than 24 h, then every 24 h.
 **Acceptance criteria:**
 - [x] Mock server: success stores rates and survives a restart; bad JSON / 500 / timeout keep old rates and record the error
 - [x] Refresh: `202`, then `429` + `Retry-After` within a minute; Bearer can read rates
-- [ ] `cargo tree -i aws-lc-sys` empty; all 6 core-image CI jobs green
+- [x] `cargo tree -i aws-lc-sys` empty; all 6 core-image CI jobs green (run 49486789372)
 
 **Verification:** `make test && make lint`; CI image jobs
 **Dependencies:** Task 2
@@ -73,7 +73,7 @@ rates and record `last_error`; at startup when older than 24 h, then every 24 h.
 ---
 
 ## Checkpoint A
-- [ ] All green; curl walk-through recorded in the PR description
+- [x] All green; curl walk-through recorded in the PR description
 
 ---
 
