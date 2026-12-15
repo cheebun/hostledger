@@ -1,133 +1,141 @@
-# Tasks: auth
+# Tasks: catalogs + pricing
 
-Spec: [docs/spec/SPEC-auth.md](../docs/spec/SPEC-auth.md) · Plan: [tasks/plan.md](plan.md)
+Specs: [SPEC-catalogs](../docs/spec/SPEC-catalogs.md) · [SPEC-pricing](../docs/spec/SPEC-pricing.md) ·
+Plan: [tasks/plan.md](plan.md)
 
 Definition of done for every task: `make test && make lint` green (clippy `-D warnings`, fmt); for dashboard tasks
-also `pnpm --dir dashboard typecheck`, `test`, `build`, `e2e`. No `unwrap()`/`expect()` outside tests; no secret
-(password, session, CSRF or API token) in any log line or error body; tests written first for every behaviour.
+also `pnpm --dir dashboard typecheck`, `test`, `build`, `e2e`. Tests written first for every behaviour. No
+`unwrap()`/`expect()` outside tests; no floats for money; no real network in any test; both migration dirs in
+lockstep; no commit mixes `crates/` and `dashboard/`.
 
 ---
 
-## Task 1: Users, first-run admin, `passwd`
+## Task 1: catalogs core
 
-**Description:** Add `bcrypt` (0.19), `sha2` (0.11), `getrandom` (0.4), `base64` (0.23) to `Cargo.toml`. Migration
-`0002_auth` in `migrations/sqlite` and `migrations/postgres` (users, sessions, api_tokens per spec). `src/auth/`
-module: password hash/verify (cost 12, `spawn_blocking`), users repository, `ensure_admin(config)` at startup
-(generated password printed once to stderr, not via tracing), `hostledger-core passwd` reading stdin.
+**Description:** Migration `0003_catalogs` (providers, locations, os, labels: `id`, `name`, `name_key` UNIQUE,
+`created_at`). `src/catalogs/`: kind parsing, name validation (trim, 1–64 chars, no control chars), repository,
+`usage` registry (static list, empty), handlers for `GET /api/catalogs`, `GET/POST /api/catalogs/{kind}`,
+`PATCH/DELETE /api/catalogs/{kind}/{id}`. Delete guard counts usage and deletes in one transaction.
 
 **Acceptance criteria:**
-- [x] Empty DB + env password → admin created; + no env password → 20-char password on stderr only; second start ignores env
-- [x] `passwd` with stdin sets the password, drops all sessions; 7- or 73-byte input rejected; no user → non-zero exit
-- [x] A `$2y$` and a `$2a$` hash from another implementation verify
+- [ ] Find-or-create is case-insensitive: `201` new, `200` existing; rename onto another entry's name → `422 fields.name`
+- [ ] Delete of an entry referenced by a test table registered in `usage` → `409 {"error":"in use","used":n}`; otherwise `204`
+- [ ] Unknown kind / id → `404`; signed out `401`; Bearer allowed; cookie write without CSRF `403`
 
-**Verification:** `make test && make lint`; both migration dirs have `0002`.
+**Verification:** `make test && make lint`; PG variants compile.
 **Dependencies:** None
-**Files:** `Cargo.toml`, `Cargo.lock`, `migrations/{sqlite,postgres}/0002_auth.sql`, `src/auth/{mod,password,users}.rs`, `src/cli.rs`, `src/main.rs`, `src/lib.rs`, `tests/auth_users.rs`
+**Files:** `migrations/{sqlite,postgres}/0003_catalogs.sql`, `src/catalogs/{mod,repo,handlers,usage}.rs`, `src/lib.rs`, `src/http/mod.rs`, `tests/catalogs.rs`
 **Scope:** M
 
 ---
 
-## Task 2: Sessions, protected `/api`, CSRF
+## Task 2: pricing library
 
-**Description:** `GET /api/auth/session`, `POST /api/auth/login`, `POST /api/auth/logout`; cookie
-`hostledger_session` (attributes per spec, `Secure` behind TLS proxy); sessions stored as SHA-256 with a CSRF token,
-7-day absolute expiry, lazy cleanup on login; `Principal` extractor; every non-public `/api` route → `401` without a
-principal; CSRF layer for cookie-authenticated unsafe methods; login requires JSON content type and same-origin
-`Origin` when present; dummy-hash verify for unknown emails.
+**Description:** Add `time` (0.3). `src/pricing/`: `Term` (7 values), `Price` / `OriginalPrice` / initial price with
+validation (all-or-none for original, `fields.*` names), the shared SQL column fragment + binds, `annualize`,
+`convert` (via USD, `i128`, half-up once), `discount` (ratio + yearly savings, incl. price above original),
+`initial_change`, `add_months_clamped`, `due::sweep(db, table, today)` with a static registry (empty) — roll
+auto-renew items by whole terms to the first date ≥ today, deactivate non-renewing past-due items, never touch
+`one_time` or empty dates.
 
 **Acceptance criteria:**
-- [x] Login → cookie → `GET /api/auth/session` 200; expired / unknown / logged-out cookie → 401
-- [x] Unsafe method with cookie: no/wrong `X-CSRF-Token` → 403, correct → passes
-- [x] Login with foreign `Origin` or non-JSON body → rejected; `/api/version`, `/healthz` stay public
+- [ ] Table tests: every term, rounding edges, JPY, missing rate → `None`, mixed one-time vs recurring → no ratio
+- [ ] Month clamping: Jan 31 → Feb 28/29 → Mar 31 computed from the stored date; Dec → Jan; leap and non-leap years
+- [ ] Sweep on a test table: multi-term roll, deactivation, one-time untouched, second run changes nothing
 
 **Verification:** `make test && make lint`
-**Dependencies:** Task 1
-**Files:** `src/auth/{session,principal,csrf,handlers}.rs`, `src/http/mod.rs`, `tests/auth_session.rs`
+**Dependencies:** Task 1 (shared files only)
+**Files:** `Cargo.toml`, `Cargo.lock`, `src/pricing/{mod,term,money,convert,discount,dates,due}.rs`, `src/lib.rs`, `tests/pricing_due.rs`
 **Scope:** M
 
 ---
 
-## Task 3: Throttling, client IP, login log lines
+## Task 3: exchange rates
 
-**Description:** In-memory sliding-window limiters (per IP, per email; 10/min; key cap 10 000, fail closed), known-IP
-list (64) exempt from the email limiter, client IP from the peer or right-most `X-Forwarded-For` behind the TLS
-proxy, `429` + `Retry-After`, the three log lines (target `hostledger::auth`, `from=` before `user=`), rate-limited
-line at most once per minute per IP; the email in the log is Debug-quoted so it cannot forge a line.
+**Description:** Add `reqwest` (0.13, rustls with the `ring` provider, JSON; no native-tls, no aws-lc). Migration
+`0004_rates` (`exchange_rates`, `exchange_rates_meta`). `HOSTLEDGER_RATES_URL` in `config.rs` (default Frankfurter;
+empty → never fetch). Fetcher: strict parse, 10 s timeout, 3 tries with backoff, one fetch at a time, keep last good
+rates and record `last_error`; at startup when older than 24 h, then every 24 h. Due sweep at startup and daily at
+00:10 UTC. `GET /api/currencies`, `GET /api/rates`, `POST /api/rates/refresh` (session + CSRF, once a minute).
 
 **Acceptance criteria:**
-- [x] 11th attempt in a minute from one IP → 429; owner's known IP still signs in while the email limiter is full
-- [x] Key cap reached → new keys refused; `X-Forwarded-For` ignored unless behind TLS proxy
-- [x] Log lines: `from=` before `user=`; an email containing a newline stays on one quoted line
+- [ ] Mock server: success stores rates and survives a restart; bad JSON / 500 / timeout keep old rates and record the error
+- [ ] Refresh: `202`, then `429` + `Retry-After` within a minute; Bearer can read rates
+- [ ] `cargo tree -i aws-lc-sys` empty; all 6 core-image CI jobs green
 
-**Verification:** `make test && make lint`
+**Verification:** `make test && make lint`; CI image jobs
 **Dependencies:** Task 2
-**Files:** `src/auth/{limiter,client_ip}.rs`, `src/auth/handlers.rs`, `README.md`, `tests/auth_throttle.rs`, `tests/auth_log.rs`
-**Scope:** M
-
----
-
-## Task 4: API tokens and password change
-
-**Description:** `GET/POST /api/tokens`, `DELETE /api/tokens/{id}` (session only); Bearer auth in `Principal`
-(`hl_` tokens, SHA-256 lookup, cookie ignored, no CSRF); `last_used_at` at most once a minute;
-`PUT /api/auth/password` (session only, keeps current session, drops others, `422` on wrong current password).
-
-**Acceptance criteria:**
-- [x] Create shows the token once; list never does; revoke → that token 401; names validated (1–64, unique)
-- [x] Bearer reaches a protected route without CSRF but gets 403 on `/api/tokens` and `/api/auth/password`
-- [x] Password change: other sessions 401, current session OK, new password works, old fails
-
-**Verification:** `make test && make lint`
-**Dependencies:** Task 3
-**Files:** `src/auth/{tokens,handlers,principal}.rs`, `src/http/mod.rs`, `tests/auth_tokens.rs`
+**Files:** `Cargo.toml`, `Cargo.lock`, `migrations/{sqlite,postgres}/0004_rates.sql`, `src/config.rs`, `src/pricing/{rates,scheduler}.rs`, `src/pricing/handlers.rs`, `src/main.rs`, `src/http/mod.rs`, `tests/rates.rs`
 **Scope:** M
 
 ---
 
 ## Checkpoint A
-- [x] All green; curl walk-through recorded in the PR description
+- [ ] All green; curl walk-through recorded in the PR description
 
 ---
 
-## Task 5: Dashboard sign-in
+## Task 4: Catalogs navigation and pages
 
-**Description:** `src/routes/login.tsx` (outside `/_app`), `src/auth/gate.ts` real implementation (session query,
-redirect with sanitised `?redirect=`), `setRequestHeaders` → `X-CSRF-Token`, `onUnauthorized` → clear cache +
-`/login`, sign-out item in sidebar and drawer, `Session` schema, strings in `src/strings.ts`.
+**Description:** `src/nav.ts` gains groups (main five + "Catalogs" with four entries); Sidebar and MobileNav render
+groups with counts from `GET /api/catalogs`; drawer scrolls. `/catalogs/$kind` route: add field (Enter adds),
+list with inline rename, delete with coss ui Alert Dialog, in-use count and disabled delete with a text reason.
+Schemas next to the page; strings in `src/strings.ts`.
 
 **Acceptance criteria:**
-- [x] vitest: redirect sanitising (`//x`, `https://x`, `/\x`, empty → `/`), gate on 200 / 401
-- [x] Unauthenticated `/servers` → `/login?redirect=/servers` → sign in → `/servers`
+- [ ] The four pages join the matrix automatically (widths × modes × browsers, axe, touch targets) and pass
+- [ ] e2e: add, rename, rename collision message, delete; counts update in the sidebar
+- [ ] 320 px drawer: no overflow, scrolls, Sign out reachable; full e2e < 5 min
 
-**Verification:** typecheck, vitest, build; existing e2e still green (temporarily via a signed-in fixture if needed)
+**Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Checkpoint A
-**Files:** `dashboard/src/routes/login.tsx`, `dashboard/src/auth/gate.ts(+test)`, `dashboard/src/api/{client,schemas}.ts`, `dashboard/src/components/layout/{Sidebar,MobileNav}.tsx`, `dashboard/src/strings.ts`
+**Files:** `dashboard/src/nav.ts`, `dashboard/src/components/layout/{Sidebar,MobileNav,NavList}.tsx`, `dashboard/src/routes/_app.catalogs.$kind.tsx`, `dashboard/src/catalogs/{api,schemas}.ts`, `dashboard/src/components/ui/alert-dialog.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/catalogs.spec.ts`
+**Scope:** L (one feature, many small files)
+
+---
+
+## Task 5: CatalogPicker
+
+**Description:** `src/components/catalog/CatalogPicker.tsx` on the coss ui Combobox (Base UI): single-select
+(provider, location, OS) and multi-select (labels), case-insensitive filter, `Create "<typed>"` option only when
+nothing matches, selects the created entry; keyboard-operable, 44 px targets, full-height sheet on phones. A page for
+e2e that is not part of the production build.
+
+**Acceptance criteria:**
+- [ ] vitest: filtering and when the create option appears
+- [ ] e2e: create-in-place selects the new entry; multi-select adds and removes labels; keyboard only works
+- [ ] `dist/client` contains no trace of the test page
+
+**Verification:** typecheck, vitest, build, e2e
+**Dependencies:** Task 4
+**Files:** `dashboard/src/components/catalog/CatalogPicker.tsx(+test)`, `dashboard/src/components/ui/combobox.tsx`, test page + its build gate, `dashboard/e2e/picker.spec.ts`
 **Scope:** M
 
 ---
 
-## Task 6: e2e signed in
+## Task 6: Pricing components and rates card
 
-**Description:** `e2e/start-core.mjs` passes a known admin; a Playwright setup project signs in once and saves
-`storageState`; the matrix and frame/theme/compat specs use it; `/login` added to the matrix (signed out); new
-`auth.spec.ts`: redirect round trip, wrong password message, sign out, sign-out clears access.
+**Description:** `src/components/pricing/`: `PriceField` (amount `inputmode="decimal"`, currency from
+`/api/currencies`, term), `AutoRenewSwitch` (hidden for `one_time`), `OriginalPriceField` (collapsed, all or none),
+`formatMoney`, `DiscountBadge`. Settings page: "Exchange rates" card (source date, last fetch, last error, Refresh).
+e2e core started with a mock rates URL.
 
 **Acceptance criteria:**
-- [x] Matrix covers `/login` at all widths × modes with axe and touch targets
-- [x] Full `pnpm --dir dashboard e2e` < 5 min locally and green in CI
+- [ ] vitest: `formatMoney`, amount parsing rule, original-price all-or-none
+- [ ] e2e: rates card shows the date; Refresh works, then shows the throttle message; matrix stays green
 
-**Verification:** e2e green chromium + webkit; CI `dashboard` job green
+**Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 5
-**Files:** `dashboard/e2e/{start-core.mjs,auth.setup.ts,auth.spec.ts,matrix.spec.ts,fixtures.ts}`, `dashboard/playwright.config.ts`
+**Files:** `dashboard/src/components/pricing/*`, `dashboard/src/routes/_app.settings.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/{start-core.mjs,rates.spec.ts}`
 **Scope:** M
 
 ---
 
 ## Checkpoint B
-- [x] Owner signs in and out with `make run` at desktop and phone width — QA pass with ego-browser at 1440 and 390 px on 2026-12-14, all 9 checks passed (owner asked for a subagent test)
+- [ ] ego-browser QA subagent at desktop and phone width; owner looks
 
 ---
 
 ## Checkpoint C
-- [x] CI green; spec Success Criteria 1–6 met; spec status → implemented
-- [ ] Owner review; merge PR
+- [ ] CI green; Success Criteria of both specs met; spec statuses → implemented
+- [ ] Owner review; merge PR; release (core 0.4.0, dashboard 0.4.0 expected)
