@@ -16,6 +16,7 @@ import { Route as AppDomainsRouteImport } from './routes/_app.domains'
 import { Route as AppServersRouteImport } from './routes/_app.servers'
 import { Route as AppServicesRouteImport } from './routes/_app.services'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
+import { Route as AppCatalogsKindRouteImport } from './routes/_app.catalogs.$kind'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -51,6 +52,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCatalogsKindRoute = AppCatalogsKindRouteImport.update({
+  id: '/catalogs/$kind',
+  path: '/catalogs/$kind',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/servers': typeof AppServersRoute
   '/services': typeof AppServicesRoute
   '/settings': typeof AppSettingsRoute
+  '/catalogs/$kind': typeof AppCatalogsKindRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -67,6 +74,7 @@ export interface FileRoutesByTo {
   '/services': typeof AppServicesRoute
   '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
+  '/catalogs/$kind': typeof AppCatalogsKindRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -77,13 +85,27 @@ export interface FileRoutesById {
   '/_app/services': typeof AppServicesRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/catalogs/$kind': typeof AppCatalogsKindRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/login' | '/domains' | '/servers' | '/services' | '/settings'
+    | '/'
+    | '/login'
+    | '/domains'
+    | '/servers'
+    | '/services'
+    | '/settings'
+    | '/catalogs/$kind'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/domains' | '/servers' | '/services' | '/settings' | '/'
+  to:
+    | '/login'
+    | '/domains'
+    | '/servers'
+    | '/services'
+    | '/settings'
+    | '/'
+    | '/catalogs/$kind'
   id:
     | '__root__'
     | '/_app'
@@ -93,6 +115,7 @@ export interface FileRouteTypes {
     | '/_app/services'
     | '/_app/settings'
     | '/_app/'
+    | '/_app/catalogs/$kind'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -151,6 +174,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/catalogs/$kind': {
+      id: '/_app/catalogs/$kind'
+      path: '/catalogs/$kind'
+      fullPath: '/catalogs/$kind'
+      preLoaderRoute: typeof AppCatalogsKindRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -160,6 +190,7 @@ interface AppRouteChildren {
   AppServicesRoute: typeof AppServicesRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppCatalogsKindRoute: typeof AppCatalogsKindRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -168,6 +199,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppServicesRoute: AppServicesRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
+  AppCatalogsKindRoute: AppCatalogsKindRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

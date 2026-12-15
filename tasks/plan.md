@@ -41,7 +41,7 @@ modules reuse.
 - [x] `make test && make lint` green; curl walk-through (catalog CRUD, find-or-create, 409 guard, rates, refresh 429) in the PR
 
 ### Phase 2: Dashboard
-- [ ] Task 4: nav groups + "Catalogs" sidebar/drawer with counts; `/catalogs/$kind` page (add, rename, delete with confirm, in-use reason)
+- [x] Task 4: nav groups + "Catalogs" sidebar/drawer with counts; `/catalogs/$kind` page (add, rename, delete with confirm, in-use reason)
 - [ ] Task 5: `CatalogPicker` (single + multi, `Create "…"`), vitest + e2e on a page that is not in the production build
 - [ ] Task 6: pricing form components (`PriceField`, `AutoRenewSwitch`, `OriginalPriceField`, `formatMoney`, `DiscountBadge`) + Settings "Exchange rates" card
 

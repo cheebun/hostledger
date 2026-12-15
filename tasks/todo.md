@@ -85,9 +85,9 @@ list with inline rename, delete with coss ui Alert Dialog, in-use count and disa
 Schemas next to the page; strings in `src/strings.ts`.
 
 **Acceptance criteria:**
-- [ ] The four pages join the matrix automatically (widths × modes × browsers, axe, touch targets) and pass
-- [ ] e2e: add, rename, rename collision message, delete; counts update in the sidebar
-- [ ] 320 px drawer: no overflow, scrolls, Sign out reachable; full e2e < 5 min
+- [x] The four pages join the matrix automatically (widths × modes × browsers, axe, touch targets) and pass
+- [x] e2e: add, rename, rename collision message, delete; counts update in the sidebar
+- [x] 320 px drawer: no overflow, scrolls, Sign out reachable; full e2e < 5 min (165 tests, 2.2 min locally)
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Checkpoint A

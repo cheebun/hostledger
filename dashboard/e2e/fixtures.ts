@@ -6,8 +6,9 @@ declare global {
   }
 }
 
-/** A console error a test causes on purpose: its text, logged for a request to exactly this path (no query). */
-export type ConsoleAllowance = { text: RegExp; path: string }
+/** A console error a test causes on purpose: its text, logged for a request to this path (no query): exactly this
+ * string, or matching this pattern when the path holds an id only known at run time. */
+export type ConsoleAllowance = { text: RegExp; path: string | RegExp }
 
 /** The browser's log line for a failed request answered with `status` (a 3-digit pattern, e.g. `'401'`, `'50\\d'`). */
 export const failedResource = (status: string): RegExp =>
@@ -32,7 +33,9 @@ export const test = base.extend<{ cleanPage: void; allowedConsoleErrors: Console
       const allowed = (msg: ConsoleMessage) => {
         const url = msg.location().url
         const path = url ? new URL(url).pathname : ''
-        return allowedConsoleErrors.some((a) => a.path === path && a.text.test(msg.text()))
+        return allowedConsoleErrors.some(
+          (a) => (typeof a.path === 'string' ? a.path === path : a.path.test(path)) && a.text.test(msg.text()),
+        )
       }
       page.on('console', (msg) => {
         if (msg.type() === 'error' && allowed(msg)) return

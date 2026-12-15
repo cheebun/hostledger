@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from '@/lib/zod'
-import { ApiError, apiFetch, onUnauthorized, setRequestHeaders } from './client'
+import { ApiError, apiFetch, apiRequest, onUnauthorized, setRequestHeaders } from './client'
 import { Version } from './schemas'
 
 const jsonResponse = (status: number, body: unknown) =>
@@ -88,6 +88,15 @@ describe('apiFetch', () => {
     stubFetch(async () => jsonResponse(404, { error: 'not found' }))
     const e = await apiErrorOf(apiFetch('/api/things/9', Version))
     expect([e.status, e.message, e.fields]).toEqual([404, 'not found', undefined])
+  })
+
+  it('keeps the whole error body and reports the 2xx status', async () => {
+    stubFetch(async () => jsonResponse(409, { error: 'in use', used: 3 }))
+    const e = await apiErrorOf(apiFetch('/api/things/9', Version, { method: 'DELETE' }))
+    expect([e.status, e.message, e.body]).toEqual([409, 'in use', { error: 'in use', used: 3 }])
+
+    stubFetch(async () => jsonResponse(201, version))
+    await expect(apiRequest('/api/version', Version)).resolves.toEqual({ status: 201, data: version })
   })
 
   it('parses 422 fields', async () => {
