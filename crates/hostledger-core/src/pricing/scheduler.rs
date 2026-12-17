@@ -1,20 +1,25 @@
 //! Background jobs started by `serve` after migrations: the exchange-rate fetch (at startup when
 //! the stored rates are older than a day, then daily) and the due-date sweep (at startup, then
-//! daily at 00:10 UTC). Neither blocks startup or `/healthz`; [`Scheduler::stop`] ends both.
+//! daily at 00:10 UTC). Both wake every [`TICK`] and decide from the wall clock, because the
+//! monotonic clock behind tokio timers stops while the host sleeps or is suspended. Neither blocks
+//! startup or `/healthz`; [`Scheduler::stop`] ends both.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use time::OffsetDateTime;
 use time::macros::time;
+use time::{Date, OffsetDateTime};
 use tokio::task::JoinHandle;
+use tokio::time::{Interval, MissedTickBehavior};
 
 use super::due::{self, DueTable};
 use super::rates::{self, Fetcher};
 use crate::db::Db;
 use crate::http::AppState;
 
-const DAY: Duration = Duration::from_secs(24 * 3600);
+/// How often the jobs check the wall clock; a host that slept catches up within this long.
+const TICK: Duration = Duration::from_secs(5 * 60);
+const DAY_SECS: i64 = 24 * 3600;
 
 pub struct Scheduler {
     tasks: Vec<JoinHandle<()>>,
@@ -45,86 +50,120 @@ impl Scheduler {
     }
 }
 
-/// How long to wait before the first fetch: none when never fetched or older than a day.
-pub fn first_fetch_in(fetched_at: Option<i64>, now: i64) -> Duration {
-    let day = DAY.as_secs() as i64;
-    let left = fetched_at.map_or(0, |t| t.saturating_add(day).saturating_sub(now));
-    Duration::from_secs(left.clamp(0, day) as u64)
+/// The first tick fires at once.
+fn ticker() -> Interval {
+    let mut tick = tokio::time::interval(TICK);
+    tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    tick
+}
+
+/// Whether a fetch is due at `now` (unix seconds): never attempted, or the later of the last
+/// success and the last failure is at least a day old.
+pub fn rates_due(fetched_at: Option<i64>, last_error_at: Option<i64>, now: i64) -> bool {
+    fetched_at
+        .max(last_error_at)
+        .is_none_or(|t| now.saturating_sub(t) >= DAY_SECS)
 }
 
 async fn rates_loop(db: Db, fetcher: Arc<Fetcher>) {
-    let mut wait = match rates::meta(&db).await {
-        Ok(m) => first_fetch_in(m.fetched_at, crate::auth::now()),
-        Err(e) => {
-            tracing::error!(error = %e, "exchange rates: reading the last fetch time");
-            Duration::ZERO
-        }
-    };
+    let mut tick = ticker();
+    // At startup only the last success counts, so a restart retries after a failure.
+    let mut started = false;
     loop {
-        tokio::time::sleep(wait).await;
+        tick.tick().await;
+        let meta = match rates::meta(&db).await {
+            Ok(m) => m,
+            Err(e) => {
+                tracing::error!(error = %e, "exchange rates: reading the last fetch time");
+                continue;
+            }
+        };
+        let last_error_at = if started { meta.last_error_at } else { None };
+        started = true;
+        if !rates_due(meta.fetched_at, last_error_at, crate::auth::now()) {
+            continue;
+        }
         if let Err(e) = fetcher.fetch(&db).await {
             tracing::error!(error = %e, "exchange rates: database error");
         }
-        wait = DAY;
     }
 }
 
-/// Time from `now` to the next 00:10 UTC (today's if still ahead, else tomorrow's).
-pub fn until_next_sweep(now: OffsetDateTime) -> Duration {
+/// Whether the sweep is due at `now`: never run in this process, or the UTC date has changed
+/// since `last` and it is 00:10 UTC or later.
+pub fn sweep_due(last: Option<Date>, now: OffsetDateTime) -> bool {
     let now = now.to_offset(time::UtcOffset::UTC);
-    let today = now.date().with_time(time!(0:10)).assume_utc();
-    let next = if now < today {
-        today
-    } else {
-        today + time::Duration::DAY
-    };
-    Duration::try_from(next - now).unwrap_or(DAY)
+    last.is_none_or(|d| now.date() > d && now.time() >= time!(0:10))
 }
 
 async fn due_loop(db: Db, tables: &'static [DueTable]) {
+    let mut tick = ticker();
+    let mut last = None;
     loop {
-        let today = OffsetDateTime::now_utc().date();
-        if let Err(e) = due::sweep(&db, tables, today).await {
+        tick.tick().await;
+        let now = OffsetDateTime::now_utc();
+        if !sweep_due(last, now) {
+            continue;
+        }
+        // A failed sweep waits for the next date too, like a successful one.
+        last = Some(now.date());
+        if let Err(e) = due::sweep(&db, tables, now.date()).await {
             tracing::error!(error = %e, "due-date sweep failed");
         }
-        tokio::time::sleep(until_next_sweep(OffsetDateTime::now_utc())).await;
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use time::macros::datetime;
+    use time::macros::{date, datetime};
+
+    const D: i64 = 86_400;
 
     #[test]
-    fn fetches_at_once_when_never_fetched_or_stale() {
+    fn rates_are_due_by_wall_clock() {
         let now = 1_800_000_000;
-        assert_eq!(first_fetch_in(None, now), Duration::ZERO);
-        assert_eq!(first_fetch_in(Some(now - 86_400), now), Duration::ZERO);
-        assert_eq!(first_fetch_in(Some(now - 90_000), now), Duration::ZERO);
-        assert_eq!(
-            first_fetch_in(Some(now - 3600), now),
-            Duration::from_secs(82_800)
+        assert!(rates_due(None, None, now));
+        assert!(rates_due(Some(now - D), None, now), "exactly 24 h");
+        assert!(!rates_due(Some(now - D + 1), None, now));
+        assert!(
+            rates_due(Some(now - 3 * D), None, now),
+            "3-day gap (host slept)"
         );
-        // A fetch time in the future (clock skew between replicas) waits at most a day.
-        assert_eq!(first_fetch_in(Some(now + 999_999), now), DAY);
+        assert!(!rates_due(Some(now - 3600), None, now));
+        // A failed attempt defers the retry a day, like a fetch.
+        assert!(!rates_due(Some(now - 3 * D), Some(now - 600), now));
+        assert!(!rates_due(None, Some(now - 600), now));
+        assert!(rates_due(Some(now - 3 * D), Some(now - D), now));
+        // A time ahead of this clock (skew between replicas) is not due until a day after it.
+        assert!(!rates_due(Some(now + 60), None, now));
     }
 
     #[test]
-    fn sweeps_next_at_ten_past_midnight_utc() {
-        let cases = [
-            (datetime!(2027-03-01 00:00 UTC), 600),
-            (datetime!(2027-03-01 00:09:59 UTC), 1),
-            (datetime!(2027-03-01 00:10 UTC), 86_400),
-            (datetime!(2027-03-01 12:00 UTC), 43_800),
-            (datetime!(2027-12-31 23:59 UTC), 660),
-            // Another offset is the same instant.
-            (datetime!(2027-03-01 08:00 +8), 600),
-            // 00:30 UTC on Mar 2: the next run is Mar 3, 00:10 UTC.
-            (datetime!(2027-03-01 23:30 -1), 85_200),
-        ];
-        for (now, secs) in cases {
-            assert_eq!(until_next_sweep(now), Duration::from_secs(secs), "{now}");
-        }
+    fn sweeps_once_per_utc_date_from_ten_past_midnight() {
+        let any = datetime!(2027-03-01 00:00 UTC);
+        assert!(sweep_due(None, any), "startup");
+        let d = Some(date!(2027 - 03 - 01));
+        assert!(!sweep_due(d, datetime!(2027-03-01 23:59 UTC)), "same date");
+        assert!(
+            !sweep_due(d, datetime!(2027-03-02 00:09:59 UTC)),
+            "just before 00:10"
+        );
+        assert!(
+            sweep_due(d, datetime!(2027-03-02 00:10 UTC)),
+            "date rollover"
+        );
+        assert!(sweep_due(d, datetime!(2027-03-04 09:00 UTC)), "3-day gap");
+        assert!(!sweep_due(
+            Some(date!(2027 - 12 - 31)),
+            datetime!(2028-01-01 00:05 UTC)
+        ));
+        assert!(sweep_due(
+            Some(date!(2027 - 12 - 31)),
+            datetime!(2028-01-01 00:10 UTC)
+        ));
+        // Another offset is the same instant: 08:00 +8 is 00:00 UTC, before 00:10.
+        assert!(!sweep_due(d, datetime!(2027-03-02 08:00 +8)));
+        assert!(sweep_due(d, datetime!(2027-03-02 08:10 +8)));
     }
 }

@@ -54,7 +54,9 @@ column list and binds, so every service repository uses the same SQL fragment.
   to `per_usd_e10` exactly, rounded half up once. Any violation rejects the whole response without touching the
   table. On success every rate (and USD) is upserted in one transaction; currencies missing from the response keep
   their rows.
-- Schedule: at startup when the stored rates are older than 24 h (or never fetched), then every 24 h; 10 s timeout,
+- Schedule: at startup when the stored rates are older than 24 h (or never fetched), then 24 h after the later of the
+  last success and the last failure. Checked every 5 minutes against the wall clock, so a sleeping or suspended host
+  catches up within 5 minutes of waking. 10 s timeout,
   3 tries with about 1 s and 3 s between them (server errors, `429` and network errors only). Failure keeps the
   stored rates and records `last_error`. One fetch at a time per process; several replicas fetching the same day
   only rewrite identical rows.
@@ -79,7 +81,8 @@ column list and binds, so every service repository uses the same SQL fragment.
 ## Due dates (requirement 13)
 
 `pricing::due::sweep(db, table, today)` for each registered service table (registry like `catalogs::usage`, empty
-here), run at startup and daily at 00:10 UTC:
+here), run at startup and daily at 00:10 UTC (checked every 5 minutes against the wall clock, so a sleeping or
+suspended host catches up within 5 minutes of waking):
 - `auto_renew = 1`, recurring term, `next_due_date < today` → move it forward by whole terms to the first date ≥ today.
   The billing day is kept: the new date is the stored date's year and month + n × months, on day
   `min(due_day, last day of that month)`, so Jan 31 → Feb 28 → Mar 31 → Apr 30 → May 31 even across separate
