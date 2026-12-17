@@ -71,6 +71,13 @@ export const strings = {
     location: 'Location',
     os: 'OS',
     labels: 'Labels',
+    errors: {
+      count: (max: number) => `Enter a whole number from 1 to ${max.toLocaleString('en-US')}.`,
+      size: 'Enter a size like 512 or 1.5 that comes to whole MB.',
+      sizeRange: 'Enter a size from 1 MB to 1,048,576 TB.',
+      ip: 'Enter an IPv4 or IPv6 address, without a prefix or port.',
+      ipDuplicate: 'This address is already in the list.',
+    },
   },
   price: {
     amount: 'Price',
