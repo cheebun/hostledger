@@ -46,10 +46,10 @@ picker and the price form components moved to `servers` (owner decision 2026-12-
 - [x] Task 6: Settings exchange-rates card + nav highlights sub-pages (the pricing form components moved to `servers`)
 
 ### Checkpoint B
-- [ ] Browser QA pass (ego-browser subagent, desktop + phone) of the catalog pages and the rates card; owner looks
+- [x] Browser QA pass (ego-browser subagent, desktop + phone) of the catalog pages and the rates card; owner looks (owner passed 2026-12-17)
 
 ### Checkpoint C
-- [ ] CI green; both specs' Success Criteria met; spec statuses → implemented
+- [x] CI green; both specs' Success Criteria met; spec statuses → implemented
 - [ ] Owner review; merge PR; release
 
 ## Risks and Mitigations
