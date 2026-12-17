@@ -44,8 +44,8 @@ const sameEntry = (a: PickerItem, b: PickerItem) => a.id === b.id
 const ref = ({ id, name }: CatalogRef): CatalogRef => ({ id, name })
 
 /**
- * Picks catalog entries (single or multiple) and creates a missing one in place: when nothing matches the typed
- * text, the only option is `Create "<typed>"`, which POSTs it and selects the result. A button opens a search field
+ * Picks catalog entries (single or multiple) and creates a missing one in place: unless an entry has exactly the typed
+ * name (any case), the last option is `Create "<typed>"`, which POSTs it and selects the result. A button opens a search field
  * and the list: in a popup from `md` up, in a full-height sheet below. The search field sits inside the popup
  * because Base UI hides the rest of the page from assistive tech while a popup of an outside input is open.
  */

@@ -77,7 +77,7 @@ test.describe('desktop', () => {
     await expect(options(page)).toHaveText([name])
   })
 
-  test('typing filters case-insensitively; Create is offered only when nothing matches', async ({ page }) => {
+  test('typing filters case-insensitively; Create is offered unless the exact name exists', async ({ page }) => {
     const id = uid()
     const [a, b] = [`Frankfurt-${id}`, `Falkenstein-${id}`]
     await openNew(page)
@@ -89,7 +89,7 @@ test.describe('desktop', () => {
     const box = search(page, S.location)
 
     await box.fill(id.toUpperCase())
-    await expect(options(page)).toHaveText([b, a])
+    await expect(options(page)).toHaveText([b, a, P.create(id.toUpperCase())])
     await box.fill(`FRANKFURT-${id.toUpperCase()}`)
     await expect(options(page)).toHaveText([a])
     await box.fill(`Nowhere-${id}`)
