@@ -13,9 +13,10 @@ import {
 // Every test loads its own page and only reads from the core, so they can share it in parallel.
 test.describe.configure({ mode: 'parallel' })
 
-/** Every nav entry plus a 300-character unknown path; a new nav entry joins the matrix automatically. */
+/** Every nav entry, the sub-pages below, and a 300-character unknown path; a new nav entry joins automatically. */
 const routes = [
   ...nav.map(({ to, label }) => ({ path: to, heading: label })),
+  { path: '/servers/new', heading: strings.servers.new },
   { path: `/${'a'.repeat(299)}`, heading: strings.notFound.title },
 ]
 const WIDTHS = [320, 360, 390, 768, 1024, 1440]
