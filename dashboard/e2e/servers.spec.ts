@@ -169,12 +169,16 @@ test.describe('desktop', () => {
     const os = picker(page, S.os)
     await expect(os).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('listbox')).toBeVisible()
+    // The popup, not its list: the list is empty while no OS entry exists yet.
+    const osPopup = page.getByRole('dialog', { name: S.os })
+    await expect(osPopup).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('listbox')).toBeHidden()
+    await expect(osPopup).toBeHidden()
     await expect(os).toBeFocused()
     await expect(os).toContainText(P.choose)
 
+    // The Price section sits between OS and Labels.
+    await main(page).getByRole('button', { name: strings.price.addOriginal }).focus()
     await page.keyboard.press('Tab')
     const labels = picker(page, S.labels)
     await expect(labels).toBeFocused()

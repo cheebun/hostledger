@@ -1,3 +1,4 @@
+import type { AmountError, Term } from '@/lib/money'
 import type { Accent, Mode } from '@/stores/preferences'
 
 /** Every user-visible string in the shell. */
@@ -64,12 +65,48 @@ export const strings = {
   },
   servers: {
     new: 'New server',
-    sections: { server: 'Server', labels: 'Labels' },
+    sections: { server: 'Server', price: 'Price', labels: 'Labels' },
     hostname: 'Hostname',
     provider: 'Provider',
     location: 'Location',
     os: 'OS',
     labels: 'Labels',
+  },
+  price: {
+    amount: 'Price',
+    currency: 'Currency',
+    term: 'Term',
+    original: 'Original price',
+    originalAmount: 'Original amount',
+    originalCurrency: 'Original currency',
+    originalTerm: 'Original term',
+    choose: 'Choose…',
+    terms: {
+      monthly: 'Monthly',
+      quarterly: 'Quarterly',
+      semiannual: 'Every 6 months',
+      annual: 'Yearly',
+      biennial: 'Every 2 years',
+      triennial: 'Every 3 years',
+      one_time: 'One-time',
+    } satisfies Record<Term, string>,
+    amountErrors: {
+      required: 'Enter an amount.',
+      negative: 'The amount cannot be negative.',
+      decimals: 'Use at most two decimal places.',
+      format: 'Use digits and a dot for decimals, like 1,234.56.',
+      tooLarge: 'The amount is too large.',
+    } satisfies Record<AmountError, string>,
+    currenciesFailed: 'Could not load the currency list.',
+    autoRenew: 'Auto-renew',
+    addOriginal: 'Add original price',
+    removeOriginal: 'Remove original price',
+    originalHint: 'The price before the discount, to show what the deal saves.',
+    allOrNone: 'Fill in the original price, currency and term, or remove the original price.',
+    off: (percent: number) => `${percent} % off`,
+    more: (percent: number) => `${percent} % more`,
+    saves: (money: string, yearly: boolean) => `saves ${money} ${yearly ? 'a year' : 'once'}`,
+    costsMore: (money: string, yearly: boolean) => `costs ${money} more ${yearly ? 'a year' : 'once'}`,
   },
   rates: {
     title: 'Exchange rates',
