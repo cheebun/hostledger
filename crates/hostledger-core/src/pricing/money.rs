@@ -1,6 +1,7 @@
 //! Integer money: amounts are `i64` cents, intermediates `i128`, one rounding at the end.
 
-use super::Term;
+use super::convert::{Rates, factor};
+use super::{Price, Term};
 
 /// `n / d` rounded half away from zero, so negative amounts round like positive ones.
 /// `None` when `d` is 0.
@@ -34,6 +35,19 @@ pub fn annualize(price_cents: i64, term: Term) -> Option<(i64, i64)> {
     Some((
         cents(div_round(price, months))?,
         cents(div_round(price * 12, months))?,
+    ))
+}
+
+/// `(monthly, yearly)` cents of `price` in `to`, each converted and rounded once;
+/// `None` for `one_time` or a missing rate.
+pub fn annualize_in(price: &Price, to: &str, rates: &Rates) -> Option<(i64, i64)> {
+    let months = i128::from(price.term.months()?);
+    let (num, den) = factor(&price.currency, to, rates)?;
+    let p = i128::from(price.price_cents);
+    let div = product(&[months, den])?;
+    Some((
+        cents(div_round(product(&[p, num])?, div))?,
+        cents(div_round(product(&[p, 12, num])?, div))?,
     ))
 }
 
@@ -83,6 +97,33 @@ mod tests {
         for (term, want) in expected {
             assert_eq!(annualize(1000, term), want, "{term}");
         }
+    }
+
+    #[test]
+    fn annualizes_into_another_currency_with_one_rounding() {
+        use super::super::convert::tests::rates;
+        let r = rates();
+        let price = |cents, currency: &str, term| Price {
+            price_cents: cents,
+            currency: currency.to_owned(),
+            term,
+            next_due_date: None,
+            due_day: None,
+            auto_renew: false,
+        };
+        // 9.20 EUR a month = 10.00 USD a month.
+        let eur = price(920, "EUR", Term::Monthly);
+        assert_eq!(annualize_in(&eur, "USD", &r), Some((1000, 12_000)));
+        // 10.00 EUR a year: 1000 / 0.92 = 1086.96 → 1087 a year, 90.58 → 91 a month
+        // (annualizing first would give 83 EUR → 90.22 → 90).
+        let yearly = price(1000, "EUR", Term::Annual);
+        assert_eq!(annualize_in(&yearly, "USD", &r), Some((91, 1087)));
+        // Same currency needs no rate and matches `annualize`.
+        let chf = price(1000, "CHF", Term::Quarterly);
+        assert_eq!(annualize_in(&chf, "CHF", &Rates::new()), Some((333, 4000)));
+        assert_eq!(annualize_in(&chf, "USD", &r), None, "missing rate");
+        let once = price(1000, "USD", Term::OneTime);
+        assert_eq!(annualize_in(&once, "USD", &r), None, "one_time");
     }
 
     #[test]

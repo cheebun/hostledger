@@ -41,7 +41,7 @@ drag-resize, short-hostnames toggle) and the stat row with `GET /api/servers/sta
 ### Phase 1: Core
 - [x] Task 1: migration `0005_servers` + `servers::model` validation (incl. Flash ⇒ Promo, IP canonical form, initial price refused on create) + pricing error keys renamed to API names (M)
 - [x] Task 2: `attach` (labels / IPs) + `servers::repo` (transactional create / update / delete, batch list) + usage and due registrations (M)
-- [ ] Task 3: `/api/servers` handlers with computed money, list params, auth / CSRF (M)
+- [x] Task 3: `/api/servers` handlers with computed money, list params, auth / CSRF (M)
 
 ### Checkpoint A
 - [ ] `make test && make lint` green; curl walk-through (create, flash ⇒ promo, 422 fields, list, edit, 409 catalog guard, delete) in the PR

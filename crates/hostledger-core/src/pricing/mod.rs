@@ -22,7 +22,7 @@ use time::Date;
 pub use convert::{Rates, convert};
 pub use dates::add_months_clamped;
 pub use discount::{Discount, Savings, discount, initial_change};
-pub use money::annualize;
+pub use money::{annualize, annualize_in};
 pub use term::Term;
 
 /// 10 000 000 000.00: far above any real price, low enough that no conversion overflows.
