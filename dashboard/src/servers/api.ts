@@ -1,5 +1,6 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
-import { apiFetch } from '@/api/client'
+import { notFound } from '@tanstack/react-router'
+import { ApiError, apiFetch } from '@/api/client'
 import { CATALOGS_KEY } from '@/catalogs/api'
 import type { Term } from '@/lib/money'
 import { z } from '@/lib/zod'
@@ -58,6 +59,18 @@ export const serverQuery = (id: number) =>
     queryFn: ({ signal }) => apiFetch(`/api/servers/${id}`, Server, { signal }),
   })
 
+/** Route loader for an `$id` param: the server, or the not-found page for a malformed or unknown id. */
+export async function loadServer(queryClient: QueryClient, param: string): Promise<Server> {
+  const id = Number(param)
+  if (!/^\d+$/.test(param) || !Number.isSafeInteger(id)) throw notFound()
+  try {
+    return await queryClient.fetchQuery(serverQuery(id))
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) throw notFound()
+    throw e
+  }
+}
+
 export const createServer = (body: ServerRequest) =>
   apiFetch('/api/servers', Server, { method: 'POST', json: body })
 
@@ -67,9 +80,15 @@ export const updateServer = (id: number, body: ServerRequest) =>
 export const deleteServer = (id: number) => apiFetch(`/api/servers/${id}`, z.undefined(), { method: 'DELETE' })
 
 /** After a write: refresh the servers and the catalog `used` counts. A deleted server's query is dropped, not
- * refetched into a 404. */
+ * refetched into a 404, and it leaves the cached list at once, so the list never shows it while refetching. */
 export async function onServersChanged(queryClient: QueryClient, deletedId?: number): Promise<void> {
-  if (deletedId !== undefined) queryClient.removeQueries({ queryKey: serverQuery(deletedId).queryKey })
+  if (deletedId !== undefined) {
+    queryClient.removeQueries({ queryKey: serverQuery(deletedId).queryKey })
+    queryClient.setQueryData(serversQuery.queryKey, (old) => {
+      const items = old?.items.filter((s) => s.id !== deletedId)
+      return old && items && { items, total: old.total - (old.items.length - items.length) }
+    })
+  }
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: SERVERS_KEY }),
     queryClient.invalidateQueries({ queryKey: CATALOGS_KEY }),

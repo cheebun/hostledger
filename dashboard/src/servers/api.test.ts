@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
+import { isNotFound } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
 import { CATALOGS_KEY } from '@/catalogs/api'
@@ -6,6 +7,7 @@ import {
   SERVERS_KEY,
   createServer,
   deleteServer,
+  loadServer,
   onServersChanged,
   serverQuery,
   serversQuery,
@@ -80,5 +82,33 @@ describe('onServersChanged', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: CATALOGS_KEY })
     expect(qc.getQueryData(serverQuery(7).queryKey)).toBeUndefined()
     expect(qc.getQueryData(serverQuery(8).queryKey)).toEqual({ id: 8 })
+  })
+
+  it('drops a deleted server from the cached list, so the list never shows it again', async () => {
+    const qc = new QueryClient()
+    qc.setQueryData(serversQuery.queryKey, { items: [{ id: 7 }, { id: 8 }], total: 2 } as never)
+    vi.spyOn(qc, 'invalidateQueries').mockResolvedValue()
+    await onServersChanged(qc, 7)
+    expect(qc.getQueryData(serversQuery.queryKey)).toEqual({ items: [{ id: 8 }], total: 1 })
+  })
+})
+
+describe('loadServer', () => {
+  const server = { ...JSON.parse(JSON.stringify(body)), id: 7 }
+
+  it('throws not-found for an id that is not a positive whole number, without a request', async () => {
+    const fetch = stub(json(200, server))
+    for (const param of ['abc', '1.5', '-1', '', '99999999999999999999']) {
+      const err = await loadServer(new QueryClient(), param).catch((e: unknown) => e)
+      expect(isNotFound(err), param).toBe(true)
+    }
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('throws not-found on a 404 and passes other failures through', async () => {
+    stub(json(404, { error: 'not found' }))
+    expect(isNotFound(await loadServer(new QueryClient(), '9').catch((e: unknown) => e))).toBe(true)
+    stub(json(500, { error: 'internal error' }))
+    await expect(loadServer(new QueryClient(), '9')).rejects.toMatchObject({ status: 500 })
   })
 })

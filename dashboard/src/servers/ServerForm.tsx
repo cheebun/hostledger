@@ -78,8 +78,7 @@ export function ServerForm({ server }: { server?: Server }) {
     setValues((v) => ({ ...v, ...patch }))
     setErrors((e) => clearErrors(e, Object.keys(patch)))
   }
-  // shortcut: `href` while `/servers/$id` has no route of its own; switch to `to` + `params` when the detail page lands.
-  const toDetail = (id: number) => navigate({ href: `/servers/${id}` })
+  const toDetail = (id: number) => navigate({ to: '/servers/$id', params: { id: String(id) } })
 
   function show(found: FormErrors) {
     const unplaced = Object.entries(found).filter(([key]) => !PLACED.test(key))
