@@ -4,6 +4,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { CircleAlertIcon } from 'lucide-react'
 import { ApiError } from '@/api/client'
 import { CATALOGS_KEY, createEntry, deleteEntry, listQuery, renameEntry } from '@/catalogs/api'
+import { takenName } from '@/catalogs/names'
 import { InUse, type CatalogEntry } from '@/catalogs/schemas'
 import { NotFound } from '@/components/layout/NotFound'
 import {
@@ -34,6 +35,9 @@ export const Route = createFileRoute('/_app/catalogs/$kind')({
 // 44 px touch targets at every width; the coss Input sizes its inner <input>.
 const INPUT_CLASS = '*:data-[slot=input]:h-11 *:data-[slot=input]:leading-11'
 const BUTTON_CLASS = 'h-11 sm:h-11'
+
+/** `fields.name` of a rename onto another entry's name. */
+const TAKEN = 'already exists'
 
 /** The field error of a failed name mutation: the server's `fields.name`, else its message. */
 const nameError = (e: unknown) =>
@@ -77,7 +81,7 @@ function CatalogPage({ kind, title }: { kind: CatalogKind; title: string }) {
           void invalidate()
         }}
       />
-      <p role="status" className="min-h-5 text-muted-foreground text-sm">
+      <p role="status" className="text-muted-foreground text-sm empty:sr-only">
         {status}
       </p>
       {list.isPending ? (
@@ -269,6 +273,7 @@ function RenameForm({
   /** Called with the renamed entry after a save, or nothing when cancelled. */
   onDone: (renamed?: CatalogEntry) => void
 }) {
+  const queryClient = useQueryClient()
   const [name, setName] = useState(entry.name)
   const rename = useMutation({
     mutationFn: (value: string) => renameEntry(kind, entry.id, value),
@@ -280,6 +285,12 @@ function RenameForm({
     if (name === entry.name) onDone()
     else rename.mutate(name)
   }
+
+  // The server says only "already exists"; name the entry like the add form does.
+  const renameError = (e: unknown) =>
+    e instanceof ApiError && e.fields?.name === TAKEN
+      ? strings.catalogs.exists(takenName(queryClient.getQueryData(listQuery(kind).queryKey), name, entry.id))
+      : nameError(e)
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Escape') {
@@ -303,7 +314,7 @@ function RenameForm({
           autoComplete="off"
           className={INPUT_CLASS}
         />
-        {rename.isError && <FieldError match>{nameError(rename.error)}</FieldError>}
+        {rename.isError && <FieldError match>{renameError(rename.error)}</FieldError>}
       </Field>
       <div className="flex gap-2">
         <Button type="submit" className={BUTTON_CLASS} loading={rename.isPending}>

@@ -139,6 +139,7 @@ moved to `servers` (owner decision 2026-12-15). Navigation: an entry is active o
 ## Checkpoint B
 - [ ] ego-browser QA subagent at desktop and phone width; owner looks
   - QA passed 2026-12-15 (ego-browser, 1440/390/320, light+dark); 3 minor findings fixed; `enabled` added to `GET /api/rates`
+- [ ] Owner browser check 2026-12-17: scheduler wall-clock fix, empty status lines, rename message
 
 ---
 

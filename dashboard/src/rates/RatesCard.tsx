@@ -56,7 +56,7 @@ export function RatesCard() {
           {R.refresh}
         </Button>
       </div>
-      <p role="status" className="min-h-5 text-muted-foreground text-sm">
+      <p role="status" className="text-muted-foreground text-sm empty:sr-only">
         {refresh.isError ? refreshError(refresh.error) : rates.data?.enabled === false ? R.disabled : status}
       </p>
       {rates.isPending ? (
