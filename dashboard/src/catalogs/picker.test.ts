@@ -15,8 +15,9 @@ describe('pickerItems', () => {
   })
 
   it('filters by case-insensitive substring of the trimmed query, keeping the order', () => {
-    expect(names(pickerItems(entries, 'hetz'))).toEqual(['Hetzner', 'Hetzner Cloud'])
-    expect(names(pickerItems(entries, '  CLOUD '))).toEqual(['OVHcloud', 'Hetzner Cloud'])
+    const found = (q: string) => names(pickerItems(entries, q).filter((i) => !isCreate(i)))
+    expect(found('hetz')).toEqual(['Hetzner', 'Hetzner Cloud'])
+    expect(found('  CLOUD ')).toEqual(['OVHcloud', 'Hetzner Cloud'])
   })
 
   it('offers only the create option, with the trimmed typed name, when nothing matches', () => {
@@ -25,8 +26,14 @@ describe('pickerItems', () => {
     expect(isCreate(items[0])).toBe(true)
   })
 
-  it('offers no create option while anything matches, including an exact match in another case', () => {
-    expect(pickerItems(entries, 'HETZNER').some(isCreate)).toBe(false)
+  it('lists partial matches with the create option last when no name equals the query', () => {
+    expect(names(pickerItems(entries, 'OVH'))).toEqual(['OVHcloud', '+OVH'])
+    expect(names(pickerItems(entries, ' hetz '))).toEqual(['Hetzner', 'Hetzner Cloud', '+hetz'])
+  })
+
+  it('offers no create option when an entry has the trimmed name in any case', () => {
+    expect(names(pickerItems(entries, 'ovhcloud'))).toEqual(['OVHcloud'])
+    expect(names(pickerItems(entries, '  HETZNER '))).toEqual(['Hetzner', 'Hetzner Cloud'])
   })
 
   it('offers the create option on an empty catalog', () => {
