@@ -20,7 +20,8 @@ import { strings } from '@/strings'
 
 const P = strings.picker
 
-export type CatalogPickerProps = { kind: CatalogKind; label: string } & (
+/** `error`: a message shown under the picker; the button is marked invalid and described by it. */
+export type CatalogPickerProps = { kind: CatalogKind; label: string; error?: string } & (
   | { multiple?: false; value: CatalogRef | null; onChange: (value: CatalogRef | null) => void }
   | { multiple: true; value: CatalogRef[]; onChange: (value: CatalogRef[]) => void }
 )
@@ -36,7 +37,8 @@ const useDesktop = () => useSyncExternalStore(subscribe, () => window.matchMedia
 
 // 44 px targets at every width (the coss defaults are 28–36 px).
 const INPUT_CLASS = '*:data-[slot=combobox-input]:h-11 *:data-[slot=combobox-input]:leading-11'
-const TRIGGER_CLASS = 'h-auto min-h-11 w-full justify-between whitespace-normal text-start sm:h-auto sm:min-h-11'
+const TRIGGER_CLASS =
+  'h-auto min-h-11 w-full justify-between whitespace-normal text-start aria-invalid:border-destructive/36 sm:h-auto sm:min-h-11'
 const ITEM_CLASS = 'min-h-11 sm:min-h-11'
 
 // The create option's id (-1) never equals an entry's.
@@ -50,7 +52,7 @@ const ref = ({ id, name }: CatalogRef): CatalogRef => ({ id, name })
  * because Base UI hides the rest of the page from assistive tech while a popup of an outside input is open.
  */
 export function CatalogPicker(props: CatalogPickerProps) {
-  const { kind, label, multiple = false } = props
+  const { kind, label, error, multiple = false } = props
   const desktop = useDesktop()
   const queryClient = useQueryClient()
   const list = useQuery(listQuery(kind))
@@ -60,6 +62,7 @@ export function CatalogPicker(props: CatalogPickerProps) {
   const labelId = useId()
   const controlId = useId()
   const valueId = useId()
+  const errorId = useId()
 
   const selected: CatalogRef[] = props.multiple ? props.value : props.value ? [props.value] : []
   // Read when a create finishes, so a choice made while it ran is kept.
@@ -145,6 +148,8 @@ export function CatalogPicker(props: CatalogPickerProps) {
   const triggerProps = {
     id: controlId,
     'aria-labelledby': `${labelId} ${valueId}`,
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': error ? errorId : undefined,
     render: <Button variant="outline" className={TRIGGER_CLASS} />,
   }
   const search = <ComboboxInput showTrigger={false} aria-label={P.search(label)} className={INPUT_CLASS} />
@@ -158,7 +163,9 @@ export function CatalogPicker(props: CatalogPickerProps) {
         ? root(
             <>
               <ComboboxTrigger {...triggerProps}>{summary}</ComboboxTrigger>
-              <ComboboxPopup aria-label={label}>
+              {/* As wide as the button: sized by its options, a long one made WebKit's popup width oscillate
+                  (ResizeObserver loop) once the picker sat in a narrower column. Options wrap instead. */}
+              <ComboboxPopup aria-label={label} className="w-(--anchor-width)">
                 <div className="p-2 pb-1">{search}</div>
                 {options}
               </ComboboxPopup>
@@ -187,6 +194,11 @@ export function CatalogPicker(props: CatalogPickerProps) {
             </Sheet>,
             true,
           )}
+      {error && (
+        <p id={errorId} className="text-destructive-foreground text-xs">
+          {error}
+        </p>
+      )}
       <p role="status" className="text-muted-foreground text-sm empty:sr-only">
         {status}
       </p>

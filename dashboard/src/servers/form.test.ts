@@ -6,6 +6,7 @@ import {
   defaultValues,
   formErrors,
   fromMb,
+  newDisk,
   parseCount,
   parseSize,
   toForm,
@@ -187,6 +188,18 @@ describe('sizes', () => {
       const { value, unit } = fromMb(mb)
       expect(parseSize(value, unit), `${mb} MB`).toEqual({ ok: true, mb })
     }
+  })
+})
+
+describe('newDisk', () => {
+  it("starts in GB on SSD, then repeats the last row's unit and media", () => {
+    expect(newDisk([])).toEqual({ size: '', unit: 'GB', media: 'ssd' })
+    expect(
+      newDisk([
+        { size: '1', unit: 'GB', media: 'ssd' },
+        { size: '2', unit: 'TB', media: 'hdd' },
+      ]),
+    ).toEqual({ size: '', unit: 'TB', media: 'hdd' })
   })
 })
 
