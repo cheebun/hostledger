@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0](https://github.com/cheebun/hostledger/compare/dashboard-v0.3.0...dashboard-v0.4.0) (2026-12-17)
+
+
+### Features
+
+* **dashboard:** Catalogs navigation group and catalog pages ([2aaf851](https://github.com/cheebun/hostledger/commit/2aaf85149ac866cdac123dbbfa6132cd14e5f0ec))
+* **dashboard:** exchange-rates card in Settings; nav highlights sub-pages ([3ce35d8](https://github.com/cheebun/hostledger/commit/3ce35d8b35b417c36c7a5fdc1e66868217b07677))
+
+
+### Bug Fixes
+
+* **dashboard:** Checkpoint B findings; rates card shows disabled state on load ([3326888](https://github.com/cheebun/hostledger/commit/332688802a88820bbe1d9e94304751de9a71cbf6))
+* **dashboard:** no blank gap for empty status lines; rename collision names the entry ([a75935d](https://github.com/cheebun/hostledger/commit/a75935d34d27958590c3f1299556ab280d43fc56))
+
 ## [0.3.0](https://github.com/cheebun/hostledger/compare/dashboard-v0.2.0...dashboard-v0.3.0) (2026-12-14)
 
 

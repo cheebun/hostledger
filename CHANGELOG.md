@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.4.0](https://github.com/cheebun/hostledger/compare/core-v0.3.0...core-v0.4.0) (2026-12-17)
+
+
+### Features
+
+* **catalogs:** providers, locations, OS and labels API ([e2bbb13](https://github.com/cheebun/hostledger/commit/e2bbb1389793f8ef2def82705307b9b73bb6c4d8))
+* **pricing:** exchange rates stored in the database, refreshed daily; due-date sweep schedule ([489bbd1](https://github.com/cheebun/hostledger/commit/489bbd1c9a555beeb3d3ea6494caec44d02cb562))
+* **pricing:** GET /api/rates reports whether fetching is enabled ([5a21041](https://github.com/cheebun/hostledger/commit/5a2104174b2cc9cefddd49fa9e1e12344b45848e))
+* **pricing:** integer money library, annualizing, conversion, discount and due-date sweep ([95dd588](https://github.com/cheebun/hostledger/commit/95dd588f90d1efe448d276d3591735e30aaa1084))
+
+
+### Bug Fixes
+
+* **pricing:** keep the billing day across due-date rolls; discount for one-time deals ([c95f202](https://github.com/cheebun/hostledger/commit/c95f202f8e7095cb0f363d994c3a5e55343cab53))
+* **pricing:** retry a failed rate fetch after one hour ([d3c19b4](https://github.com/cheebun/hostledger/commit/d3c19b48a6cb130dbacbffa30ff428873c064c6e))
+* **pricing:** scheduler follows the wall clock so sleep or suspend can't delay daily runs ([f925845](https://github.com/cheebun/hostledger/commit/f925845a1943e8d58eec8a9513d40df11e5b7a1c))
+
 ## [0.3.0](https://github.com/cheebun/hostledger/compare/core-v0.2.0...core-v0.3.0) (2026-12-14)
 
 
