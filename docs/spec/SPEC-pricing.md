@@ -54,12 +54,11 @@ column list and binds, so every service repository uses the same SQL fragment.
   to `per_usd_e10` exactly, rounded half up once. Any violation rejects the whole response without touching the
   table. On success every rate (and USD) is upserted in one transaction; currencies missing from the response keep
   their rows.
-- Schedule: at startup when the stored rates are older than 24 h (or never fetched), then 24 h after the later of the
-  last success and the last failure. Checked every 5 minutes against the wall clock, so a sleeping or suspended host
-  catches up within 5 minutes of waking. 10 s timeout,
-  3 tries with about 1 s and 3 s between them (server errors, `429` and network errors only). Failure keeps the
-  stored rates and records `last_error`. One fetch at a time per process; several replicas fetching the same day
-  only rewrite identical rows.
+- Schedule: at startup when the stored rates are older than 24 h (or never fetched), then 24 h after the last success.
+  A failure keeps the stored rates, records the error, and is retried after 1 h. Checked every 5 minutes against the
+  wall clock, so a sleeping or suspended host catches up within 5 minutes of waking. 10 s timeout, 3 tries with about
+  1 s and 3 s between them (server errors, `429` and network errors only). One fetch at a time per process; several
+  replicas fetching the same day only rewrite identical rows.
 - `POST /api/rates/refresh` (session + CSRF, or Bearer) answers `202` and fetches in the background; at most once
   per minute per process (`429` + `Retry-After` otherwise); `409 {"error":"rate fetching is disabled"}` when the
   URL is empty.

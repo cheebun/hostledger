@@ -1,8 +1,8 @@
 //! Background jobs started by `serve` after migrations: the exchange-rate fetch (at startup when
-//! the stored rates are older than a day, then daily) and the due-date sweep (at startup, then
-//! daily at 00:10 UTC). Both wake every [`TICK`] and decide from the wall clock, because the
-//! monotonic clock behind tokio timers stops while the host sleeps or is suspended. Neither blocks
-//! startup or `/healthz`; [`Scheduler::stop`] ends both.
+//! the stored rates are older than a day, then daily; a failure is retried after an hour) and the
+//! due-date sweep (at startup, then daily at 00:10 UTC). Both wake every [`TICK`] and decide from
+//! the wall clock, because the monotonic clock behind tokio timers stops while the host sleeps or
+//! is suspended. Neither blocks startup or `/healthz`; [`Scheduler::stop`] ends both.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -20,6 +20,8 @@ use crate::http::AppState;
 /// How often the jobs check the wall clock; a host that slept catches up within this long.
 const TICK: Duration = Duration::from_secs(5 * 60);
 const DAY_SECS: i64 = 24 * 3600;
+/// How long a failed fetch waits before the next try.
+const RETRY_SECS: i64 = 3600;
 
 pub struct Scheduler {
     tasks: Vec<JoinHandle<()>>,
@@ -57,12 +59,13 @@ fn ticker() -> Interval {
     tick
 }
 
-/// Whether a fetch is due at `now` (unix seconds): never attempted, or the later of the last
-/// success and the last failure is at least a day old.
+/// Whether a fetch is due at `now` (unix seconds): the rates are stale (never fetched, or the last
+/// success is at least a day old) and no attempt failed within the last hour.
 pub fn rates_due(fetched_at: Option<i64>, last_error_at: Option<i64>, now: i64) -> bool {
-    fetched_at
-        .max(last_error_at)
-        .is_none_or(|t| now.saturating_sub(t) >= DAY_SECS)
+    let stale = fetched_at.is_none_or(|t| now.saturating_sub(t) >= DAY_SECS);
+    let backing_off = last_error_at
+        .is_some_and(|e| fetched_at.is_none_or(|t| e >= t) && now.saturating_sub(e) < RETRY_SECS);
+    stale && !backing_off
 }
 
 async fn rates_loop(db: Db, fetcher: Arc<Fetcher>) {
@@ -131,12 +134,25 @@ mod tests {
             "3-day gap (host slept)"
         );
         assert!(!rates_due(Some(now - 3600), None, now));
-        // A failed attempt defers the retry a day, like a fetch.
+        // A failed attempt defers the retry an hour, not a day.
         assert!(!rates_due(Some(now - 3 * D), Some(now - 600), now));
-        assert!(!rates_due(None, Some(now - 600), now));
         assert!(rates_due(Some(now - 3 * D), Some(now - D), now));
         // A time ahead of this clock (skew between replicas) is not due until a day after it.
         assert!(!rates_due(Some(now + 60), None, now));
+    }
+
+    #[test]
+    fn failed_fetch_is_retried_after_an_hour() {
+        let now = 1_800_000_000;
+        let stale = Some(now - 2 * D);
+        assert!(!rates_due(stale, Some(now - 59 * 60), now), "59 min ago");
+        assert!(rates_due(stale, Some(now - 60 * 60), now), "60 min ago");
+        // An error older than the last success no longer matters: the 24 h rule applies.
+        assert!(!rates_due(Some(now - 600), Some(now - 2 * D), now));
+        assert!(rates_due(Some(now - D), Some(now - D - 60), now));
+        // Never fetched and a recent failure: wait out the hour.
+        assert!(!rates_due(None, Some(now - 600), now));
+        assert!(rates_due(None, Some(now - 3600), now));
     }
 
     #[test]
