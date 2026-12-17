@@ -111,8 +111,8 @@ used, all or none), `DiscountBadge`; `src/lib/money.ts`: `formatMoney` (Intl, en
 `12.5` / `12,50`, tested). Mounted in the `/servers/new` Price section.
 
 **Acceptance criteria:**
-- [ ] vitest: `formatMoney`, amount parsing edges, original-price all-or-none
-- [ ] e2e: auto-renew hides for `one_time`; original price expands and validates all-or-none
+- [x] vitest: `formatMoney`, amount parsing edges, original-price all-or-none
+- [x] e2e: auto-renew hides for `one_time`; original price expands and validates all-or-none
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 4
