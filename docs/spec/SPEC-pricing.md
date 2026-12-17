@@ -1,6 +1,6 @@
 # Spec: pricing — V1
 
-Status: approved 2026-12-15
+Status: implemented 2026-12-17; approved 2026-12-15
 Module: `pricing` ([capability map](capability-map.md)); builds on [SPEC-foundation](SPEC-foundation.md).
 Requirements 5 (original price), 6 (initial price), 13 (auto-renew) and 14 (stored exchange rates) in the
 [intent](../intent/hostledger.md).

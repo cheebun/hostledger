@@ -1,6 +1,6 @@
 # Spec: catalogs — V1
 
-Status: approved 2026-12-15
+Status: implemented 2026-12-17; approved 2026-12-15
 Module: `catalogs` ([capability map](capability-map.md)); builds on [SPEC-auth](SPEC-auth.md) and
 [SPEC-frontend-shell](SPEC-frontend-shell.md). Requirement 14 in the [intent](../intent/hostledger.md).
 
