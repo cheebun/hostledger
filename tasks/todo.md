@@ -68,7 +68,7 @@ load per request). Wire into `src/http/mod.rs`.
 - [x] `201` / `200` / `204` / `404` / `422` per route; `POST` with flash and without promo → `201`, promo true
 - [x] Computed money with seeded rates: recurring, `one_time` (nulls), missing rate (nulls), discount and initial change
 - [x] Signed out `401`; Bearer allowed without CSRF; cookie write without CSRF `403`
-- [ ] Curl walk-through for Checkpoint A recorded
+- [x] Curl walk-through for Checkpoint A recorded
 
 **Verification:** `make test && make lint`; curl against `make run`
 **Dependencies:** Task 2
@@ -78,7 +78,7 @@ load per request). Wire into `src/http/mod.rs`.
 ---
 
 ## Checkpoint A
-- [ ] All green; curl walk-through recorded in the PR description
+- [x] All green; curl walk-through recorded in the PR description
 
 ---
 

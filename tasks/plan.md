@@ -44,7 +44,7 @@ drag-resize, short-hostnames toggle) and the stat row with `GET /api/servers/sta
 - [x] Task 3: `/api/servers` handlers with computed money, list params, auth / CSRF (M)
 
 ### Checkpoint A
-- [ ] `make test && make lint` green; curl walk-through (create, flash ⇒ promo, 422 fields, list, edit, 409 catalog guard, delete) in the PR
+- [x] `make test && make lint` green; curl walk-through (create, flash ⇒ promo, 422 fields, list, edit, 409 catalog guard, delete) in the PR
 
 ### Phase 2: Dashboard
 - [ ] Task 4: coss ui primitives (CSP-checked) + `CatalogPicker` on `/servers/new` (Server section) (M)
