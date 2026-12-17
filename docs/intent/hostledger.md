@@ -33,8 +33,9 @@ The owner, tracking a personal inventory of hosting services and comparing how m
      its `was_promo` flag maps to Promo.
    - Moving data between SQLite and PG in the new version uses JSON export/restore; no dedicated migration tool.
 4. **Flash** (flash sale): a checkbox right **after** Promo on every service type that has Promo.
-   - Flash is a kind of Promo: checking Flash checks Promo; unchecking Promo unchecks Flash.
-   - Backend enforces `flash -> promo`.
+   - Flash is a kind of Promo (changed 2026-12-17): checking Flash checks Promo and disables it while Flash is on;
+     to turn Promo off, uncheck Flash first.
+   - Backend enforces `flash -> promo` by storing Promo whenever Flash is set (no error).
 5. **Original price** (price before discount): amount + term + currency on every service type.
    - Converted to a common basis (exchange rate + annualized term) to show
      **discount ratio** (price / original) and **yearly savings**.
@@ -46,7 +47,7 @@ The owner, tracking a personal inventory of hosting services and comparing how m
    No content ever overflows the viewport horizontally; layouts adapt instead of shrinking or clipping.
 
 8. **Keep** (added 2026-12-08): servers have a Keep flag (you intend to renew; new servers default to on).
-   The servers page stat row shows Total · Active · **Keep** · Monthly · Yearly · Locations, where
+   The servers page stat row shows Total · Active · **Keep** · Monthly · Yearly (Locations dropped, changed 2026-12-17), where
    Keep = servers that are Active **and** marked Keep. Active − Keep is how many you plan to drop.
 
 9. **Labels, Notes, IPs in the form** (added 2026-12-08): the create and edit pages of every service type
