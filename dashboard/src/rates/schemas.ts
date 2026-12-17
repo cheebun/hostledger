@@ -15,3 +15,6 @@ export type Rates = z.infer<typeof Rates>
 
 /** `202` body of `POST /api/rates/refresh`. */
 export const RefreshStarted = z.object({ status: z.literal('started') })
+
+/** `GET /api/currencies`: ISO 4217 codes. */
+export const Currencies = z.array(z.string().regex(/^[A-Z]{3}$/))

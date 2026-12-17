@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { apiFetch } from '@/api/client'
-import { Rates, RefreshStarted } from './schemas'
+import { Currencies, Rates, RefreshStarted } from './schemas'
 
 export const ratesQuery = queryOptions({
   queryKey: ['rates'],
@@ -21,3 +21,9 @@ export async function refreshAndWait(before: Rates): Promise<Rates | undefined> 
   }
   return undefined
 }
+
+/** `GET /api/currencies`: the seven common codes first, then every other code with a stored rate. */
+export const currenciesQuery = queryOptions({
+  queryKey: ['currencies'],
+  queryFn: ({ signal }) => apiFetch('/api/currencies', Currencies, { signal }),
+})
