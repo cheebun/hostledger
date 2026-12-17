@@ -129,7 +129,7 @@ mutations), `src/servers/form.ts`: defaults (active, keep on), server → form v
 MB / GB / TB ↔ MB, IP check matching the core rules.
 
 **Acceptance criteria:**
-- [ ] vitest for each helper, incl. size round-trips, IPv6 canonical duplicates, create request without initial price
+- [x] vitest for each helper, incl. size round-trips, IPv6 canonical duplicates, create request without initial price
 
 **Verification:** typecheck, vitest
 **Dependencies:** Task 5
