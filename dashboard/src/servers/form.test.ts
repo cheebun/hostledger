@@ -3,6 +3,7 @@ import { strings } from '@/strings'
 import {
   applyFlash,
   checkIp,
+  clearErrors,
   defaultValues,
   formErrors,
   fromMb,
@@ -308,6 +309,7 @@ describe('toForm', () => {
         { id: 10, name: 'prod' },
       ],
       ips: ['203.0.113.4', '2001:db8::1'],
+      ip_text: '',
       notes: 'line one\nline two',
     })
   })
@@ -477,6 +479,24 @@ describe('toRequest', () => {
     })
   })
 
+  it('adds an IP typed but not yet added, in canonical form', () => {
+    const r = toRequest({ ...filled(), ips: ['203.0.113.4'], ip_text: ' 2001:DB8:0::1 ' }, 'create')
+    expect(r.ok && r.body.ips).toEqual(['203.0.113.4', '2001:db8::1'])
+    const blank = toRequest({ ...filled(), ips: ['203.0.113.4'], ip_text: '  ' }, 'create')
+    expect(blank.ok && blank.body.ips).toEqual(['203.0.113.4'])
+  })
+
+  it('refuses a typed IP that is malformed or already listed, under the IP input', () => {
+    expect(toRequest({ ...filled(), ip_text: '10.0.0.1/24' }, 'create')).toEqual({
+      ok: false,
+      errors: { ip_text: E.ip },
+    })
+    expect(toRequest({ ...filled(), ips: ['2001:db8::1'], ip_text: '2001:db8:0::1' }, 'create')).toEqual({
+      ok: false,
+      errors: { ip_text: E.ipDuplicate },
+    })
+  })
+
   it('ignores the initial amount on create even when it is invalid', () => {
     expect(toRequest({ ...filled(), initial: { amount: 'x', currency: 'EUR' } }, 'create').ok).toBe(true)
   })
@@ -493,6 +513,22 @@ describe('toRequest', () => {
       labels: [11, 10],
       ips: response.ips,
     })
+  })
+})
+
+describe('clearErrors', () => {
+  it('drops the errors of the changed fields and of their parts, and keeps the rest', () => {
+    const errors = {
+      hostname: 'required',
+      'price.amount': 'x',
+      'price.currency': 'y',
+      priceless: 'z',
+      ips: 'too many',
+      'ips.3': 'duplicate',
+      ip_text: 'bad',
+    }
+    expect(clearErrors(errors, ['price', 'ips'])).toEqual({ hostname: 'required', priceless: 'z', ip_text: 'bad' })
+    expect(clearErrors(errors, ['plan'])).toBe(errors)
   })
 })
 

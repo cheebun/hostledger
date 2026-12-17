@@ -461,6 +461,39 @@ test.describe('the server form', () => {
     })
   })
 
+  test('an IP typed but not added is checked on Save: invalid blocks it at the IP field, valid is saved', async ({
+    page,
+  }) => {
+    await page.goto('/servers')
+    const server = await seedServer(page, { ips: ['203.0.113.10'] })
+    await page.goto(`/servers/${server.id}/edit`)
+    const ip = field(page, S.ipInput)
+    await ip.fill('198.51.100.9/24')
+    await main(page).getByRole('button', { name: S.save }).click()
+    await expect(ip).toBeFocused()
+    await expect(ip).toHaveAttribute('aria-invalid', 'true')
+    await expect(ip).toHaveAccessibleDescription(S.errors.ip)
+    await expect(page).toHaveURL(new RegExp(`/servers/${server.id}/edit$`))
+
+    await ip.fill('198.51.100.9')
+    await expect(ip).not.toHaveAttribute('aria-invalid', 'true')
+    await main(page).getByRole('button', { name: S.save }).click()
+    await expect(page).toHaveURL(new RegExp(`/servers/${server.id}$`))
+    expect((await readServer(page, server.id)).ips).toEqual(['203.0.113.10', '198.51.100.9'])
+  })
+
+  test("a field's error goes when that field changes; the others stay", async ({ page }) => {
+    await openNew(page)
+    await amount(page).fill('12,50')
+    await field(page, S.cpuCores).fill('0')
+    await main(page).getByRole('button', { name: S.save }).click()
+    await expect(field(page, S.cpuCores)).toBeFocused()
+    await expect(amount(page)).toHaveAttribute('aria-invalid', 'true')
+    await amount(page).fill('12.50')
+    await expect(amount(page)).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(field(page, S.cpuCores)).toHaveAttribute('aria-invalid', 'true')
+  })
+
   test('Flash checks Promo and locks it until Flash is off', async ({ page }) => {
     await openNew(page)
     const [promo, flash] = [flag(page, S.promo), flag(page, S.flash)]

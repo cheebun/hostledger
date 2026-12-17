@@ -42,6 +42,8 @@ export type ServerFormValues = {
   owned_since: string
   labels: CatalogRef[]
   ips: string[]
+  /** The IP input's text, not added yet; Save adds it when it is valid. */
+  ip_text: string
   notes: string
 }
 
@@ -84,6 +86,7 @@ export function defaultValues(): ServerFormValues {
     owned_since: '',
     labels: [],
     ips: [],
+    ip_text: '',
     notes: '',
   }
 }
@@ -241,6 +244,7 @@ export function toForm(s: Server): ServerFormValues {
     owned_since: s.owned_since ?? '',
     labels: s.labels,
     ips: s.ips,
+    ip_text: '',
     notes: s.notes,
   }
 }
@@ -270,6 +274,8 @@ export function toRequest(
     return take(key, r.ok ? { ok: true, value: r.mb } : r)
   }
 
+  const typed = v.ip_text.trim() === '' ? null : checkIp(v.ip_text, v.ips)
+  if (typed && !typed.ok) errors.ip_text = typed.error
   const priceCents = cents('price.amount', v.price.amount, false)
   const originalCents = cents('original.amount', v.original.amount, true)
   const initial =
@@ -308,11 +314,17 @@ export function toRequest(
     show_public: v.show_public,
     owned_since: v.owned_since || null,
     labels: v.labels.map((l) => l.id),
-    ips: v.ips,
+    ips: typed?.ok ? [...v.ips, typed.ip] : v.ips,
     notes: v.notes,
   }
   if (Object.keys(errors).length > 0 || priceCents === null) return { ok: false, errors }
   return { ok: true, body: { ...body, price_cents: priceCents } }
+}
+
+/** `errors` without those of the changed fields (`price` drops `price.amount` too); the same object when none. */
+export function clearErrors(errors: FormErrors, fields: readonly string[]): FormErrors {
+  const stale = (key: string) => fields.some((f) => key === f || key.startsWith(`${f}.`))
+  return Object.keys(errors).some(stale) ? Object.fromEntries(Object.entries(errors).filter(([k]) => !stale(k))) : errors
 }
 
 // API field key → form path, where they differ (besides `disks.N.size_mb` → `disks.N.size`).

@@ -22,6 +22,7 @@ import { createServer, onServersChanged, serverQuery, updateServer, type ServerR
 import {
   applyFlash,
   checkIp,
+  clearErrors,
   defaultValues,
   formErrors,
   newDisk,
@@ -56,7 +57,7 @@ const UNIT_ITEMS = SIZE_UNITS.map((value) => ({ value, label: value }))
 
 /** Form paths that have a place in the form; a `422` key outside these goes into the alert. */
 const PLACED =
-  /^(hostname|plan|provider|location|os|virt|cpu_cores|cpu_model|ram|bandwidth|port_speed_mbps|network_type|disks(\.\d+\.(size|media))?|(price|original)\.(amount|currency|term)|initial\.(amount|currency)|next_due_date|owned_since|labels|ips(\.\d+)?|notes)$/
+  /^(hostname|plan|provider|location|os|virt|cpu_cores|cpu_model|ram|bandwidth|port_speed_mbps|network_type|disks(\.\d+\.(size|media))?|(price|original)\.(amount|currency|term)|initial\.(amount|currency)|next_due_date|owned_since|labels|ips(\.\d+)?|ip_text|notes)$/
 
 /**
  * The create (no `server`) and edit form, saved in one request. Sections in the spec's order, two columns from `lg`.
@@ -73,7 +74,10 @@ export function ServerForm({ server }: { server?: Server }) {
   const navigate = useNavigate()
   const router = useRouter()
   const canGoBack = useCanGoBack()
-  const set = (patch: Partial<ServerFormValues>) => setValues((v) => ({ ...v, ...patch }))
+  const set = (patch: Partial<ServerFormValues>) => {
+    setValues((v) => ({ ...v, ...patch }))
+    setErrors((e) => clearErrors(e, Object.keys(patch)))
+  }
   // shortcut: `href` while `/servers/$id` has no route of its own; switch to `to` + `params` when the detail page lands.
   const toDetail = (id: number) => navigate({ href: `/servers/${id}` })
 
@@ -104,6 +108,8 @@ export function ServerForm({ server }: { server?: Server }) {
     if (save.isPending) return
     const request = toRequest(values, mode)
     if (!request.ok) return show(request.errors)
+    // The typed IP becomes a chip, so a `422` on it (`ips.N`) finds its address.
+    if (values.ip_text.trim() !== '') set({ ips: request.body.ips, ip_text: '' })
     setErrors({})
     setFailure('')
     save.mutate(request.body)
@@ -264,7 +270,13 @@ export function ServerForm({ server }: { server?: Server }) {
           onChange={(labels) => set({ labels })}
           error={errors.labels}
         />
-        <Ips ips={values.ips} onChange={(ips) => set({ ips })} error={ipErrors.join(' ') || undefined} />
+        <Ips
+          ips={values.ips}
+          text={values.ip_text}
+          onChange={set}
+          onInvalid={(ip_text) => setErrors((e) => ({ ...e, ip_text }))}
+          error={[errors.ip_text, ...ipErrors].filter(Boolean).join(' ') || undefined}
+        />
         <Field invalid={errors.notes !== undefined} className="w-full min-w-0">
           <FieldLabel>{S.notes}</FieldLabel>
           <Textarea value={values.notes} onChange={(e) => set({ notes: e.target.value })} />
@@ -493,33 +505,37 @@ function Flag({
 }
 
 /** An input with Add (or Enter): each address is checked and canonicalised, then shown as a removable chip. */
-function Ips({ ips, onChange, error }: { ips: string[]; onChange: (ips: string[]) => void; error?: string }) {
-  const [text, setText] = useState('')
-  const [invalid, setInvalid] = useState('')
+function Ips({
+  ips,
+  text,
+  onChange,
+  onInvalid,
+  error,
+}: {
+  ips: string[]
+  text: string
+  onChange: (patch: Partial<Pick<ServerFormValues, 'ips' | 'ip_text'>>) => void
+  onInvalid: (message: string) => void
+  error?: string
+}) {
   const inputRef = useRef<HTMLInputElement>(null)
 
   function add() {
     const checked = checkIp(text, ips)
-    if (!checked.ok) return setInvalid(checked.error)
-    onChange([...ips, checked.ip])
-    setText('')
-    setInvalid('')
+    if (!checked.ok) return onInvalid(checked.error)
+    onChange({ ips: [...ips, checked.ip], ip_text: '' })
     inputRef.current?.focus()
   }
 
-  const message = invalid || error
   return (
     <div className="flex w-full min-w-0 flex-col gap-3">
-      <Field invalid={message !== undefined} className="w-full min-w-0">
+      <Field invalid={error !== undefined} className="w-full min-w-0">
         <FieldLabel>{S.ipInput}</FieldLabel>
         <div className="flex w-full gap-2">
           <Input
             ref={inputRef}
             value={text}
-            onChange={(e) => {
-              setText(e.target.value)
-              setInvalid('')
-            }}
+            onChange={(e) => onChange({ ip_text: e.target.value })}
             onKeyDown={(e) => {
               if (e.key !== 'Enter') return
               e.preventDefault()
@@ -534,7 +550,7 @@ function Ips({ ips, onChange, error }: { ips: string[]; onChange: (ips: string[]
             {S.addIp}
           </Button>
         </div>
-        <Message error={message} />
+        <Message error={error} />
       </Field>
       {ips.length > 0 && (
         <ul aria-label={S.ips} className="flex min-w-0 flex-wrap gap-2">
@@ -547,7 +563,7 @@ function Ips({ ips, onChange, error }: { ips: string[]; onChange: (ips: string[]
                 className="size-11 shrink-0 sm:size-11"
                 aria-label={S.removeIp(ip)}
                 onClick={() => {
-                  onChange(ips.filter((x) => x !== ip))
+                  onChange({ ips: ips.filter((x) => x !== ip) })
                   inputRef.current?.focus()
                 }}
               >
