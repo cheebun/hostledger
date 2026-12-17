@@ -1,148 +1,186 @@
-# Tasks: catalogs + pricing
+# Tasks: servers — Part 1
 
-Specs: [SPEC-catalogs](../docs/spec/SPEC-catalogs.md) · [SPEC-pricing](../docs/spec/SPEC-pricing.md) ·
-Plan: [tasks/plan.md](plan.md)
+Spec: [SPEC-servers](../docs/spec/SPEC-servers.md) · Plan: [tasks/plan.md](plan.md)
 
 Definition of done for every task: `make test && make lint` green (clippy `-D warnings`, fmt); for dashboard tasks
 also `pnpm --dir dashboard typecheck`, `test`, `build`, `e2e`. Tests written first for every behaviour. No
-`unwrap()`/`expect()` outside tests; no floats for money; no real network in any test; both migration dirs in
-lockstep; no commit mixes `crates/` and `dashboard/`.
+`unwrap()`/`expect()` outside tests; integer money and sizes only; both migration dirs in lockstep; PG code paths
+compile; no commit mixes `crates/` and `dashboard/`; no new dependency; strings in `src/strings.ts`.
 
 ---
 
-## Task 1: catalogs core
+## Task 1: migration + validation
 
-**Description:** Migration `0003_catalogs` (providers, locations, os, labels: `id`, `name`, `name_key` UNIQUE,
-`created_at`). `src/catalogs/`: kind parsing, name validation (trim, 1–64 chars, no control chars), repository,
-`usage` registry (static list, empty), handlers for `GET /api/catalogs`, `GET/POST /api/catalogs/{kind}`,
-`PATCH/DELETE /api/catalogs/{kind}/{id}`. Delete guard counts usage and deletes in one transaction.
-
-**Acceptance criteria:**
-- [x] Find-or-create is case-insensitive: `201` new, `200` existing; rename onto another entry's name → `422 fields.name`
-- [x] Delete of an entry referenced by a test table registered in `usage` → `409 {"error":"in use","used":n}`; otherwise `204`
-- [x] Unknown kind / id → `404`; signed out `401`; Bearer allowed; cookie write without CSRF `403`
-
-**Verification:** `make test && make lint`; PG variants compile.
-**Dependencies:** None
-**Files:** `migrations/{sqlite,postgres}/0003_catalogs.sql`, `src/catalogs/{mod,repo,handlers,usage}.rs`, `src/lib.rs`, `src/http/mod.rs`, `tests/catalogs.rs`
-**Scope:** M
-
----
-
-## Task 2: pricing library
-
-**Description:** Add `time` (0.3). `src/pricing/`: `Term` (7 values), `Price` / `OriginalPrice` / initial price with
-validation (all-or-none for original, `fields.*` names), the shared SQL column fragment + binds, `annualize`,
-`convert` (via USD, `i128`, half-up once), `discount` (ratio + yearly savings, incl. price above original),
-`initial_change`, `add_months_clamped`, `due::sweep(db, table, today)` with a static registry (empty) — roll
-auto-renew items by whole terms to the first date ≥ today, deactivate non-renewing past-due items, never touch
-`one_time` or empty dates.
+**Description:** Migration `0005_servers` in both dirs (`servers` with the pricing columns, required
+`provider_id` / `location_id` / `os_id`, flags with their defaults, `CHECK (flash = 0 OR promo = 1)` / PG
+`CHECK (NOT flash OR promo)`; `server_disks`, `server_labels`, `server_ips`; indexes per the spec).
+`src/servers/model.rs`: request types and validation into a `ServerInput` — hostname, plan, catalog ids required,
+virt / network type / media enums, CPU, sizes in MB, ≤ 32 disks, labels (≤ 64, deduped), IPs (≤ 256, `IpAddr`,
+canonical form, duplicate → `ips.N`), owned-since date, notes ≤ 10 000; Flash ⇒ Promo; `initial_*` refused on create,
+copied from the price; accepted on update. Rename the pricing library's error keys to `price_cents`,
+`original_price_cents`, `initial_price_cents`.
 
 **Acceptance criteria:**
-- [x] Table tests: every term, rounding edges, JPY, missing rate → `None`, mixed one-time vs recurring → no ratio
-- [x] Month clamping: Jan 31 → Feb 28/29 → Mar 31 on the billing day (`due_day`), also across separate sweeps;
-  Dec → Jan; leap and non-leap years
-- [x] Discount: both `one_time` compares the one-off amounts (one-time savings); mixed terms → none
-- [x] Sweep on a test table: multi-term roll, deactivation, one-time untouched, second run changes nothing
+- [ ] Unit tests for every rule in the spec's Validation section, incl. `2001:DB8:0::1` → `2001:db8::1` and its duplicate
+- [ ] `flash: true, promo: false` → valid, promo true; `initial_price_cents` on create → `fields.initial_price_cents`; create without → initial = price
+- [ ] Migrations apply on an empty SQLite DB and twice idempotently; a raw insert with flash = 1, promo = 0 fails the CHECK
+- [ ] Pricing tests updated for the renamed keys, nothing else in pricing changes
 
 **Verification:** `make test && make lint`
-**Dependencies:** Task 1 (shared files only)
-**Files:** `Cargo.toml`, `Cargo.lock`, `src/pricing/{mod,term,money,convert,discount,dates,due}.rs`, `src/lib.rs`, `tests/pricing_due.rs`
+**Dependencies:** None
+**Files:** `migrations/{sqlite,postgres}/0005_servers.sql`, `src/servers/{mod,model}.rs`, `src/pricing/mod.rs`, `src/lib.rs`
 **Scope:** M
 
 ---
 
-## Task 3: exchange rates
+## Task 2: storage
 
-**Description:** Add `reqwest` (0.13, rustls with the `ring` provider, JSON; no native-tls, no aws-lc). Migration
-`0004_rates` (`exchange_rates`, `exchange_rates_meta`). `HOSTLEDGER_RATES_URL` in `config.rs` (default Frankfurter;
-empty → never fetch). Fetcher: strict parse, 10 s timeout, 3 tries with backoff, one fetch at a time, keep last good
-rates and record `last_error`; at startup when older than 24 h, then every 24 h. Due sweep at startup and daily at
-00:10 UTC. `GET /api/currencies`, `GET /api/rates`, `POST /api/rates/refresh` (session + CSRF, once a minute).
+**Description:** `src/attach.rs`: a `LabelTable` / `IpTable` descriptor (compile-time table and owner-column names)
+with `replace_labels`, `replace_ips` (inside a caller's transaction) and batch `load_labels`, `load_ips` for a set of
+owner ids. `src/servers/repo.rs`: create, update (row + replace disks / labels / IPs), get, list
+(`status`, `limit`, `offset`, `total`; ordered by lower-case hostname, id; children batch-loaded), delete; unknown
+provider / location / OS / label ids → field errors before the insert. Register `servers` in `catalogs::usage`
+(provider, location, OS, `server_labels.label_id`) and `pricing::due::TABLES`.
 
 **Acceptance criteria:**
-- [x] Mock server: success stores rates and survives a restart; bad JSON / 500 / timeout keep old rates and record the error
-- [x] Refresh: `202`, then `429` + `Retry-After` within a minute; Bearer can read rates
-- [x] `cargo tree -i aws-lc-sys` empty; all 6 core-image CI jobs green (run 49486789372)
+- [ ] Round-trip of a server with every field; update replaces disks, labels, IPs exactly and keeps their order
+- [ ] A failing step (bad label id) leaves no server row on create and the old children on update
+- [ ] Delete cascades disks / labels / IPs; catalog `used` counts servers; deleting a used provider or label → `409`
+- [ ] Due sweep rolls an auto-renew server and deactivates a non-renewing one
+- [ ] List: paging, `total`, status filter; query count independent of page size
 
-**Verification:** `make test && make lint`; CI image jobs
+**Verification:** `make test && make lint`
+**Dependencies:** Task 1
+**Files:** `src/attach.rs`, `src/servers/repo.rs`, `src/catalogs/usage.rs`, `src/pricing/due.rs`, `src/lib.rs`, `tests/servers_repo.rs`
+**Scope:** M
+
+---
+
+## Task 3: HTTP API
+
+**Description:** `src/servers/handlers.rs`: `GET /api/servers` (params validated → `422`), `GET/PUT/DELETE
+/api/servers/{id}`, `POST /api/servers`. Response JSON per the spec incl. catalog `{id, name}` objects and computed
+`display_currency` (USD), `monthly_cents`, `yearly_cents`, `discount`, `initial_change_bp` from the stored rates (one
+load per request). Wire into `src/http/mod.rs`.
+
+**Acceptance criteria:**
+- [ ] `201` / `200` / `204` / `404` / `422` per route; `POST` with flash and without promo → `201`, promo true
+- [ ] Computed money with seeded rates: recurring, `one_time` (nulls), missing rate (nulls), discount and initial change
+- [ ] Signed out `401`; Bearer allowed without CSRF; cookie write without CSRF `403`
+- [ ] Curl walk-through for Checkpoint A recorded
+
+**Verification:** `make test && make lint`; curl against `make run`
 **Dependencies:** Task 2
-**Files:** `Cargo.toml`, `Cargo.lock`, `migrations/{sqlite,postgres}/0004_rates.sql`, `src/config.rs`, `src/pricing/{rates,scheduler}.rs`, `src/pricing/handlers.rs`, `src/main.rs`, `src/http/mod.rs`, `tests/rates.rs`
+**Files:** `src/servers/handlers.rs`, `src/servers/mod.rs`, `src/http/mod.rs`, `tests/servers_api.rs`
 **Scope:** M
 
 ---
 
 ## Checkpoint A
-- [x] All green; curl walk-through recorded in the PR description
+- [ ] All green; curl walk-through recorded in the PR description
 
 ---
 
-## Task 4: Catalogs navigation and pages
+## Task 4: primitives + CatalogPicker
 
-**Description:** `src/nav.ts` gains groups (main five + "Catalogs" with four entries); Sidebar and MobileNav render
-groups with counts from `GET /api/catalogs`; drawer scrolls. `/catalogs/$kind` route: add field (Enter adds),
-list with inline rename, delete with coss ui Alert Dialog, in-use count and disabled delete with a text reason.
-Schemas next to the page; strings in `src/strings.ts`.
+**Description:** Copy in coss ui Combobox, Select, Checkbox, Switch, Textarea (`shadcn` CLI via `pnpm dlx`; refuse
+any added package). Review each for `<style>` elements and inline `style=""` in markup. `src/components/catalog/
+CatalogPicker.tsx`: single and multi mode, case-insensitive filter, `Create "<typed>"` only when nothing matches
+(calls `POST /api/catalogs/{kind}` and selects the result), keyboard-operable, 44 px targets, full-height sheet below
+`md`. Replace the servers empty state with a "New server" link and add `/servers/new` showing the Server section
+(hostname + three pickers) without save.
 
 **Acceptance criteria:**
-- [x] The four pages join the matrix automatically (widths × modes × browsers, axe, touch targets) and pass
-- [x] e2e: add, rename, rename collision message, delete; counts update in the sidebar
-- [x] 320 px drawer: no overflow, scrolls, Sign out reachable; full e2e < 5 min (165 tests, 2.2 min locally)
+- [ ] vitest: filter and create-option logic
+- [ ] e2e on `/servers/new`: create-in-place selects the new entry; keyboard only works; phone sheet at 320 / 390 px on chromium and webkit; zero CSP violations
+- [ ] Matrix green with `/servers/new` added
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Checkpoint A
-**Files:** `dashboard/src/nav.ts`, `dashboard/src/components/layout/{Sidebar,MobileNav,NavList}.tsx`, `dashboard/src/routes/_app.catalogs.$kind.tsx`, `dashboard/src/catalogs/{api,schemas}.ts`, `dashboard/src/components/ui/alert-dialog.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/catalogs.spec.ts`
-**Scope:** L (one feature, many small files)
+**Files:** `dashboard/src/components/ui/{combobox,select,checkbox,switch,textarea}.tsx`, `dashboard/src/components/catalog/CatalogPicker{,.test}.tsx`, `dashboard/src/routes/{_app.servers,_app.servers.new}.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/servers.spec.ts`
+**Scope:** M (five copied files are review, not authoring)
 
 ---
 
-## Task 5: CatalogPicker — moved to `servers` (owner decision 2026-12-15)
+## Task 5: price form components
 
-- [x] Moved to `servers` (owner decision 2026-12-15): built and tested there with the server create/edit form; no
-  test-only page. Original scope kept below for reference.
-
-**Description:** `src/components/catalog/CatalogPicker.tsx` on the coss ui Combobox (Base UI): single-select
-(provider, location, OS) and multi-select (labels), case-insensitive filter, `Create "<typed>"` option only when
-nothing matches, selects the created entry; keyboard-operable, 44 px targets, full-height sheet on phones. A page for
-e2e that is not part of the production build.
+**Description:** `src/components/price/`: `PriceField` (amount `inputmode="decimal"`, currency select from
+`GET /api/currencies`, term select), `AutoRenewSwitch` (hidden for `one_time`), `OriginalPriceField` (collapsed until
+used, all or none), `DiscountBadge`; `src/lib/money.ts`: `formatMoney` (Intl, en-US) and amount parsing (one rule for
+`12.5` / `12,50`, tested). Mounted in the `/servers/new` Price section.
 
 **Acceptance criteria:**
-- vitest: filtering and when the create option appears (→ servers)
-- e2e: create-in-place selects the new entry; multi-select adds and removes labels; keyboard only works (→ servers)
+- [ ] vitest: `formatMoney`, amount parsing edges, original-price all-or-none
+- [ ] e2e: auto-renew hides for `one_time`; original price expands and validates all-or-none
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 4
-**Files:** `dashboard/src/components/catalog/CatalogPicker.tsx(+test)`, `dashboard/src/components/ui/combobox.tsx`, test page + its build gate, `dashboard/e2e/picker.spec.ts`
+**Files:** `dashboard/src/components/price/{PriceField,AutoRenewSwitch,OriginalPriceField,DiscountBadge}.tsx`, `dashboard/src/lib/money{,.test}.ts`, `dashboard/src/routes/_app.servers.new.tsx`, `dashboard/src/strings.ts`
 **Scope:** M
 
 ---
 
-## Task 6: Settings exchange-rates card + nav highlights sub-pages
+## Task 6: form logic and API client
 
-**Description:** Settings page: "Exchange rates" card (source date, last fetch in UTC, number of currencies, the
-seven common rates per 1 USD, last error, Refresh with polling; 429 and 409 messages). The pricing form components
-moved to `servers` (owner decision 2026-12-15). Navigation: an entry is active on its own path and its sub-pages;
-`/` only on `/` exactly.
+**Description:** `src/servers/schemas.ts` (Zod for the server JSON and list), `src/servers/api.ts` (queries and
+mutations), `src/servers/form.ts`: defaults (active, keep on), server → form values, form values → request
+(no `initial_*` on create), Flash ⇒ Promo (checking Flash sets Promo; Promo disabled while Flash is on), size units
+MB / GB / TB ↔ MB, IP check matching the core rules.
 
 **Acceptance criteria:**
-- [x] e2e (real core, fetching disabled): never-fetched / disabled state; Refresh → disabled message
-- [x] e2e (`page.route` mocks): error warning; Refresh 202 then polled data shows the new date; 429 → retry message
-- [x] Nav: sub-pages highlight their entry, `/` only exact; matrix stays green (179 e2e tests, 2.4 min locally)
+- [ ] vitest for each helper, incl. size round-trips, IPv6 canonical duplicates, create request without initial price
+
+**Verification:** typecheck, vitest
+**Dependencies:** Task 5
+**Files:** `dashboard/src/servers/{schemas,api,form,form.test}.ts`
+**Scope:** S
+
+---
+
+## Task 7: full server form
+
+**Description:** `src/servers/ServerForm.tsx` with the spec's five sections (two columns ≥ `lg`): specs with disk
+rows (add / remove), Status with Flash right after Promo, labels picker (multi), IP chips, notes. Create on
+`/servers/new`, edit on `/servers/$id/edit` (initial price shown collapsed). `422` messages under their fields, first
+one focused; other errors in an alert. Save → detail route.
+
+**Acceptance criteria:**
+- [ ] e2e: create with every section (incl. a label created in place, IPv4 + IPv6, two disks, notes) → saved; edit replaces labels / IPs / disks
+- [ ] e2e: Flash checks Promo and disables it; unchecking Flash enables Promo; no initial-price input on create, shown on edit
+- [ ] e2e: a `422` (route-mocked) lands under its field with focus; form at 320 px has no overflow
 
 **Verification:** typecheck, vitest, build, e2e
-**Dependencies:** Task 4
-**Files:** `dashboard/src/routes/_app.settings.tsx`, `dashboard/src/rates/*`, `dashboard/src/nav{,.test}.ts`, `dashboard/src/components/layout/NavList.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/{rates,frame}.spec.ts`
+**Dependencies:** Task 6
+**Files:** `dashboard/src/servers/ServerForm.tsx`, `dashboard/src/routes/{_app.servers.new,_app.servers.$id.edit}.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/servers.spec.ts`
+**Scope:** M
+
+---
+
+## Task 8: detail, delete, list, matrix
+
+**Description:** `/servers/$id`: heading, flag badges, Server / Specs / Price / Labels / IPs / Notes cards (notes as
+text with line breaks), monthly / yearly or "not converted", `DiscountBadge`, initial-price change; Edit and Delete
+(Alert Dialog → list). `/servers`: "New server", table ≥ `md` (Hostname, Provider, Location, Price, Next due, flags),
+cards below, inactive marked, `limit=1000`. e2e setup seeds a server with long values (253-char hostname, IPv6, long
+notes); the matrix adds `/servers/<id>` and `/servers/<id>/edit`.
+
+**Acceptance criteria:**
+- [ ] e2e: detail shows every saved field and computed money; delete confirms and returns to the list
+- [ ] List shows the seeded server as a table row ≥ `md` and a card below; unknown id → not-found page
+- [ ] Matrix green with the three server routes on both browsers; full e2e time recorded (< 5 min)
+
+**Verification:** typecheck, vitest, build, e2e
+**Dependencies:** Task 7
+**Files:** `dashboard/src/routes/{_app.servers,_app.servers.$id}.tsx`, `dashboard/src/servers/ServerList.tsx`, `dashboard/e2e/{auth.setup.ts,matrix.spec.ts,servers.spec.ts}`, `dashboard/src/strings.ts`
 **Scope:** M
 
 ---
 
 ## Checkpoint B
-- [x] ego-browser QA subagent at desktop and phone width; owner looks
-  - QA passed 2026-12-15 (ego-browser, 1440/390/320, light+dark); 3 minor findings fixed; `enabled` added to `GET /api/rates`
-- [x] Owner browser check 2026-12-17: scheduler wall-clock fix, empty status lines, rename message (owner passed 2026-12-17)
+- [ ] ego-browser QA subagent at desktop and phone width (1440 / 390 / 320, light + dark): list, create, edit, detail, delete; owner looks
 
 ---
 
 ## Checkpoint C
-- [x] CI green; Success Criteria of both specs met; spec statuses → implemented
-- [ ] Owner review; merge PR; release (core 0.4.0, dashboard 0.4.0 expected)
+- [ ] CI green; Part 1 Success Criteria (1–7, 10) met; spec status → "Part 1 implemented"
+- [ ] Owner review; merge PR (rebase); release (core 0.5.0, dashboard 0.5.0 expected)

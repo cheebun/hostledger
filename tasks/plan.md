@@ -1,67 +1,76 @@
-# Implementation Plan: catalogs + pricing
+# Implementation Plan: servers — Part 1
 
-Source specs: [docs/spec/SPEC-catalogs.md](../docs/spec/SPEC-catalogs.md),
-[docs/spec/SPEC-pricing.md](../docs/spec/SPEC-pricing.md)
-Previous plans (foundation, deploy, frontend-shell, auth — complete; auth merged as PR #7, released as 0.3.0): see git
-history of this file.
+Source spec: [docs/spec/SPEC-servers.md](../docs/spec/SPEC-servers.md) (approved 2026-12-17)
+Previous plans (foundation, deploy, frontend-shell, auth, catalogs + pricing — complete; catalogs + pricing merged as
+PR #9, released as 0.4.0): see git history of this file.
 
 ## Overview
 
-Two modules in one branch. `catalogs`: four name lists (providers, locations, OS, labels) with API, a "Catalogs"
-sidebar group, one page per catalog and a picker that creates a missing entry in place. `pricing`: the shared price
-fields and integer money library (annualize, convert, discount, initial price), exchange rates fetched daily and stored
-in the database, the due-date sweep (auto-renew on → roll forward, off → inactive), and the Settings rates card. The
-picker and the price form components moved to `servers` (owner decision 2026-12-15).
+Part 1 of `servers` (→ core 0.5.0, dashboard 0.5.0): migration `0005_servers`, validation, repository with the shared
+label / IP storage, `/api/servers` CRUD with computed money, the catalog and due-sweep registrations; in the dashboard
+the coss ui primitives still missing, the `CatalogPicker`, the price form components, the server create/edit form
+(Flash ⇒ Promo, disks, labels, IPs, notes), the detail page with delete, and a simple list.
+
+**Next plan (not tasked here): Part 2 (→ 0.6.0)** — dense list (search, sort, status tabs, column chooser,
+drag-resize, short-hostnames toggle) and the stat row with `GET /api/servers/stats`.
 
 ## Architecture Decisions
 
-- **One branch `catalogs-pricing`, one draft PR**, rebase-merged. The capability map allows the two modules in
-  parallel, but they share `Cargo.toml`, `src/http/mod.rs`, the migration sequence, `nav.ts` and `strings.ts`, so the
-  tasks run **sequentially** (AGENTS.md "Parallel Work").
-- **Migrations**: `0003_catalogs`, `0004_rates`, in both dirs.
-- **Core first, then dashboard.** Tasks 1–3 are core-only, 4–6 dashboard-only; no commit mixes `crates/` and
-  `dashboard/` (AGENTS.md "Releases"). One commit per task, ticks inside it. Expected release: core 0.4.0,
-  dashboard 0.4.0.
-- **Registries instead of tables that don't exist yet**: `catalogs::usage` (who references an entry) and
-  `pricing::due` (which tables the sweep visits) are static lists, empty in this branch; `servers` / `services`
-  register themselves. Both are tested with a test-only table.
-- **No real network in tests**: the rate fetcher always runs against a local mock server (`HOSTLEDGER_RATES_URL`);
-  the e2e core gets an empty or mock URL.
-- **Integer money only**: cents in BIGINT, rates as fixed-point `per_usd_e10`, `i128` intermediates, one half-up
-  rounding at the end.
+- **One branch `servers`, one draft PR**, rebase-merged. Tasks run **sequentially**: they share `Cargo.toml`,
+  `src/lib.rs`, `src/http/mod.rs`, the migration sequence, `strings.ts` and `nav.ts` (AGENTS.md "Parallel Work").
+- **Core first, then dashboard.** Tasks 1–3 core-only, 4–8 dashboard-only; no task and no commit mixes `crates/` and
+  `dashboard/` (AGENTS.md "Releases"). One commit per task, ticks inside it. `tasks/` and `docs/` changes go in their
+  own `docs:` commits.
+- **Validation is pure, storage is transactional.** `servers::model` turns a request into a validated value (no DB);
+  `servers::repo` writes server row + disks + labels + IPs in one transaction and maps unknown catalog ids to
+  `fields.*` before the foreign key can fail.
+- **Shared label / IP code from day one**: `attach` takes a compile-time table descriptor
+  (`server_labels` / `server_ips` now; `services` adds its own descriptors). No polymorphic owner column.
+- **Batch loading**: list = one query for the page, one each for labels, IPs and disks (`IN ($1..$n)` built from the
+  page's ids), one for rates. A test counts queries.
+- **Risky UI first**: Task 4 brings in Combobox / Select / Checkbox / Switch / Textarea and builds the `CatalogPicker`
+  on a real `/servers/new` route (Server section only, no save yet), so CSP and the phone sheet are proven before the
+  form is built on them. No test-only pages.
+- **No new dependencies.** coss ui components are copied in with the `shadcn` CLI (registry, not a dependency); they
+  only need `@base-ui/react`, already installed. If the CLI tries to add a package, stop and ask.
+- **e2e data**: a setup step seeds one server with long values through the API; the matrix adds `/servers/new`,
+  `/servers/<id>` and `/servers/<id>/edit` for it.
 
 ## Task List
 
 ### Phase 1: Core
-- [x] Task 1: catalogs core — migration `0003_catalogs`, repository, `/api/catalogs*`, find-or-create, rename, usage registry + delete guard
-- [x] Task 2: pricing library — `Price` / `OriginalPrice` validation + SQL fragment, annualize, convert, discount, initial price, month arithmetic, due sweep with registry
-- [x] Task 3: exchange rates — migration `0004_rates`, `reqwest` fetcher (startup + daily, retries, keep last good), `/api/currencies`, `/api/rates`, `/api/rates/refresh`, sweep scheduler
+- [ ] Task 1: migration `0005_servers` + `servers::model` validation (incl. Flash ⇒ Promo, IP canonical form, initial price refused on create) + pricing error keys renamed to API names (M)
+- [ ] Task 2: `attach` (labels / IPs) + `servers::repo` (transactional create / update / delete, batch list) + usage and due registrations (M)
+- [ ] Task 3: `/api/servers` handlers with computed money, list params, auth / CSRF (M)
 
 ### Checkpoint A
-- [x] `make test && make lint` green; curl walk-through (catalog CRUD, find-or-create, 409 guard, rates, refresh 429) in the PR
+- [ ] `make test && make lint` green; curl walk-through (create, flash ⇒ promo, 422 fields, list, edit, 409 catalog guard, delete) in the PR
 
 ### Phase 2: Dashboard
-- [x] Task 4: nav groups + "Catalogs" sidebar/drawer with counts; `/catalogs/$kind` page (add, rename, delete with confirm, in-use reason)
-- [x] Task 5: Moved to `servers` (owner decision 2026-12-15) — `CatalogPicker` is built and tested with the server form
-- [x] Task 6: Settings exchange-rates card + nav highlights sub-pages (the pricing form components moved to `servers`)
+- [ ] Task 4: coss ui primitives (CSP-checked) + `CatalogPicker` on `/servers/new` (Server section) (M)
+- [ ] Task 5: price form components + `formatMoney` / amount parsing (M)
+- [ ] Task 6: server form logic and API client: schemas, defaults, request mapping, Flash ⇒ Promo, size units, IP check (S)
+- [ ] Task 7: full server form — create and edit routes, disks, labels, IPs, notes, 422 mapping (M)
+- [ ] Task 8: detail page + delete, simple list, matrix with the seeded server (M)
 
 ### Checkpoint B
-- [x] Browser QA pass (ego-browser subagent, desktop + phone) of the catalog pages and the rates card; owner looks (owner passed 2026-12-17)
+- [ ] Browser QA pass (ego-browser subagent, desktop + phone, light + dark) of list, form, detail; owner looks
 
 ### Checkpoint C
-- [x] CI green; both specs' Success Criteria met; spec statuses → implemented
-- [ ] Owner review; merge PR; release
+- [ ] CI green; Part 1 Success Criteria (1–7, 10) met; spec status → "Part 1 implemented"
+- [ ] Owner review; merge PR (rebase); release (core 0.5.0, dashboard 0.5.0 expected)
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| `reqwest` pulls in `aws-lc-rs` (rustls default provider), which may not cross-compile for riscv64 / ppc64le / s390x | High | Use rustls with the `ring` provider only; `cargo tree -i aws-lc-sys` must be empty; Task 3 is only done when all 6 image jobs are green |
-| Rate source down or changes its format | Med | Keep last good rates; strict parse rejects anything unexpected; URL configurable; Settings card shows the error |
-| Month clamping bugs (Jan 31, Feb 29) roll due dates wrong | Med | Each step computed from the stored date + n × months; table tests for every edge |
-| Drawer with 9 entries + Sign out too tall at 320 px | Med | Drawer scrolls; matrix checks overflow and touch targets at 320/360 |
-| Matrix gets slower with 4 more routes | Low | Same per-route test shape; budget stays < 5 min, measured in Task 4 |
-| Sweep deactivates items because "today" is UTC | Low | Decided (UTC); documented in the spec; can add `HOSTLEDGER_TIMEZONE` later |
+| Base UI Combobox / Select inject `<style>` or need inline styles under the strict CSP | High | Task 4 first; every e2e load fails on `securitypolicyviolation`; Base UI CSP provider disables style elements; React `style` props only |
+| Picker on phones: full-height sheet, on-screen keyboard, focus return, 44 px targets | High | Built in Task 4 with e2e at 320 / 390 px on chromium and webkit before the form depends on it |
+| Long form overflows at 320 px (disk rows, IPv6 chips, 253-char hostname) | Med | Single column below `lg`; disk rows wrap; seeded long values run through the matrix on new / detail / edit |
+| Dialect differences in `0005_servers` (BOOLEAN + CHECK on PG, INTEGER on SQLite) | Med | Two hand-written migrations; PG paths compile; PG run stays deferred to cluster deployment (known gap) |
+| Matrix grows by 3 routes × 6 widths × 2 modes × 2 browsers | Med | Same per-route shape; measure in Task 8; budget < 5 min |
+| N+1 queries on the list | Low | Batch loading; a test asserts the query count does not grow with the page size |
+| Full-replace `PUT` recreates disk / IP rows (new ids) | Low | Accepted in the spec; whois (`extras`) is keyed by address, not row id |
 
 ## Open Questions
 
