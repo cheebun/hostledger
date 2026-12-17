@@ -434,6 +434,51 @@ async fn list_pages(db: &Db) -> TestResult {
     Ok(())
 }
 
+/// SQLite only (trigger syntax): an entry deleted after the pre-check passed, forced by a trigger
+/// that deletes it inside the very insert, so the foreign key itself fails. SQLite doesn't name
+/// the constraint, so the row step reports all three references.
+async fn foreign_key_race(db: &Db) -> TestResult {
+    let c = seed(db).await?;
+    sqlx::query(
+        "CREATE TRIGGER drop_label BEFORE INSERT ON server_labels \
+         BEGIN DELETE FROM labels WHERE id = NEW.label_id; END",
+    )
+    .execute(&db.pool)
+    .await?;
+    assert_eq!(
+        fields(repo::create(db, &full(&c)?).await)?,
+        pairs(&[("labels", "unknown label")])
+    );
+    for table in ["servers", "server_disks", "server_labels", "server_ips"] {
+        assert_eq!(count(db, table).await?, 0, "{table} after a failed create");
+    }
+    sqlx::query("DROP TRIGGER drop_label")
+        .execute(&db.pool)
+        .await?;
+
+    sqlx::query(
+        "CREATE TRIGGER drop_provider BEFORE INSERT ON servers \
+         BEGIN DELETE FROM providers WHERE id = NEW.provider_id; END",
+    )
+    .execute(&db.pool)
+    .await?;
+    assert_eq!(
+        fields(repo::create(db, &minimal(&c, "x")?).await)?,
+        pairs(&[
+            ("location_id", "unknown location"),
+            ("os_id", "unknown OS"),
+            ("provider_id", "unknown provider"),
+        ])
+    );
+    assert_eq!(count(db, "servers").await?, 0);
+    assert_eq!(
+        count(db, "providers").await?,
+        2,
+        "the trigger's delete rolled back"
+    );
+    Ok(())
+}
+
 // --- SQLite: one temp file per test ---------------------------------------------------------
 
 macro_rules! sqlite_test {
@@ -462,6 +507,10 @@ sqlite_test!(
 );
 sqlite_test!(due_sweep_rolls_and_deactivates_servers, due_sweep);
 sqlite_test!(list_paging_total_and_status, list_pages);
+sqlite_test!(
+    a_foreign_key_failing_after_the_check_is_a_field_error,
+    foreign_key_race
+);
 
 /// The scenarios share one database, so they run in sequence here.
 #[tokio::test]
