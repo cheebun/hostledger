@@ -146,9 +146,9 @@ rows (add / remove), Status with Flash right after Promo, labels picker (multi),
 one focused; other errors in an alert. Save → detail route.
 
 **Acceptance criteria:**
-- [ ] e2e: create with every section (incl. a label created in place, IPv4 + IPv6, two disks, notes) → saved; edit replaces labels / IPs / disks
-- [ ] e2e: Flash checks Promo and disables it; unchecking Flash enables Promo; no initial-price input on create, shown on edit
-- [ ] e2e: a `422` (route-mocked) lands under its field with focus; form at 320 px has no overflow
+- [x] e2e: create with every section (incl. a label created in place, IPv4 + IPv6, two disks, notes) → saved; edit replaces labels / IPs / disks
+- [x] e2e: Flash checks Promo and disables it; unchecking Flash enables Promo; no initial-price input on create, shown on edit
+- [x] e2e: a `422` (the core's own "required" for provider / location / OS, not mocked) lands under its field with focus; form at 320 px has no overflow
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 6
