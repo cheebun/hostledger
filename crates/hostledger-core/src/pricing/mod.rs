@@ -92,7 +92,7 @@ fn part<T>(errs: &mut FieldErrors, key: &str, r: Option<Result<T, &'static str>>
 }
 
 impl Price {
-    /// Every invalid field is reported, under `price`, `currency`, `term` and `next_due_date`.
+    /// Every invalid field is reported, under `price_cents`, `currency`, `term` and `next_due_date`.
     /// Call it on every create and edit: `due_day` is reset to the day of the date given here.
     pub fn new(
         price_cents: i64,
@@ -102,7 +102,7 @@ impl Price {
         auto_renew: bool,
     ) -> Result<Price, FieldErrors> {
         let mut errs = FieldErrors::new();
-        let price_cents = field(&mut errs, "price", amount(price_cents));
+        let price_cents = field(&mut errs, "price_cents", amount(price_cents));
         let currency = field(&mut errs, "currency", currency(currency_code));
         let term = field(&mut errs, "term", term(term_name));
         let next_due_date = match next_due_date {
@@ -127,7 +127,7 @@ impl Price {
 }
 
 impl OriginalPrice {
-    /// All three `None` → `Ok(None)`. Errors under `original_price`, `original_currency` and
+    /// All three `None` → `Ok(None)`. Errors under `original_price_cents`, `original_currency` and
     /// `original_term`; a part left out while another is set is an error under its own key.
     pub fn from_parts(
         price_cents: Option<i64>,
@@ -138,7 +138,7 @@ impl OriginalPrice {
             return Ok(None);
         }
         let mut errs = FieldErrors::new();
-        let price_cents = part(&mut errs, "original_price", price_cents.map(amount));
+        let price_cents = part(&mut errs, "original_price_cents", price_cents.map(amount));
         let currency = part(&mut errs, "original_currency", currency_code.map(currency));
         let term = part(&mut errs, "original_term", term_name.map(term));
         match (price_cents, currency, term) {
@@ -153,7 +153,7 @@ impl OriginalPrice {
 }
 
 impl InitialPrice {
-    /// Both `None` → `Ok(None)`. Errors under `initial_price` and `initial_currency`.
+    /// Both `None` → `Ok(None)`. Errors under `initial_price_cents` and `initial_currency`.
     pub fn from_parts(
         price_cents: Option<i64>,
         currency_code: Option<&str>,
@@ -162,7 +162,7 @@ impl InitialPrice {
             return Ok(None);
         }
         let mut errs = FieldErrors::new();
-        let price_cents = part(&mut errs, "initial_price", price_cents.map(amount));
+        let price_cents = part(&mut errs, "initial_price_cents", price_cents.map(amount));
         let currency = part(&mut errs, "initial_currency", currency_code.map(currency));
         match (price_cents, currency) {
             (Some(price_cents), Some(currency)) => Ok(Some(InitialPrice {
@@ -274,7 +274,7 @@ mod tests {
     fn rejects_a_negative_price() {
         assert_eq!(
             Price::new(-1, "USD", "monthly", None, false),
-            Err(errs(&[("price", "must not be negative")]))
+            Err(errs(&[("price_cents", "must not be negative")]))
         );
     }
 
@@ -282,7 +282,7 @@ mod tests {
     fn rejects_a_price_above_the_overflow_guard() {
         assert_eq!(
             Price::new(MAX_PRICE_CENTS + 1, "USD", "monthly", None, false),
-            Err(errs(&[("price", "is too large")]))
+            Err(errs(&[("price_cents", "is too large")]))
         );
     }
 
@@ -326,7 +326,7 @@ mod tests {
     fn reports_every_invalid_field_at_once() {
         let e = Price::new(-5, "eur", "weekly", Some("x"), true).unwrap_err();
         let keys: Vec<&str> = e.keys().map(String::as_str).collect();
-        assert_eq!(keys, ["currency", "next_due_date", "price", "term"]);
+        assert_eq!(keys, ["currency", "next_due_date", "price_cents", "term"]);
     }
 
     #[test]
@@ -349,7 +349,7 @@ mod tests {
         );
         assert_eq!(
             OriginalPrice::from_parts(None, Some("USD"), Some("annual")),
-            Err(errs(&[("original_price", PART_MISSING)]))
+            Err(errs(&[("original_price_cents", PART_MISSING)]))
         );
     }
 
@@ -362,7 +362,7 @@ mod tests {
                     "original_currency",
                     "must be a 3-letter upper-case currency code"
                 ),
-                ("original_price", "must not be negative"),
+                ("original_price_cents", "must not be negative"),
                 ("original_term", "unknown term"),
             ]))
         );
@@ -380,7 +380,7 @@ mod tests {
         );
         assert_eq!(
             InitialPrice::from_parts(None, Some("CNY")),
-            Err(errs(&[("initial_price", PART_MISSING)]))
+            Err(errs(&[("initial_price_cents", PART_MISSING)]))
         );
         assert_eq!(
             InitialPrice::from_parts(Some(MAX_PRICE_CENTS + 1), Some("cny")),
@@ -389,7 +389,7 @@ mod tests {
                     "initial_currency",
                     "must be a 3-letter upper-case currency code"
                 ),
-                ("initial_price", "is too large"),
+                ("initial_price_cents", "is too large"),
             ]))
         );
     }

@@ -21,10 +21,10 @@ copied from the price; accepted on update. Rename the pricing library's error ke
 `original_price_cents`, `initial_price_cents`.
 
 **Acceptance criteria:**
-- [ ] Unit tests for every rule in the spec's Validation section, incl. `2001:DB8:0::1` → `2001:db8::1` and its duplicate
-- [ ] `flash: true, promo: false` → valid, promo true; `initial_price_cents` on create → `fields.initial_price_cents`; create without → initial = price
-- [ ] Migrations apply on an empty SQLite DB and twice idempotently; a raw insert with flash = 1, promo = 0 fails the CHECK
-- [ ] Pricing tests updated for the renamed keys, nothing else in pricing changes
+- [x] Unit tests for every rule in the spec's Validation section, incl. `2001:DB8:0::1` → `2001:db8::1` and its duplicate
+- [x] `flash: true, promo: false` → valid, promo true; `initial_price_cents` on create → `fields.initial_price_cents`; create without → initial = price
+- [x] Migrations apply on an empty SQLite DB and twice idempotently; a raw insert with flash = 1, promo = 0 fails the CHECK
+- [x] Pricing tests updated for the renamed keys, nothing else in pricing changes
 
 **Verification:** `make test && make lint`
 **Dependencies:** None
