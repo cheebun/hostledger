@@ -12,5 +12,25 @@ pub struct Usage {
     pub column: &'static str,
 }
 
-/// Empty until servers / services exist.
-pub static REFS: &[Usage] = &[];
+pub static REFS: &[Usage] = &[
+    Usage {
+        kind: Kind::Providers,
+        table: "servers",
+        column: "provider_id",
+    },
+    Usage {
+        kind: Kind::Locations,
+        table: "servers",
+        column: "location_id",
+    },
+    Usage {
+        kind: Kind::Os,
+        table: "servers",
+        column: "os_id",
+    },
+    Usage {
+        kind: Kind::Labels,
+        table: "server_labels",
+        column: "label_id",
+    },
+];

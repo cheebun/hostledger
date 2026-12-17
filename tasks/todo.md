@@ -43,11 +43,12 @@ provider / location / OS / label ids → field errors before the insert. Registe
 (provider, location, OS, `server_labels.label_id`) and `pricing::due::TABLES`.
 
 **Acceptance criteria:**
-- [ ] Round-trip of a server with every field; update replaces disks, labels, IPs exactly and keeps their order
-- [ ] A failing step (bad label id) leaves no server row on create and the old children on update
-- [ ] Delete cascades disks / labels / IPs; catalog `used` counts servers; deleting a used provider or label → `409`
-- [ ] Due sweep rolls an auto-renew server and deactivates a non-renewing one
-- [ ] List: paging, `total`, status filter; query count independent of page size
+- [x] Round-trip of a server with every field; update replaces disks, labels, IPs exactly and keeps their order
+      (disks and IPs as sent; labels by name, since `server_labels` has no id column to order by)
+- [x] A failing step (bad label id) leaves no server row on create and the old children on update
+- [x] Delete cascades disks / labels / IPs; catalog `used` counts servers; deleting a used provider or label → `409`
+- [x] Due sweep rolls an auto-renew server and deactivates a non-renewing one
+- [x] List: paging, `total`, status filter; query count independent of page size (`tests/servers_list_queries.rs`)
 
 **Verification:** `make test && make lint`
 **Dependencies:** Task 1
