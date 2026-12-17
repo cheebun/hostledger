@@ -138,7 +138,8 @@ pub async fn create(db: &Db, input: &ServerInput) -> Result<Server, AppError> {
         .bind(now)
         .bind(now)
         .fetch_one(&mut *tx)
-        .await?
+        .await
+        .map_err(|e| fk_violation(e.into(), &ROW_REFS))?
         .try_get("id")?;
     save_children(&mut tx, id, input).await?;
     let server = fetch(&mut tx, id).await?.ok_or(AppError::NotFound)?;
@@ -160,7 +161,8 @@ pub async fn update(db: &Db, id: i64, input: &ServerInput) -> Result<Server, App
         .bind(crate::auth::now())
         .bind(id)
         .execute(&mut *tx)
-        .await?;
+        .await
+        .map_err(|e| fk_violation(e.into(), &ROW_REFS))?;
     if done.rows_affected() == 0 {
         return Err(AppError::NotFound);
     }
@@ -213,8 +215,39 @@ pub async fn delete(db: &Db, id: i64) -> Result<bool, sqlx::Error> {
     Ok(done.rows_affected() > 0)
 }
 
-// shortcut: a catalog entry deleted between this check and the insert gives a 500 on PostgreSQL
-// (single-owner app); lock the rows `FOR KEY SHARE` if several people ever edit at once.
+/// A reference checked before its write: the column, its request field and the message.
+struct Ref {
+    column: &'static str,
+    key: &'static str,
+    msg: &'static str,
+}
+
+/// The server row's catalog references, as [`check_catalogs`] reports them.
+const ROW_REFS: [Ref; 3] = [
+    Ref {
+        column: "provider_id",
+        key: "provider_id",
+        msg: "unknown provider",
+    },
+    Ref {
+        column: "location_id",
+        key: "location_id",
+        msg: "unknown location",
+    },
+    Ref {
+        column: "os_id",
+        key: "os_id",
+        msg: "unknown OS",
+    },
+];
+
+/// The label rows' reference, as `attach::replace_labels` reports it.
+const LABEL_REFS: [Ref; 1] = [Ref {
+    column: "label_id",
+    key: "labels",
+    msg: "unknown label",
+}];
+
 async fn check_catalogs(conn: &mut AnyConnection, s: &ServerInput) -> Result<(), AppError> {
     let row = sqlx::query(
         "SELECT (SELECT COUNT(*) FROM providers WHERE id = $1) AS provider_id, \
@@ -227,13 +260,9 @@ async fn check_catalogs(conn: &mut AnyConnection, s: &ServerInput) -> Result<(),
     .fetch_one(&mut *conn)
     .await?;
     let mut errs = FieldErrors::new();
-    for (key, msg) in [
-        ("provider_id", "unknown provider"),
-        ("location_id", "unknown location"),
-        ("os_id", "unknown OS"),
-    ] {
-        if row.try_get::<i64, _>(key)? == 0 {
-            errs.insert(key.to_owned(), msg.to_owned());
+    for r in &ROW_REFS {
+        if row.try_get::<i64, _>(r.column)? == 0 {
+            errs.insert(r.key.to_owned(), r.msg.to_owned());
         }
     }
     if errs.is_empty() {
@@ -241,6 +270,37 @@ async fn check_catalogs(conn: &mut AnyConnection, s: &ServerInput) -> Result<(),
     } else {
         Err(AppError::Validation(errs))
     }
+}
+
+/// A foreign key that fails although its pre-check passed (an entry deleted by a concurrent
+/// request: the check takes no lock) becomes the pre-check's `422`, not a `500`. PostgreSQL names
+/// the constraint (`servers_os_id_fkey`), so only that field is reported; SQLite doesn't, so every
+/// reference of the step is. Any other error is returned unchanged.
+fn fk_violation(e: AppError, refs: &[Ref]) -> AppError {
+    let constraint = match &e {
+        AppError::Internal(any) => match any
+            .downcast_ref::<sqlx::Error>()
+            .and_then(sqlx::Error::as_database_error)
+        {
+            Some(db) if db.is_foreign_key_violation() => db.constraint().map(str::to_owned),
+            _ => return e,
+        },
+        _ => return e,
+    };
+    let named: Vec<&Ref> = refs
+        .iter()
+        .filter(|r| constraint.as_deref().is_some_and(|c| c.contains(r.column)))
+        .collect();
+    let hit = if named.is_empty() {
+        refs.iter().collect()
+    } else {
+        named
+    };
+    AppError::Validation(
+        hit.into_iter()
+            .map(|r| (r.key.to_owned(), r.msg.to_owned()))
+            .collect(),
+    )
 }
 
 /// Disks first, then labels (which may still fail on an unknown id), then IPs.
@@ -257,7 +317,9 @@ async fn save_children(conn: &mut AnyConnection, id: i64, s: &ServerInput) -> Re
             .execute(&mut *conn)
             .await?;
     }
-    attach::replace_labels(conn, LABELS, id, &s.labels).await?;
+    attach::replace_labels(conn, LABELS, id, &s.labels)
+        .await
+        .map_err(|e| fk_violation(e, &LABEL_REFS))?;
     attach::replace_ips(conn, IPS, id, &s.ips).await?;
     Ok(())
 }
@@ -426,4 +488,123 @@ fn server(row: &AnyRow) -> Result<Server, sqlx::Error> {
         created_at: row.try_get("created_at")?,
         updated_at: row.try_get("updated_at")?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::borrow::Cow;
+    use std::error::Error as StdError;
+
+    use sqlx::error::{DatabaseError, ErrorKind};
+
+    use super::*;
+
+    /// A database error as PostgreSQL (`constraint` set) or SQLite (`None`) reports it.
+    #[derive(Debug)]
+    struct DbErr {
+        /// A foreign-key violation, else a unique one.
+        fk: bool,
+        constraint: Option<&'static str>,
+    }
+
+    impl std::fmt::Display for DbErr {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("constraint failed")
+        }
+    }
+
+    impl StdError for DbErr {}
+
+    impl DatabaseError for DbErr {
+        fn message(&self) -> &str {
+            "constraint failed"
+        }
+        fn code(&self) -> Option<Cow<'_, str>> {
+            None
+        }
+        fn as_error(&self) -> &(dyn StdError + Send + Sync + 'static) {
+            self
+        }
+        fn as_error_mut(&mut self) -> &mut (dyn StdError + Send + Sync + 'static) {
+            self
+        }
+        fn into_error(self: Box<Self>) -> Box<dyn StdError + Send + Sync + 'static> {
+            self
+        }
+        fn constraint(&self) -> Option<&str> {
+            self.constraint
+        }
+        fn kind(&self) -> ErrorKind {
+            if self.fk {
+                ErrorKind::ForeignKeyViolation
+            } else {
+                ErrorKind::UniqueViolation
+            }
+        }
+    }
+
+    fn db_err(fk: bool, constraint: Option<&'static str>) -> AppError {
+        sqlx::Error::Database(Box::new(DbErr { fk, constraint })).into()
+    }
+
+    fn keys(e: AppError) -> Vec<(String, String)> {
+        match e {
+            AppError::Validation(f) => f.into_iter().collect(),
+            other => panic!("expected a validation error, got {other:?}"),
+        }
+    }
+
+    fn pairs(p: &[(&str, &str)]) -> Vec<(String, String)> {
+        p.iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn a_named_foreign_key_becomes_its_field_error() {
+        let fk = true;
+        for (constraint, key, msg) in [
+            (
+                "servers_provider_id_fkey",
+                "provider_id",
+                "unknown provider",
+            ),
+            (
+                "servers_location_id_fkey",
+                "location_id",
+                "unknown location",
+            ),
+            ("servers_os_id_fkey", "os_id", "unknown OS"),
+        ] {
+            let e = fk_violation(db_err(fk, Some(constraint)), &ROW_REFS);
+            assert_eq!(keys(e), pairs(&[(key, msg)]), "{constraint}");
+        }
+        let e = fk_violation(db_err(fk, Some("server_labels_label_id_fkey")), &LABEL_REFS);
+        assert_eq!(keys(e), pairs(&[("labels", "unknown label")]));
+    }
+
+    #[test]
+    fn an_unnamed_foreign_key_reports_every_reference_of_the_step() {
+        let e = fk_violation(db_err(true, None), &ROW_REFS);
+        assert_eq!(
+            keys(e),
+            pairs(&[
+                ("location_id", "unknown location"),
+                ("os_id", "unknown OS"),
+                ("provider_id", "unknown provider"),
+            ])
+        );
+    }
+
+    #[test]
+    fn other_errors_pass_through() {
+        let unique = fk_violation(db_err(false, None), &ROW_REFS);
+        assert!(matches!(unique, AppError::Internal(_)), "{unique:?}");
+        assert!(matches!(
+            fk_violation(AppError::NotFound, &ROW_REFS),
+            AppError::NotFound
+        ));
+        let other = fk_violation(sqlx::Error::RowNotFound.into(), &LABEL_REFS);
+        assert!(matches!(other, AppError::Internal(_)), "{other:?}");
+    }
 }
