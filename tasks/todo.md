@@ -180,6 +180,7 @@ notes); the matrix adds `/servers/<id>` and `/servers/<id>/edit`.
 
 ## Checkpoint B
 - [ ] ego-browser QA subagent at desktop and phone width (1440 / 390 / 320, light + dark): list, create, edit, detail, delete; owner looks
+  - QA 2026-12-18 (ego-browser, 1440/390/320, light+dark): 2 bugs + 4 minor fixed in 4f66b93
 
 ---
 
