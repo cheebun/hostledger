@@ -184,6 +184,7 @@ test.describe('desktop', () => {
     await expect(labels).toBeFocused()
     for (const expected of [label, P.none]) {
       await page.keyboard.press('Enter')
+      await expect(search(page, S.labels)).toBeFocused()
       await page.keyboard.type(label)
       await expect(options(page)).toHaveCount(1)
       await page.keyboard.press('ArrowDown')
