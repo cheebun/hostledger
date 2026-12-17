@@ -94,6 +94,12 @@ export function applyFlash<T extends { promo: boolean; flash: boolean }>(flags: 
   return { ...flags, flash, promo: flash || flags.promo }
 }
 
+/** A new disk row: empty size, the last row's unit and media (GB on SSD for the first). */
+export function newDisk(disks: readonly DiskInput[]): DiskInput {
+  const last = disks.at(-1)
+  return { size: '', unit: last?.unit ?? 'GB', media: last?.media ?? 'ssd' }
+}
+
 type Parsed<K extends string, T> = ({ ok: true } & Record<K, T>) | { ok: false; error: string }
 
 const UNIT_MB: Record<SizeUnit, bigint> = { MB: 1n, GB: 1024n, TB: 1024n * 1024n }

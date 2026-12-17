@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { strings } from '../src/strings'
 import {
   expect,
@@ -23,14 +23,47 @@ async function openNew(page: Page) {
   await expect(main(page).getByRole('heading', { level: 1, name: S.new })).toBeVisible()
 }
 
+/** Headers of a cookie write with the page's session; call after the page has loaded. */
+async function writeHeaders(page: Page): Promise<Record<string, string>> {
+  const session = await (await page.request.get('/api/auth/session')).json()
+  return { 'X-CSRF-Token': session.csrf_token, Origin: new URL(page.url()).origin }
+}
+
 /** Creates a catalog entry through the API with the page's session; call after the page has loaded. */
 async function seed(page: Page, kind: string, name: string): Promise<{ id: number; name: string }> {
-  const session = await (await page.request.get('/api/auth/session')).json()
-  const res = await page.request.post(`/api/catalogs/${kind}`, {
-    data: { name },
-    headers: { 'X-CSRF-Token': session.csrf_token, Origin: new URL(page.url()).origin },
+  const res = await page.request.post(`/api/catalogs/${kind}`, { data: { name }, headers: await writeHeaders(page) })
+  expect(res.status(), await res.text()).toBe(201)
+  return res.json()
+}
+
+type Saved = Record<string, unknown> & { id: number }
+
+/** Creates a server with fresh provider, location and OS entries through the API; `body` adds or overrides fields. */
+async function seedServer(page: Page, body: Record<string, unknown> = {}): Promise<Saved> {
+  const id = uid()
+  const provider = await seed(page, 'providers', `Prov-${id}`)
+  const location = await seed(page, 'locations', `Loc-${id}`)
+  const os = await seed(page, 'os', `OS-${id}`)
+  const res = await page.request.post('/api/servers', {
+    data: {
+      hostname: `seed-${id}`,
+      provider_id: provider.id,
+      location_id: location.id,
+      os_id: os.id,
+      price_cents: 1000,
+      currency: 'USD',
+      term: 'monthly',
+      ...body,
+    },
+    headers: await writeHeaders(page),
   })
   expect(res.status(), await res.text()).toBe(201)
+  return res.json()
+}
+
+async function readServer(page: Page, id: number): Promise<Saved> {
+  const res = await page.request.get(`/api/servers/${id}`)
+  expect(res.status()).toBe(200)
   return res.json()
 }
 
@@ -46,6 +79,10 @@ test('the servers page links to the new-server page', async ({ page }) => {
   await expect(main(page).getByRole('heading', { level: 1, name: S.new })).toBeVisible()
   await expect(main(page).getByRole('heading', { level: 2, name: S.sections.server })).toBeVisible()
   await expect(main(page).getByLabel(S.hostname, { exact: true })).toBeVisible()
+
+  // Cancel goes back where the user came from.
+  await main(page).getByRole('button', { name: S.cancel }).click()
+  await expect(page).toHaveURL(/\/servers$/)
 })
 
 test.describe('desktop', () => {
@@ -141,6 +178,8 @@ test.describe('desktop', () => {
     await main(page).getByLabel(S.hostname, { exact: true }).focus()
     await page.keyboard.type('web-1')
     await page.keyboard.press('Tab')
+    await expect(main(page).getByLabel(S.plan, { exact: true })).toBeFocused()
+    await page.keyboard.press('Tab')
     const provider = picker(page, S.provider)
     await expect(provider).toBeFocused()
     await page.keyboard.press('Enter')
@@ -177,10 +216,17 @@ test.describe('desktop', () => {
     await expect(os).toBeFocused()
     await expect(os).toContainText(P.choose)
 
-    // The Price section sits between OS and Labels.
-    await main(page).getByRole('button', { name: strings.price.addOriginal }).focus()
-    await page.keyboard.press('Tab')
+    // Tab walks the sections in the spec's order, from the OS picker to the labels picker.
     const labels = picker(page, S.labels)
+    const seen: string[] = []
+    for (let i = 0; i < 80 && !(await labels.evaluate((el) => el === document.activeElement)); i++) {
+      await page.keyboard.press('Tab')
+      const section = await page.evaluate(
+        () => document.activeElement?.closest('section')?.querySelector('h2')?.textContent ?? '',
+      )
+      if (seen.at(-1) !== section) seen.push(section)
+    }
+    expect(seen).toEqual([S.sections.server, S.sections.specs, S.sections.price, S.sections.status, S.sections.more])
     await expect(labels).toBeFocused()
     for (const expected of [label, P.none]) {
       await page.keyboard.press('Enter')
@@ -230,6 +276,274 @@ test.describe('desktop', () => {
       await expectNoSeriousAxeViolations(page)
     })
   }
+})
+
+test.describe('the server form', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+  })
+  const picker = (page: Page, label: string) => main(page).getByRole('combobox', { name: new RegExp(`^${label}\\b`) })
+  const field = (page: Page, label: string) => main(page).getByLabel(label, { exact: true })
+  // By role: the Price section is labelled "Price" too.
+  const amount = (page: Page) => main(page).getByRole('textbox', { name: strings.price.amount, exact: true })
+  const flag = (page: Page, label: string) => main(page).getByRole('switch', { name: label, exact: true })
+  const disk = (page: Page, n: number) => main(page).getByRole('group', { name: S.disk(n), exact: true })
+  const chips = (page: Page) => main(page).getByRole('list', { name: S.ips }).getByRole('listitem')
+
+  /** Picks `name` in a picker; `create` picks the `Create "<name>"` option. Closes a multi picker afterwards. */
+  async function pick(page: Page, label: string, name: string, create = false) {
+    await picker(page, label).click()
+    await page.getByRole('combobox', { name: P.search(label), exact: true }).fill(name)
+    await page.getByRole('option', { name: create ? P.create(name) : name, exact: true }).click()
+    if (label === S.labels) await page.keyboard.press('Escape')
+    await expect(picker(page, label)).toContainText(name)
+  }
+
+  async function choose(page: Page, select: Locator, option: string) {
+    await select.click()
+    await page.getByRole('option', { name: option, exact: true }).click()
+    await expect(select).toContainText(option)
+  }
+
+  test('creates a server with every section and saves it in one request', async ({ page }) => {
+    const id = uid()
+    await openNew(page)
+    const location = await seed(page, 'locations', `Loc-${id}`)
+    const os = await seed(page, 'os', `Debian-${id}`)
+    await page.reload()
+    await expect(field(page, S.initialAmount)).toHaveCount(0)
+    await expect(main(page).getByRole('button', { name: S.changeInitial })).toHaveCount(0)
+
+    await field(page, S.hostname).fill(`web-${id}`)
+    await field(page, S.plan).fill('VPS L')
+    await pick(page, S.provider, `Prov-${id}`, true)
+    await pick(page, S.location, location.name)
+    await pick(page, S.os, os.name)
+    await choose(page, main(page).getByRole('combobox', { name: S.virt, exact: true }), S.virts.lxc)
+
+    await field(page, S.cpuCores).fill('4')
+    await field(page, S.cpuModel).fill('AMD EPYC 7543')
+    await field(page, S.ram).fill('8')
+    await expect(main(page).getByText(S.noDisks)).toBeVisible()
+    await main(page).getByRole('button', { name: S.addDisk }).click()
+    await expect(disk(page, 1).getByLabel(S.diskSize, { exact: true })).toBeFocused()
+    await disk(page, 1).getByLabel(S.diskSize, { exact: true }).fill('100')
+    await choose(page, disk(page, 1).getByRole('combobox', { name: S.media, exact: true }), S.medias.nvme)
+    await main(page).getByRole('button', { name: S.addDisk }).click()
+    // A new row repeats the last row's unit and media.
+    await expect(disk(page, 2).getByRole('combobox', { name: S.media, exact: true })).toContainText(S.medias.nvme)
+    await disk(page, 2).getByLabel(S.diskSize, { exact: true }).fill('2')
+    await choose(page, disk(page, 2).getByRole('combobox', { name: S.diskUnit, exact: true }), 'TB')
+    await choose(page, disk(page, 2).getByRole('combobox', { name: S.media, exact: true }), S.medias.hdd)
+    await expect(field(page, S.bandwidth)).toHaveAttribute('placeholder', S.unlimited)
+    await field(page, S.bandwidth).fill('2')
+    await field(page, S.portSpeed).fill('1000')
+    await choose(page, main(page).getByRole('combobox', { name: S.networkType, exact: true }), S.networkTypes.dual)
+
+    await amount(page).fill('12.50')
+    await field(page, S.nextDue).fill('2027-01-15')
+    await main(page).getByRole('switch', { name: strings.price.autoRenew }).click()
+
+    await expect(flag(page, S.active)).toBeChecked()
+    await expect(flag(page, S.keep)).toBeChecked()
+    await flag(page, S.flash).click()
+    await flag(page, S.transferrable).click()
+    await field(page, S.ownedSince).fill('2025-06-01')
+    await flag(page, S.showPublic).click()
+
+    await pick(page, S.labels, `edge-${id}`, true)
+    const ip = field(page, S.ipInput)
+    await ip.fill('2001:DB8:0::1')
+    await ip.press('Enter')
+    await ip.fill('203.0.113.4')
+    await main(page).getByRole('button', { name: S.addIp }).click()
+    await expect(chips(page)).toHaveText(['2001:db8::1', '203.0.113.4'])
+    // Checked on Add: a duplicate in another spelling is refused and nothing is submitted.
+    await ip.fill('2001:db8:0:0::1')
+    await ip.press('Enter')
+    await expect(ip).toHaveAttribute('aria-invalid', 'true')
+    await expect(main(page).getByText(S.errors.ipDuplicate)).toBeVisible()
+    await expect(page).toHaveURL(/\/servers\/new$/)
+    await ip.fill('')
+    await field(page, S.notes).fill('line one\nline two')
+
+    await main(page).getByRole('button', { name: S.save }).click()
+    await expect(page).toHaveURL(/\/servers\/\d+$/)
+    const saved = await readServer(page, Number(new URL(page.url()).pathname.split('/').at(-1)))
+    expect(saved).toMatchObject({
+      hostname: `web-${id}`,
+      plan: 'VPS L',
+      provider: { name: `Prov-${id}` },
+      location: { id: location.id, name: location.name },
+      os: { id: os.id, name: os.name },
+      virt: 'lxc',
+      cpu_cores: 4,
+      cpu_model: 'AMD EPYC 7543',
+      ram_mb: 8 * 1024,
+      disks: [
+        { size_mb: 100 * 1024, media: 'nvme' },
+        { size_mb: 2 * 1024 * 1024, media: 'hdd' },
+      ],
+      bandwidth_mb: 2 * 1024 * 1024,
+      port_speed_mbps: 1000,
+      network_type: 'dual',
+      price_cents: 1250,
+      currency: 'USD',
+      term: 'monthly',
+      next_due_date: '2027-01-15',
+      auto_renew: true,
+      original_price_cents: null,
+      initial_price_cents: 1250,
+      initial_currency: 'USD',
+      promo: true,
+      flash: true,
+      keep: true,
+      active: true,
+      transferrable: true,
+      owned_since: '2025-06-01',
+      show_public: true,
+      labels: [{ name: `edge-${id}` }],
+      ips: ['2001:db8::1', '203.0.113.4'],
+      notes: 'line one\nline two',
+    })
+  })
+
+  test('edit shows the stored values and replaces labels, IPs and disks', async ({ page }) => {
+    const id = uid()
+    await page.goto('/servers')
+    const [kept, dropped] = [await seed(page, 'labels', `keep-${id}`), await seed(page, 'labels', `drop-${id}`)]
+    const server = await seedServer(page, {
+      labels: [kept.id, dropped.id],
+      ips: ['203.0.113.10', '2001:db8::10'],
+      disks: [
+        { size_mb: 50 * 1024, media: 'ssd' },
+        { size_mb: 1024 * 1024, media: 'hdd' },
+      ],
+    })
+    await page.goto(`/servers/${server.id}/edit`)
+    await expect(main(page).getByRole('heading', { level: 1, name: S.edit })).toBeVisible()
+    await expect(field(page, S.hostname)).toHaveValue(String(server.hostname))
+    await expect(disk(page, 1).getByLabel(S.diskSize, { exact: true })).toHaveValue('50')
+    await expect(disk(page, 2).getByLabel(S.diskSize, { exact: true })).toHaveValue('1')
+    await expect(disk(page, 2).getByRole('combobox', { name: S.diskUnit, exact: true })).toContainText('TB')
+    await expect(chips(page)).toHaveText(['203.0.113.10', '2001:db8::10'])
+
+    // The initial price is shown on edit, collapsed until asked for.
+    await expect(field(page, S.initialAmount)).toHaveCount(0)
+    await main(page).getByRole('button', { name: S.changeInitial }).click()
+    await expect(field(page, S.initialAmount)).toHaveValue('10.00')
+
+    await picker(page, S.labels).click()
+    await page.getByRole('option', { name: dropped.name, exact: true }).click()
+    await page.keyboard.press('Escape')
+    await pick(page, S.labels, `new-${id}`, true)
+    await main(page).getByRole('button', { name: S.removeIp('203.0.113.10') }).click()
+    await field(page, S.ipInput).fill('198.51.100.7')
+    await field(page, S.ipInput).press('Enter')
+    await main(page).getByRole('button', { name: S.removeDisk(1) }).click()
+    await expect(disk(page, 2)).toHaveCount(0)
+    await main(page).getByRole('button', { name: S.addDisk }).click()
+    await disk(page, 2).getByLabel(S.diskSize, { exact: true }).fill('0.5')
+    await choose(page, disk(page, 2).getByRole('combobox', { name: S.media, exact: true }), S.medias.ssd)
+
+    await main(page).getByRole('button', { name: S.save }).click()
+    await expect(page).toHaveURL(new RegExp(`/servers/${server.id}$`))
+    expect(await readServer(page, server.id)).toMatchObject({
+      hostname: server.hostname,
+      labels: [{ name: kept.name }, { name: `new-${id}` }],
+      ips: ['2001:db8::10', '198.51.100.7'],
+      disks: [
+        { size_mb: 1024 * 1024, media: 'hdd' },
+        { size_mb: 512 * 1024, media: 'ssd' },
+      ],
+      initial_price_cents: 1000,
+      initial_currency: 'USD',
+    })
+  })
+
+  test('Flash checks Promo and locks it until Flash is off', async ({ page }) => {
+    await openNew(page)
+    const [promo, flash] = [flag(page, S.promo), flag(page, S.flash)]
+    await expect(promo).not.toBeChecked()
+    await flash.click()
+    await expect(flash).toBeChecked()
+    await expect(promo).toBeChecked()
+    await expect(promo).toBeDisabled()
+    await flash.click()
+    await expect(promo).toBeEnabled()
+    await expect(promo).toBeChecked()
+    await promo.click()
+    await expect(promo).not.toBeChecked()
+  })
+
+  test.describe('a refused save', () => {
+    test.use({ allowedConsoleErrors: [{ text: failedResource('422'), path: '/api/servers' }] })
+
+    test("puts the core's messages under their fields and focuses the first", async ({ page }) => {
+      await openNew(page)
+      await field(page, S.hostname).fill(`no-catalogs-${uid()}`)
+      await amount(page).fill('5')
+      await main(page).getByRole('button', { name: S.save }).click()
+      const provider = picker(page, S.provider)
+      await expect(provider).toBeFocused()
+      for (const label of [S.provider, S.location, S.os]) {
+        await expect(picker(page, label)).toHaveAttribute('aria-invalid', 'true')
+        await expect(picker(page, label)).toHaveAccessibleDescription('required')
+      }
+      await expect(page).toHaveURL(/\/servers\/new$/)
+      await expect(main(page).getByRole('alert')).toHaveCount(0)
+    })
+  })
+
+  test.describe('a failed save', () => {
+    test.use({ allowedConsoleErrors: [{ text: failedResource('500'), path: '/api/servers' }] })
+
+    test('shows an alert above the buttons and stays on the form', async ({ page }) => {
+      await page.route('/api/servers', (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ status: 500, json: { error: 'internal error' } })
+          : route.continue(),
+      )
+      await openNew(page)
+      await amount(page).fill('5')
+      await main(page).getByRole('button', { name: S.save }).click()
+      const alert = main(page).getByRole('alert')
+      await expect(alert).toHaveText(S.saveFailed('internal error'))
+      const save = await main(page).getByRole('button', { name: S.save }).boundingBox()
+      expect((await alert.boundingBox())!.y).toBeLessThan(save!.y)
+      await expect(page).toHaveURL(/\/servers\/new$/)
+    })
+  })
+
+  test('at 320 px the form with long values has no overflow and is axe clean', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 })
+    await page.goto('/servers')
+    const label = await seed(page, 'labels', `${'l'.repeat(56)}-${uid()}`)
+    const server = await seedServer(page, {
+      hostname: `${'h'.repeat(60)}.${'o'.repeat(60)}.${'s'.repeat(60)}.${'t'.repeat(60)}.example`,
+      plan: 'p'.repeat(128),
+      cpu_model: 'c'.repeat(128),
+      disks: [
+        { size_mb: 1024 * 1024 * 1024, media: 'nvme' },
+        { size_mb: 1536, media: 'ssd' },
+      ],
+      labels: [label.id],
+      ips: ['2001:db8:1234:5678:9abc:def0:1234:5678', 'fe80:1:2:3:4:5:6:7', '203.0.113.200'],
+      notes: 'n'.repeat(2000),
+    })
+    await page.goto(`/servers/${server.id}/edit`)
+    await expect(main(page).getByRole('heading', { level: 1, name: S.edit })).toBeVisible()
+    await main(page).getByRole('button', { name: S.changeInitial }).click()
+    await settled(page)
+    await expectNoHorizontalOverflow(page)
+    await expectNoSeriousAxeViolations(page)
+
+    await openNew(page)
+    await main(page).getByRole('button', { name: S.addDisk }).click()
+    await main(page).getByRole('button', { name: S.addDisk }).click()
+    await expectNoHorizontalOverflow(page)
+    await expectNoSeriousAxeViolations(page)
+  })
 })
 
 for (const width of [320, 390]) {

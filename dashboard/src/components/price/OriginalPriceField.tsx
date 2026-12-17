@@ -58,13 +58,13 @@ export function OriginalPriceField({ value, onChange, errors = {} }: OriginalPri
   }
 
   const partial = left && state === 'partial'
-  const missing: PriceErrors = partial
-    ? {
-        amount: value.amount.trim() === '' || undefined,
-        currency: value.currency === '' || undefined,
-        term: value.term === '' || undefined,
-      }
-    : {}
+  // A given message wins; an `errors` key present but undefined must not hide a missing part.
+  const missing = (empty: boolean) => (partial && empty) || undefined
+  const shown: PriceErrors = {
+    amount: errors.amount ?? missing(value.amount.trim() === ''),
+    currency: errors.currency ?? missing(value.currency === ''),
+    term: errors.term ?? missing(value.term === ''),
+  }
 
   return (
     <fieldset
@@ -77,7 +77,7 @@ export function OriginalPriceField({ value, onChange, errors = {} }: OriginalPri
       <p id={hintId} className="text-muted-foreground text-xs">
         {S.originalHint}
       </p>
-      <PriceField value={value} onChange={onChange} errors={{ ...missing, ...errors }} labels={LABELS} />
+      <PriceField value={value} onChange={onChange} errors={shown} labels={LABELS} />
       <p id={errorId} aria-live="polite" className="text-destructive-foreground text-xs">
         {partial ? S.allOrNone : ''}
       </p>
