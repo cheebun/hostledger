@@ -78,7 +78,8 @@ Decision: **sqlx `Any` driver + portable SQL**, one pool type for both backends.
   only in the repository function that needs it, never in handlers.
 - Portable column types for the new schema (applied by every later module):
   - ids: `BIGINT` PK (`INTEGER PRIMARY KEY` on SQLite, `BIGINT GENERATED ALWAYS AS IDENTITY` on PG)
-  - money: `BIGINT` minor units (cents) — no floating point; the API exposes amounts as JSON numbers with two decimals
+  - money: `BIGINT` minor units (cents) — no floating point; the API exposes amounts as integer cents too
+    (`*_cents` fields, decided 2026-12-17)
   - booleans: `BOOLEAN` on PG, `INTEGER 0/1` on SQLite (never `BOOLEAN` there), decoded via `DbBool`
   - dates: `TEXT 'YYYY-MM-DD'`; timestamps: `BIGINT` unix seconds UTC
 - Migrations: `migrations/sqlite/*.sql` and `migrations/postgres/*.sql`, both embedded with
