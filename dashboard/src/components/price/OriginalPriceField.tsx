@@ -77,7 +77,7 @@ export function OriginalPriceField({ value, onChange, errors = {} }: OriginalPri
       <p id={hintId} className="text-muted-foreground text-xs">
         {S.originalHint}
       </p>
-      <PriceField value={value} onChange={onChange} errors={shown} labels={LABELS} />
+      <PriceField value={value} onChange={onChange} errors={shown} labels={LABELS} describedBy={errorId} />
       <p id={errorId} aria-live="polite" className="text-destructive-foreground text-xs">
         {partial ? S.allOrNone : ''}
       </p>

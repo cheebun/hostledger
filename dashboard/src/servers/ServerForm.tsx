@@ -408,7 +408,8 @@ function SizeField({ label, value, onChange, error, placeholder }: SizeFieldProp
   )
 }
 
-/** Disk rows: size + unit + media each; Add focuses the new row, Remove moves focus to the next row or Add. */
+/** Disk rows: size + unit + media each; Add focuses the new row, Remove focuses the next row's Remove, else the
+ * previous row's, else Add. */
 function Disks({
   disks,
   onChange,
@@ -419,20 +420,21 @@ function Disks({
   errors: FormErrors
 }) {
   const ref = useRef<HTMLFieldSetElement>(null)
-  const sizeInputs = () => ref.current?.querySelectorAll<HTMLElement>('[data-disk-size]') ?? []
+  const all = (selector: string) => ref.current?.querySelectorAll<HTMLElement>(selector) ?? []
   const addRef = useRef<HTMLButtonElement>(null)
   const update = (n: number, patch: Partial<DiskInput>) =>
     onChange(disks.map((d, i) => (i === n ? { ...d, ...patch } : d)))
 
   function add() {
     flushSync(() => onChange([...disks, newDisk(disks)]))
-    const inputs = sizeInputs()
+    const inputs = all('[data-disk-size]')
     inputs[inputs.length - 1]?.focus()
   }
 
   function remove(n: number) {
     flushSync(() => onChange(disks.filter((_, i) => i !== n)))
-    ;(sizeInputs()[n] ?? addRef.current)?.focus()
+    const removes = all('[data-disk-remove]')
+    ;(removes[n] ?? removes[n - 1] ?? addRef.current)?.focus()
   }
 
   return (
@@ -464,7 +466,12 @@ function Disks({
             onChange={(media) => update(n, { media })}
             error={errors[`disks.${n}.media`]}
           />
-          <Button variant="ghost" className={`${BUTTON_CLASS} justify-self-start sm:col-span-3`} onClick={() => remove(n)}>
+          <Button
+            variant="ghost"
+            className={`${BUTTON_CLASS} justify-self-start sm:col-span-3`}
+            onClick={() => remove(n)}
+            data-disk-remove=""
+          >
             <XIcon aria-hidden />
             {S.removeDisk(n + 1)}
           </Button>

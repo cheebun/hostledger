@@ -433,12 +433,26 @@ describe('toRequest', () => {
     })
   })
 
-  it('leaves missing choices for the core to report', () => {
-    const r = toRequest({ ...defaultValues(), price: { amount: '1', currency: '', term: '' } }, 'create')
-    expect(r.ok && r.body).toMatchObject({ provider_id: null, location_id: null, os_id: null })
-    expect(r.ok && [r.body.currency, r.body.term]).toEqual([null, null])
-    const disk = toRequest({ ...filled(), disks: [{ size: '', unit: 'GB', media: 'ssd' }] }, 'create')
-    expect(disk.ok && disk.body.disks).toEqual([{ size_mb: null, media: 'ssd' }])
+  it('reports every missing required field at once, in words', () => {
+    const empty = { ...defaultValues(), price: { amount: '', currency: '', term: '' } as const }
+    const r = toRequest({ ...empty, disks: [{ size: '', unit: 'GB', media: 'ssd' }] }, 'create')
+    expect(r).toEqual({
+      ok: false,
+      errors: {
+        hostname: E.required.hostname,
+        provider: E.required.provider,
+        location: E.required.location,
+        os: E.required.os,
+        'price.amount': strings.price.amountErrors.required,
+        'price.currency': E.required.currency,
+        'price.term': E.required.term,
+        'disks.0.size': E.required.diskSize,
+      },
+    })
+    expect(toRequest({ ...filled(), hostname: '   ' }, 'create')).toEqual({
+      ok: false,
+      errors: { hostname: E.required.hostname },
+    })
   })
 
   it('keeps Promo on whenever Flash is on', () => {
@@ -533,7 +547,7 @@ describe('clearErrors', () => {
 })
 
 describe('formErrors', () => {
-  it('maps 422 field keys to form paths', () => {
+  it('maps 422 field keys to form paths and the core\'s messages to words', () => {
     expect(
       formErrors({
         hostname: 'required',
@@ -541,41 +555,41 @@ describe('formErrors', () => {
         location_id: 'required',
         os_id: 'required',
         price_cents: 'must not be negative',
-        currency: 'unknown currency',
+        currency: 'required',
         term: 'unknown term',
-        original_price_cents: 'p',
-        original_currency: 'c',
-        original_term: 't',
+        original_price_cents: 'is too large',
+        original_currency: 'must be a 3-letter upper-case currency code',
+        original_term: 'required with the other parts of this price',
         initial_price_cents: 'set from the price on create',
-        initial_currency: 'i',
-        ram_mb: 'r',
-        bandwidth_mb: 'b',
+        initial_currency: 'something new',
+        ram_mb: 'must be between 1 and 1099511627776',
+        bandwidth_mb: 'required',
         'disks.2.size_mb': 'required',
         'disks.2.media': 'unknown media',
         'ips.3': 'duplicate',
         labels: 'unknown label',
-        notes: 'n',
+        notes: 'must be at most 10000 characters',
       }),
     ).toEqual({
-      hostname: 'required',
-      provider: 'unknown provider',
-      location: 'required',
-      os: 'required',
-      'price.amount': 'must not be negative',
-      'price.currency': 'unknown currency',
-      'price.term': 'unknown term',
-      'original.amount': 'p',
-      'original.currency': 'c',
-      'original.term': 't',
-      'initial.amount': 'set from the price on create',
-      'initial.currency': 'i',
-      ram: 'r',
-      bandwidth: 'b',
-      'disks.2.size': 'required',
-      'disks.2.media': 'unknown media',
-      'ips.3': 'duplicate',
-      labels: 'unknown label',
-      notes: 'n',
+      hostname: E.required.hostname,
+      provider: E.core['unknown provider'],
+      location: E.required.location,
+      os: E.required.os,
+      'price.amount': strings.price.amountErrors.negative,
+      'price.currency': E.required.currency,
+      'price.term': E.core['unknown term'],
+      'original.amount': strings.price.amountErrors.tooLarge,
+      'original.currency': E.core['must be a 3-letter upper-case currency code'],
+      'original.term': E.core['required with the other parts of this price'],
+      'initial.amount': E.core['set from the price on create'],
+      'initial.currency': 'something new',
+      ram: E.count(1099511627776),
+      bandwidth: E.required.other,
+      'disks.2.size': E.required.diskSize,
+      'disks.2.media': E.core['unknown media'],
+      'ips.3': E.ipDuplicate,
+      labels: E.core['unknown label'],
+      notes: E.core['must be at most 10000 characters'],
     })
   })
 })

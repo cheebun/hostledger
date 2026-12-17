@@ -140,6 +140,7 @@ test('the original price is collapsed until used, then all three parts or none',
   await page.getByLabel(strings.servers.hostname, { exact: true }).focus()
   await expect(allOrNone).toBeVisible()
   await expect(select(page, S.originalTerm)).toHaveAttribute('aria-invalid', 'true')
+  await expect(select(page, S.originalTerm)).toHaveAccessibleDescription(S.allOrNone)
   await expect(select(page, S.originalCurrency)).not.toHaveAttribute('aria-invalid', 'true')
   await expect(amount).not.toHaveAttribute('aria-invalid', 'true')
   await choose(page, S.originalTerm, S.terms.annual)

@@ -26,13 +26,15 @@ export type PriceFieldProps = {
   onChange: (value: PriceInput) => void
   errors?: PriceErrors
   labels?: PriceLabels
+  /** The id of the message elsewhere that explains the parts marked `true`. */
+  describedBy?: string
 }
 
 /**
  * Amount, currency and term. The amount stays text (`inputmode="decimal"`); once the input is left, a non-empty
  * amount that `parseAmount` refuses says why. `errors` (e.g. a 422's `fields`) win over that check.
  */
-export function PriceField({ value, onChange, errors = {}, labels = PRICE_LABELS }: PriceFieldProps) {
+export function PriceField({ value, onChange, errors = {}, labels = PRICE_LABELS, describedBy }: PriceFieldProps) {
   const [left, setLeft] = useState(false)
   const currencies = useQuery(currenciesQuery)
   const set = (patch: Partial<PriceInput>) => onChange({ ...value, ...patch })
@@ -43,6 +45,8 @@ export function PriceField({ value, onChange, errors = {}, labels = PRICE_LABELS
   // A stored code without a rate any more is still offered, so the select never loses the value.
   const codes = currencies.data ?? []
   const currencyItems = value.currency && !codes.includes(value.currency) ? [value.currency, ...codes] : codes
+  // A part is never invalid without a message that says why.
+  const describe = (part: keyof PriceInput) => (errors[part] === true ? describedBy : undefined)
 
   return (
     <div className="grid w-full gap-4 sm:grid-cols-3">
@@ -52,6 +56,7 @@ export function PriceField({ value, onChange, errors = {}, labels = PRICE_LABELS
           value={value.amount}
           onChange={(e) => set({ amount: e.target.value })}
           onBlur={() => setLeft(true)}
+          aria-describedby={describe('amount')}
           inputMode="decimal"
           autoComplete="off"
           spellCheck={false}
@@ -66,7 +71,7 @@ export function PriceField({ value, onChange, errors = {}, labels = PRICE_LABELS
           onValueChange={(currency) => set({ currency: currency ?? '' })}
           items={currencyItems.map((code) => ({ value: code, label: code }))}
         >
-          <SelectTrigger className={TRIGGER_CLASS}>
+          <SelectTrigger className={TRIGGER_CLASS} aria-describedby={describe('currency')}>
             <SelectValue placeholder={S.choose} />
           </SelectTrigger>
           <SelectPopup>
@@ -86,7 +91,7 @@ export function PriceField({ value, onChange, errors = {}, labels = PRICE_LABELS
           onValueChange={(term: Term | null) => set({ term: term ?? '' })}
           items={TERM_ITEMS}
         >
-          <SelectTrigger className={TRIGGER_CLASS}>
+          <SelectTrigger className={TRIGGER_CLASS} aria-describedby={describe('term')}>
             <SelectValue placeholder={S.choose} />
           </SelectTrigger>
           <SelectPopup>
