@@ -18,6 +18,12 @@ const uid = () => Math.random().toString(36).slice(2, 8)
 const main = (page: Page) => page.locator('main#main')
 const options = (page: Page) => page.getByRole('listbox').getByRole('option')
 
+/** Opens the list and waits for its requests: a reload that cuts one off is a page error on WebKit. */
+async function openList(page: Page) {
+  await page.goto('/servers')
+  await page.waitForLoadState('networkidle')
+}
+
 async function openNew(page: Page) {
   await page.goto('/servers/new')
   await expect(main(page).getByRole('heading', { level: 1, name: S.new })).toBeVisible()
@@ -464,7 +470,7 @@ test.describe('the server form', () => {
   test('an IP typed but not added is checked on Save: invalid blocks it at the IP field, valid is saved', async ({
     page,
   }) => {
-    await page.goto('/servers')
+    await openList(page)
     const server = await seedServer(page, { ips: ['203.0.113.10'] })
     await page.goto(`/servers/${server.id}/edit`)
     const ip = field(page, S.ipInput)
@@ -677,3 +683,199 @@ for (const width of [320, 390]) {
     })
   })
 }
+
+test.describe('the detail page and the list', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+  })
+  const card = (page: Page, title: string) => main(page).getByRole('region', { name: title, exact: true })
+  /** The value next to a term in a card's description list. */
+  const value = (scope: Locator, term: string) =>
+    scope
+      .getByRole('term')
+      .filter({ hasText: new RegExp(`^${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })
+      .locator('xpath=following-sibling::dd[1]')
+
+  test('shows every saved field and the money the core computed, notes as text with line breaks', async ({
+    page,
+  }) => {
+    const id = uid()
+    await openList(page)
+    const [a, b] = [await seed(page, 'labels', `zeta-${id}`), await seed(page, 'labels', `Alpha-${id}`)]
+    const notes = '<b>not bold</b>\nsecond line'
+    const server = await seedServer(page, {
+      hostname: `fra-${id}.example.net`,
+      plan: 'VPS L',
+      virt: 'lxc',
+      cpu_cores: 4,
+      cpu_model: 'AMD EPYC 7543',
+      ram_mb: 1536,
+      disks: [
+        { size_mb: 100 * 1024, media: 'nvme' },
+        { size_mb: 2 * 1024 * 1024, media: 'hdd' },
+      ],
+      port_speed_mbps: 2500,
+      network_type: 'dual',
+      price_cents: 1250,
+      next_due_date: '2027-01-15',
+      auto_renew: true,
+      original_price_cents: 2500,
+      original_currency: 'USD',
+      original_term: 'monthly',
+      flash: true,
+      keep: false,
+      transferrable: true,
+      owned_since: '2025-06-01',
+      labels: [a.id, b.id],
+      ips: ['203.0.113.4', '2001:db8::1'],
+      notes,
+    })
+    // POST sets the initial price from the price; a PUT gives it a value to compare against.
+    const res = await page.request.put(`/api/servers/${server.id}`, {
+      data: {
+        ...server,
+        provider_id: (server.provider as { id: number }).id,
+        location_id: (server.location as { id: number }).id,
+        os_id: (server.os as { id: number }).id,
+        labels: [a.id, b.id],
+        initial_price_cents: 1000,
+        initial_currency: 'USD',
+      },
+      headers: await writeHeaders(page),
+    })
+    expect(res.status(), await res.text()).toBe(200)
+
+    await page.goto(`/servers/${server.id}`)
+    await expect(main(page).getByRole('heading', { level: 1, name: `fra-${id}.example.net` })).toBeVisible()
+    await expect(main(page).getByRole('list', { name: S.flags })).toHaveText([S.promo, S.flash].join(''))
+
+    const srv = card(page, S.sections.server)
+    const name = (key: string) => (server[key] as { name: string }).name
+    await expect(value(srv, S.plan)).toHaveText('VPS L')
+    await expect(value(srv, S.provider)).toHaveText(name('provider'))
+    await expect(value(srv, S.location)).toHaveText(name('location'))
+    await expect(value(srv, S.os)).toHaveText(name('os'))
+    await expect(value(srv, S.virt)).toHaveText(S.virts.lxc)
+    await expect(value(srv, S.transferrable)).toHaveText(S.yes)
+    await expect(value(srv, S.ownedSince)).toHaveText('2025-06-01')
+    await expect(value(srv, S.showPublic)).toHaveText(S.no)
+
+    const specs = card(page, S.sections.specs)
+    await expect(value(specs, S.cpuCores)).toHaveText('4')
+    await expect(value(specs, S.cpuModel)).toHaveText('AMD EPYC 7543')
+    await expect(value(specs, S.ram)).toHaveText('1.5 GB')
+    await expect(value(specs, S.disks).getByRole('listitem')).toHaveText(['100 GB NVMe', '2 TB HDD'])
+    await expect(value(specs, S.bandwidth)).toHaveText(S.unlimited)
+    await expect(value(specs, S.port)).toHaveText('2.5 Gbit/s')
+    await expect(value(specs, S.networkType)).toHaveText(S.networkTypes.dual)
+
+    const price = card(page, S.sections.price)
+    await expect(value(price, strings.price.amount)).toHaveText(S.priceTerm('$12.50', strings.price.terms.monthly))
+    await expect(value(price, S.monthly)).toHaveText('$12.50')
+    await expect(value(price, S.yearly)).toHaveText('$150.00')
+    await expect(value(price, S.nextDue)).toHaveText('2027-01-15')
+    await expect(value(price, strings.price.autoRenew)).toHaveText(S.yes)
+    await expect(value(price, strings.price.original)).toContainText(S.priceTerm('$25.00', strings.price.terms.monthly))
+    await expect(value(price, strings.price.original)).toContainText(strings.price.off(50))
+    await expect(value(price, strings.price.original)).toContainText(strings.price.saves('$150.00', true))
+    await expect(value(price, S.initial)).toContainText('$10.00')
+    await expect(value(price, S.initial)).toContainText(S.sincePurchase('+25'))
+
+    // Labels in name order, case-insensitively.
+    await expect(card(page, S.labels).getByRole('listitem')).toHaveText([`Alpha-${id}`, `zeta-${id}`])
+    await expect(card(page, S.ips).getByRole('listitem')).toHaveText(['203.0.113.4', '2001:db8::1'])
+    const shown = card(page, S.notes).getByText('not bold', { exact: false })
+    expect(await shown.innerText()).toBe(notes)
+    await expect(card(page, S.notes).locator('b')).toHaveCount(0)
+  })
+
+  test('marks an inactive server and a price without a rate as not converted', async ({ page }) => {
+    await openList(page)
+    const server = await seedServer(page, { active: false, currency: 'CHF', term: 'annual' })
+    await page.goto(`/servers/${server.id}`)
+    await expect(main(page).getByRole('list', { name: S.flags })).toHaveText([S.inactive, S.keep].join(''))
+    const price = card(page, S.sections.price)
+    await expect(value(price, S.monthly)).toHaveText(S.notConverted)
+    await expect(value(price, S.yearly)).toHaveText(S.notConverted)
+    // Same currency as the price: compared without a rate.
+    await expect(value(price, S.initial)).toContainText(S.unchangedSincePurchase)
+  })
+
+  test('delete asks first: Cancel keeps the server, Delete removes it and returns to the list', async ({ page }) => {
+    await openList(page)
+    const server = await seedServer(page)
+    const name = String(server.hostname)
+    await page.goto('/servers')
+    await expect(main(page).getByRole('link', { name })).toBeVisible()
+    await main(page).getByRole('link', { name }).click()
+    await expect(page).toHaveURL(new RegExp(`/servers/${server.id}$`))
+
+    const del = main(page).getByRole('button', { name: S.delete, exact: true })
+    await del.click()
+    const dialog = page.getByRole('alertdialog', { name: S.deleteTitle(name) })
+    await expect(dialog).toBeVisible()
+    await settled(page)
+    await expectNoSeriousAxeViolations(page)
+    await dialog.getByRole('button', { name: S.cancel }).click()
+    await expect(dialog).toBeHidden()
+    await expect(del).toBeFocused()
+    expect((await page.request.get(`/api/servers/${server.id}`)).status()).toBe(200)
+
+    await del.click()
+    await page.getByRole('alertdialog').getByRole('button', { name: S.delete, exact: true }).click()
+    await expect(page).toHaveURL(/\/servers$/)
+    await expect(main(page).getByRole('heading', { level: 1, name: strings.nav.servers })).toBeVisible()
+    await expect(main(page).getByRole('link', { name })).toHaveCount(0)
+    expect((await page.request.get(`/api/servers/${server.id}`)).status()).toBe(404)
+  })
+
+  test('list → detail → edit → detail shows the edit', async ({ page }) => {
+    await openList(page)
+    const server = await seedServer(page, { active: false })
+    const name = String(server.hostname)
+    await page.reload()
+    const row = main(page).getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) })
+    await expect(row.getByRole('cell')).toHaveText([
+      name,
+      String((server.provider as { name: string }).name),
+      String((server.location as { name: string }).name),
+      S.priceTerm('$10.00', strings.price.terms.monthly),
+      S.notSet,
+      [S.inactive, S.keep].join(''),
+    ])
+    await row.getByRole('link', { name }).click()
+    await expect(main(page).getByRole('heading', { level: 1, name })).toBeVisible()
+    await main(page).getByRole('link', { name: S.editAction }).click()
+    await expect(page).toHaveURL(new RegExp(`/servers/${server.id}/edit$`))
+    await main(page).getByLabel(S.plan, { exact: true }).fill('Edited plan')
+    await main(page).getByRole('button', { name: S.save }).click()
+    await expect(page).toHaveURL(new RegExp(`/servers/${server.id}$`))
+    await expect(value(card(page, S.sections.server), S.plan)).toHaveText('Edited plan')
+  })
+
+  test('below md the list shows cards that link to the detail page', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await openList(page)
+    const server = await seedServer(page, { active: false })
+    const name = String(server.hostname)
+    await page.reload()
+    await expect(main(page).getByRole('table')).toBeHidden()
+    const item = main(page).getByRole('link', { name: new RegExp(`^${name}\\b`) })
+    await expect(item).toContainText(S.inactive)
+    await expect(item).toContainText(S.priceTerm('$10.00', strings.price.terms.monthly))
+    await item.click()
+    await expect(main(page).getByRole('heading', { level: 1, name })).toBeVisible()
+    await expectNoHorizontalOverflow(page)
+  })
+
+  test.describe('an unknown id', () => {
+    test.use({ allowedConsoleErrors: [{ text: failedResource('404'), path: /^\/api\/servers\/\d+$/ }] })
+
+    for (const path of ['/servers/999999999', '/servers/abc', '/servers/999999999/edit']) {
+      test(`${path} shows the not-found page`, async ({ page }) => {
+        await page.goto(path)
+        await expect(main(page).getByRole('heading', { level: 1, name: strings.notFound.title })).toBeVisible()
+      })
+    }
+  })
+})

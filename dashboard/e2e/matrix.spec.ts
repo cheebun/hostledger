@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { nav } from '../src/nav'
 import { strings } from '../src/strings'
+import { SEEDED_SERVER } from './admin'
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -13,10 +15,16 @@ import {
 // Every test loads its own page and only reads from the core, so they can share it in parallel.
 test.describe.configure({ mode: 'parallel' })
 
+/** Stands for the id (in a path) or the hostname (as a heading) of the server auth.setup.ts seeds; titles are
+ * fixed before setup runs, so tests look it up when they open the page. */
+const SEEDED = '<seeded>'
+
 /** Every nav entry, the sub-pages below, and a 300-character unknown path; a new nav entry joins automatically. */
 const routes = [
   ...nav.map(({ to, label }) => ({ path: to, heading: label })),
   { path: '/servers/new', heading: strings.servers.new },
+  { path: `/servers/${SEEDED}`, heading: SEEDED },
+  { path: `/servers/${SEEDED}/edit`, heading: strings.servers.edit },
   { path: `/${'a'.repeat(299)}`, heading: strings.notFound.title },
 ]
 const WIDTHS = [320, 360, 390, 768, 1024, 1440]
@@ -26,11 +34,15 @@ const MIN_TARGET = 44
 
 type Route = { path: string; heading: string }
 
-const routeName = (path: string) => (path.length > 20 ? `${path.slice(0, 12)}… (${path.length} chars)` : path)
+const routeName = (path: string) => (path.length > 40 ? `${path.slice(0, 12)}… (${path.length} chars)` : path)
 
 async function openRoute(page: Page, route: Route) {
-  await page.goto(route.path)
-  await expect(page.locator('main#main').getByRole('heading', { level: 1, name: route.heading })).toBeVisible()
+  const seeded = route.path.includes(SEEDED)
+    ? (JSON.parse(readFileSync(SEEDED_SERVER, 'utf8')) as { id: number; hostname: string })
+    : undefined
+  await page.goto(route.path.replace(SEEDED, String(seeded?.id)))
+  const heading = route.heading === SEEDED ? seeded!.hostname : route.heading
+  await expect(page.locator('main#main').getByRole('heading', { level: 1, name: heading, exact: true })).toBeVisible()
 }
 
 /** Visible, non-inert interactive elements smaller than 44 × 44, described by tag, name and size. */

@@ -18,6 +18,7 @@ import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as AppCatalogsKindRouteImport } from './routes/_app.catalogs.$kind'
 import { Route as AppServersIndexRouteImport } from './routes/_app.servers.index'
 import { Route as AppServersNewRouteImport } from './routes/_app.servers.new'
+import { Route as AppServersIdIndexRouteImport } from './routes/_app.servers.$id.index'
 import { Route as AppServersIdEditRouteImport } from './routes/_app.servers.$id.edit'
 
 const AppRoute = AppRouteImport.update({
@@ -64,6 +65,11 @@ const AppServersNewRoute = AppServersNewRouteImport.update({
   path: '/servers/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppServersIdIndexRoute = AppServersIdIndexRouteImport.update({
+  id: '/servers/$id/',
+  path: '/servers/$id/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppServersIdEditRoute = AppServersIdEditRouteImport.update({
   id: '/servers/$id/edit',
   path: '/servers/$id/edit',
@@ -80,6 +86,7 @@ export interface FileRoutesByFullPath {
   '/servers/new': typeof AppServersNewRoute
   '/servers/': typeof AppServersIndexRoute
   '/servers/$id/edit': typeof AppServersIdEditRoute
+  '/servers/$id/': typeof AppServersIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -91,6 +98,7 @@ export interface FileRoutesByTo {
   '/servers/new': typeof AppServersNewRoute
   '/servers': typeof AppServersIndexRoute
   '/servers/$id/edit': typeof AppServersIdEditRoute
+  '/servers/$id': typeof AppServersIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -104,6 +112,7 @@ export interface FileRoutesById {
   '/_app/servers/new': typeof AppServersNewRoute
   '/_app/servers/': typeof AppServersIndexRoute
   '/_app/servers/$id/edit': typeof AppServersIdEditRoute
+  '/_app/servers/$id/': typeof AppServersIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -117,6 +126,7 @@ export interface FileRouteTypes {
     | '/servers/new'
     | '/servers/'
     | '/servers/$id/edit'
+    | '/servers/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -128,6 +138,7 @@ export interface FileRouteTypes {
     | '/servers/new'
     | '/servers'
     | '/servers/$id/edit'
+    | '/servers/$id'
   id:
     | '__root__'
     | '/_app'
@@ -140,6 +151,7 @@ export interface FileRouteTypes {
     | '/_app/servers/new'
     | '/_app/servers/'
     | '/_app/servers/$id/edit'
+    | '/_app/servers/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -212,6 +224,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppServersNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/servers/$id/': {
+      id: '/_app/servers/$id/'
+      path: '/servers/$id'
+      fullPath: '/servers/$id/'
+      preLoaderRoute: typeof AppServersIdIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/servers/$id/edit': {
       id: '/_app/servers/$id/edit'
       path: '/servers/$id/edit'
@@ -231,6 +250,7 @@ interface AppRouteChildren {
   AppServersNewRoute: typeof AppServersNewRoute
   AppServersIndexRoute: typeof AppServersIndexRoute
   AppServersIdEditRoute: typeof AppServersIdEditRoute
+  AppServersIdIndexRoute: typeof AppServersIdIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -242,6 +262,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppServersNewRoute: AppServersNewRoute,
   AppServersIndexRoute: AppServersIndexRoute,
   AppServersIdEditRoute: AppServersIdEditRoute,
+  AppServersIdIndexRoute: AppServersIdIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

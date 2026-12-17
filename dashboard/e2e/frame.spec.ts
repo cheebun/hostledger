@@ -35,9 +35,9 @@ for (const width of [320, 1440]) {
   }
 }
 
-// No sub-page route exists yet, so a not-found sub-path stands in: matching is by path, the page does not matter.
+// Matching is by path: a sub-page, or a not-found sub-path, marks its section; a mere prefix marks nothing.
 for (const [path, active] of [
-  ['/servers/12', '/servers'],
+  ['/servers/new', '/servers'],
   ['/catalogs/providers/12', '/catalogs/providers'],
   ['/serversx', undefined],
 ] as const) {
