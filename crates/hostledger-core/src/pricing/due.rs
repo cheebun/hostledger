@@ -17,8 +17,7 @@ pub struct DueTable {
     pub table: &'static str,
 }
 
-/// Empty until servers / services exist.
-pub static TABLES: &[DueTable] = &[];
+pub static TABLES: &[DueTable] = &[DueTable { table: "servers" }];
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct SweepCounts {
