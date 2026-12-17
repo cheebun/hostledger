@@ -69,7 +69,8 @@ indexes: servers(provider_id), (location_id), (os_id); server_labels(label_id); 
 - `virt`: `kvm`, `openvz`, `dedicated`, `lxc`, `semi_dedicated`, `vmware`, `nat` (shown as KVM, OpenVZ, Dedicated,
   LXC, Semi-dedicated, VMware, NAT). `network_type`: `ipv4`, `ipv6`, `dual`, `ipv4_nat`, `ipv4_nat_ipv6` (shown as
   IPv4, IPv6, IPv4 + IPv6, IPv4 NAT, IPv4 NAT + IPv6). `media`: `ssd`, `hdd`, `nvme`.
-- Disks, labels and IPs keep the order they were sent in (ordered by id; an edit replaces the whole set).
+- Disks and IPs keep the order they were sent in (ordered by id); labels are ordered by name, case-insensitively
+  (owner decision 2026-12-18). An edit replaces each whole set.
 - Registered: `catalogs::usage` gains `(providers, servers, provider_id)`, `(locations, servers, location_id)`,
   `(os, servers, os_id)`, `(labels, server_labels, label_id)`; `pricing::due::TABLES` gains `servers`.
 
@@ -153,8 +154,8 @@ Server JSON (request: the stored fields; response: all of them):
      checked on Add), *Notes* (textarea).
   Save and Cancel at the end. A `422` puts each message under its field and focuses the first one; other errors show
   an alert above the buttons. Save → detail page.
-- **`CatalogPicker`** behaviour is SPEC-catalogs' (type to filter, `Create "<typed>"` as the last option when nothing
-  matches, keyboard-operable, 44 px targets, full-height sheet on phones). **Price components** behaviour is
+- **`CatalogPicker`** behaviour is SPEC-catalogs' (type to filter, `Create "<typed>"` as the last option unless an
+  entry has exactly the typed name, keyboard-operable, 44 px targets, full-height sheet on phones). **Price components** behaviour is
   SPEC-pricing's (`PriceField`, `AutoRenewSwitch`, `OriginalPriceField`, `formatMoney`, `DiscountBadge`).
 - **Detail page**: hostname as the heading (wraps), flag badges (Inactive, Promo, Flash, Keep), then cards: Server,
   Specs, Price (native price; monthly / yearly in the display currency or "not converted"; `DiscountBadge` with

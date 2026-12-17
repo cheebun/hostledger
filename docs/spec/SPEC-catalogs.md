@@ -50,8 +50,9 @@ providers | locations | os | labels
   inline rename and a delete button. Delete asks for confirmation (coss ui Alert Dialog); an entry in use shows its
   count and its delete button is disabled with the reason as text, not only a tooltip.
 - **Picker** (`src/components/catalog/CatalogPicker.tsx`, coss ui Combobox on Base UI): single-select for
-  provider / location / OS, multi-select for labels; type to filter; when no entry matches, the last option is
-  `Create "<typed>"`, which calls `POST` and selects the result. Keyboard-operable, 44 px targets, full-height sheet
+  provider / location / OS, multi-select for labels; type to filter; the last option is `Create "<typed>"`,
+  which calls `POST` and selects the result, unless an entry already has the trimmed typed name in any case (partial
+  matches are listed above it; owner decision 2026-12-18). Keyboard-operable, 44 px targets, full-height sheet
   on phones. **Built and tested in `servers`** with its first real user, the server create/edit form (owner
   decision 2026-12-15); this behaviour stays the requirement. Reused by `services`.
 - Strings in `src/strings.ts`; any coss ui component copied in is reviewed for inline `<style>` (CSP unchanged).
