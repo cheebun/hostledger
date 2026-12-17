@@ -51,7 +51,7 @@ drag-resize, short-hostnames toggle) and the stat row with `GET /api/servers/sta
 - [x] Task 5: price form components + `formatMoney` / amount parsing (M)
 - [x] Task 6: server form logic and API client: schemas, defaults, request mapping, Flash ⇒ Promo, size units, IP check (S)
 - [x] Task 7: full server form — create and edit routes, disks, labels, IPs, notes, 422 mapping (M)
-- [ ] Task 8: detail page + delete, simple list, matrix with the seeded server (M)
+- [x] Task 8: detail page + delete, simple list, matrix with the seeded server (M)
 
 ### Checkpoint B
 - [ ] Browser QA pass (ego-browser subagent, desktop + phone, light + dark) of list, form, detail; owner looks

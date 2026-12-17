@@ -166,9 +166,10 @@ cards below, inactive marked, `limit=1000`. e2e setup seeds a server with long v
 notes); the matrix adds `/servers/<id>` and `/servers/<id>/edit`.
 
 **Acceptance criteria:**
-- [ ] e2e: detail shows every saved field and computed money; delete confirms and returns to the list
-- [ ] List shows the seeded server as a table row ≥ `md` and a card below; unknown id → not-found page
-- [ ] Matrix green with the three server routes on both browsers; full e2e time recorded (< 5 min)
+- [x] e2e: detail shows every saved field and computed money; delete confirms and returns to the list
+- [x] List shows the seeded server as a table row ≥ `md` and a card below; unknown id → not-found page
+- [x] Matrix green with the three server routes on both browsers; full e2e time recorded (< 5 min): 276 tests,
+  3.6 min locally (218 s wall clock incl. the cached core build), 2026-12-18
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 7
