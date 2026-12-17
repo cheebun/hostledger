@@ -29,7 +29,7 @@ export function ServerFlags({ server }: { server: Server }) {
   )
 }
 
-const CELL = 'p-2 align-top'
+const CELL = 'p-2 align-middle'
 
 /**
  * Part 1 list: a table from `md`, cards below; inactive servers are muted and flagged. Every row links to the

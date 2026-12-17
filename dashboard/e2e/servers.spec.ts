@@ -13,6 +13,7 @@ import {
 test.describe.configure({ mode: 'parallel' })
 
 const S = strings.servers
+const E = S.errors
 const P = strings.picker
 const uid = () => Math.random().toString(36).slice(2, 8)
 const main = (page: Page) => page.locator('main#main')
@@ -311,6 +312,98 @@ test.describe('the server form', () => {
     await expect(select).toContainText(option)
   }
 
+  /** Fills every required field, picking fresh catalog entries; call on the new-server page. */
+  async function fillRequired(page: Page) {
+    const id = uid()
+    const entries = [
+      [S.provider, await seed(page, 'providers', `Prov-${id}`)],
+      [S.location, await seed(page, 'locations', `Loc-${id}`)],
+      [S.os, await seed(page, 'os', `OS-${id}`)],
+    ] as const
+    await page.reload()
+    await field(page, S.hostname).fill(`host-${id}`)
+    for (const [label, entry] of entries) await pick(page, label, entry.name)
+    await amount(page).fill('5')
+  }
+
+  /** Contrast of an element's background with what is painted behind it, as WCAG computes it. */
+  const backgroundContrast = (el: Element) => {
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+    const layers: string[] = []
+    for (let n = el.parentElement; n; n = n.parentElement) layers.unshift(getComputedStyle(n).backgroundColor)
+    const luminance = (colors: string[]) => {
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, 1, 1)
+      for (const c of colors) {
+        ctx.fillStyle = c
+        ctx.fillRect(0, 0, 1, 1)
+      }
+      const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((v) => {
+        const c = v / 255
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const [a, b] = [luminance(layers), luminance([...layers, getComputedStyle(el).backgroundColor])]
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+  }
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`off and on switches stand out from the page by at least 3:1 (${colorScheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme })
+      await openNew(page)
+      if (colorScheme === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+      const [off, on] = [flag(page, S.transferrable), flag(page, S.active)]
+      await expect(off).not.toBeChecked()
+      await expect(on).toBeChecked()
+      for (const [state, control] of [
+        ['off', off],
+        ['on', on],
+      ] as const) {
+        const ratio = await control.evaluate(backgroundContrast)
+        expect(ratio, `${colorScheme} ${state}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(3)
+      }
+    })
+  }
+
+  test('an empty Save shows every required message at once and focuses Hostname', async ({ page }) => {
+    await openNew(page)
+    const posts: string[] = []
+    page.on('request', (r) => r.method() === 'POST' && posts.push(r.url()))
+    await main(page).getByRole('button', { name: S.save }).click()
+    await expect(field(page, S.hostname)).toBeFocused()
+    await expect(field(page, S.hostname)).toHaveAccessibleDescription(E.required.hostname)
+    for (const [label, message] of [
+      [S.provider, E.required.provider],
+      [S.location, E.required.location],
+      [S.os, E.required.os],
+    ]) {
+      await expect(picker(page, label)).toHaveAttribute('aria-invalid', 'true')
+      await expect(picker(page, label)).toHaveAccessibleDescription(message)
+    }
+    await expect(amount(page)).toHaveAccessibleDescription(strings.price.amountErrors.required)
+    await expect(main(page).locator('[aria-invalid="true"]')).toHaveCount(5)
+    expect(posts).toEqual([])
+  })
+
+  test('Remove disk moves focus to the next row, else the previous row, else Add disk', async ({ page }) => {
+    await openNew(page)
+    const add = main(page).getByRole('button', { name: S.addDisk })
+    const remove = (n: number) => main(page).getByRole('button', { name: S.removeDisk(n), exact: true })
+    for (const size of ['1', '2', '3']) {
+      await add.click()
+      await page.keyboard.type(size)
+    }
+    await remove(2).click()
+    await expect(disk(page, 3)).toHaveCount(0)
+    await expect(disk(page, 2).getByLabel(S.diskSize, { exact: true })).toHaveValue('3')
+    await expect(remove(2)).toBeFocused()
+    await remove(2).click()
+    await expect(remove(1)).toBeFocused()
+    await remove(1).click()
+    await expect(add).toBeFocused()
+  })
+
   test('creates a server with every section and saves it in one request', async ({ page }) => {
     const id = uid()
     await openNew(page)
@@ -493,7 +586,8 @@ test.describe('the server form', () => {
     await amount(page).fill('12,50')
     await field(page, S.cpuCores).fill('0')
     await main(page).getByRole('button', { name: S.save }).click()
-    await expect(field(page, S.cpuCores)).toBeFocused()
+    await expect(field(page, S.hostname)).toBeFocused()
+    await expect(field(page, S.cpuCores)).toHaveAttribute('aria-invalid', 'true')
     await expect(amount(page)).toHaveAttribute('aria-invalid', 'true')
     await amount(page).fill('12.50')
     await expect(amount(page)).not.toHaveAttribute('aria-invalid', 'true')
@@ -518,19 +612,48 @@ test.describe('the server form', () => {
   test.describe('a refused save', () => {
     test.use({ allowedConsoleErrors: [{ text: failedResource('422'), path: '/api/servers' }] })
 
-    test("puts the core's messages under their fields and focuses the first", async ({ page }) => {
+    test("puts the core's messages, in words, under their fields and focuses the first", async ({ page }) => {
+      await page.route('/api/servers', (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({
+              status: 422,
+              json: { error: 'validation failed', fields: { hostname: 'required', os_id: 'unknown OS' } },
+            })
+          : route.continue(),
+      )
       await openNew(page)
-      await field(page, S.hostname).fill(`no-catalogs-${uid()}`)
-      await amount(page).fill('5')
+      await fillRequired(page)
       await main(page).getByRole('button', { name: S.save }).click()
-      const provider = picker(page, S.provider)
-      await expect(provider).toBeFocused()
-      for (const label of [S.provider, S.location, S.os]) {
-        await expect(picker(page, label)).toHaveAttribute('aria-invalid', 'true')
-        await expect(picker(page, label)).toHaveAccessibleDescription('required')
-      }
+      await expect(field(page, S.hostname)).toBeFocused()
+      await expect(field(page, S.hostname)).toHaveAccessibleDescription(E.required.hostname)
+      await expect(picker(page, S.os)).toHaveAttribute('aria-invalid', 'true')
+      await expect(picker(page, S.os)).toHaveAccessibleDescription(E.core['unknown OS'])
       await expect(page).toHaveURL(/\/servers\/new$/)
       await expect(main(page).getByRole('alert')).toHaveCount(0)
+    })
+
+    test('an original price part is invalid only while a message says why', async ({ page }) => {
+      const PR = strings.price
+      const select = (label: string) => main(page).getByRole('combobox', { name: label, exact: true })
+      await openNew(page)
+      await fillRequired(page)
+      await main(page).getByRole('button', { name: PR.addOriginal }).click()
+      await field(page, PR.originalAmount).fill('20')
+      // The core refuses the missing currency and term.
+      await main(page).getByRole('button', { name: S.save }).click()
+      await expect(select(PR.originalCurrency)).toBeFocused()
+      const partMissing = E.core['required with the other parts of this price']
+      await expect(select(PR.originalTerm)).toHaveAccessibleDescription(partMissing)
+
+      await choose(page, select(PR.originalCurrency), 'GBP')
+      await expect(select(PR.originalCurrency)).not.toHaveAttribute('aria-invalid', 'true')
+      // The term's own message went with the change; it stays invalid only with the group's message.
+      const term = select(PR.originalTerm)
+      await expect(term).toHaveAttribute('aria-invalid', 'true')
+      await expect(term).toHaveAccessibleDescription(PR.allOrNone)
+      await choose(page, term, PR.terms.annual)
+      await expect(term).not.toHaveAttribute('aria-invalid', 'true')
+      await expect(term).toHaveAccessibleDescription('')
     })
   })
 
@@ -544,7 +667,7 @@ test.describe('the server form', () => {
           : route.continue(),
       )
       await openNew(page)
-      await amount(page).fill('5')
+      await fillRequired(page)
       await main(page).getByRole('button', { name: S.save }).click()
       const alert = main(page).getByRole('alert')
       await expect(alert).toHaveText(S.saveFailed('internal error'))
@@ -851,6 +974,22 @@ test.describe('the detail page and the list', () => {
     await main(page).getByRole('button', { name: S.save }).click()
     await expect(page).toHaveURL(new RegExp(`/servers/${server.id}$`))
     await expect(value(card(page, S.sections.server), S.plan)).toHaveText('Edited plan')
+  })
+
+  test('a list row lines its cells up: hostname and provider text start at the same height', async ({ page }) => {
+    await openList(page)
+    const server = await seedServer(page)
+    const name = String(server.hostname)
+    await page.reload()
+    const row = main(page).getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) })
+    const textTop = (cell: Locator) =>
+      cell.evaluate((td) => {
+        const range = document.createRange()
+        range.selectNodeContents(document.createTreeWalker(td, NodeFilter.SHOW_TEXT).nextNode()!)
+        return range.getBoundingClientRect().top
+      })
+    const [hostname, provider] = [await textTop(row.getByRole('cell').nth(0)), await textTop(row.getByRole('cell').nth(1))]
+    expect(Math.abs(hostname - provider), `hostname ${hostname}, provider ${provider}`).toBeLessThanOrEqual(2)
   })
 
   test('below md the list shows cards that link to the detail page', async ({ page }) => {

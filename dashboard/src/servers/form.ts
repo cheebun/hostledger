@@ -250,9 +250,9 @@ export function toForm(s: Server): ServerFormValues {
 }
 
 /**
- * The `POST` (`create`) or `PUT` (`update`) body, or the errors of inputs that cannot be encoded (amounts, sizes,
- * counts). Everything else goes as typed for the core to validate: empty choices go as `null` and come back as `422`
- * "required". Create never sends the initial price (the core copies the price); `one_time` never auto-renews.
+ * The `POST` (`create`) or `PUT` (`update`) body, or every error found in one pass: required fields left empty and
+ * inputs that cannot be encoded (amounts, sizes, counts). Everything else goes as typed for the core to validate.
+ * Create never sends the initial price (the core copies the price); `one_time` never auto-renews.
  */
 export function toRequest(
   v: ServerFormValues,
@@ -273,6 +273,17 @@ export function toRequest(
     const r = parseSize(text, unit)
     return take(key, r.ok ? { ok: true, value: r.mb } : r)
   }
+  const require = (key: string, missing: boolean, message: string) => {
+    if (missing) errors[key] = message
+  }
+
+  require('hostname', v.hostname.trim() === '', E.required.hostname)
+  require('provider', v.provider === null, E.required.provider)
+  require('location', v.location === null, E.required.location)
+  require('os', v.os === null, E.required.os)
+  require('price.currency', v.price.currency === '', E.required.currency)
+  require('price.term', v.price.term === '', E.required.term)
+  v.disks.forEach((d, n) => require(`disks.${n}.size`, d.size.trim() === '', E.required.diskSize))
 
   const typed = v.ip_text.trim() === '' ? null : checkIp(v.ip_text, v.ips)
   if (typed && !typed.ok) errors.ip_text = typed.error
@@ -344,12 +355,33 @@ const FORM_PATHS = new Map([
   ['bandwidth_mb', 'bandwidth'],
 ])
 
-/** A `422`'s `fields` keyed by form path, so each message lands under its input. */
+const REQUIRED: Record<string, string> = {
+  hostname: E.required.hostname,
+  provider: E.required.provider,
+  location: E.required.location,
+  os: E.required.os,
+  'price.amount': strings.price.amountErrors.required,
+  'price.currency': E.required.currency,
+  'price.term': E.required.term,
+}
+
+/** A core message in words; one the form does not know is shown as sent. */
+function inWords(path: string, message: string): string {
+  if (message === 'required') {
+    if (/^disks\.\d+\.size$/.test(path)) return E.required.diskSize
+    if (/^disks\.\d+\.media$/.test(path)) return E.required.media
+    return REQUIRED[path] ?? E.required.other
+  }
+  const between = /^must be between 1 and (\d+)$/.exec(message)
+  return between ? E.count(Number(between[1])) : (E.core[message] ?? message)
+}
+
+/** A `422`'s `fields` keyed by form path and put in words, so each message lands under its input. */
 export function formErrors(fields: Record<string, string>): FormErrors {
   return Object.fromEntries(
-    Object.entries(fields).map(([key, message]) => [
-      FORM_PATHS.get(key) ?? key.replace(/^(disks\.\d+\.)size_mb$/, '$1size'),
-      message,
-    ]),
+    Object.entries(fields).map(([key, message]) => {
+      const path = FORM_PATHS.get(key) ?? key.replace(/^(disks\.\d+\.)size_mb$/, '$1size')
+      return [path, inWords(path, message)]
+    }),
   )
 }
