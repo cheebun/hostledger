@@ -47,7 +47,7 @@ drag-resize, short-hostnames toggle) and the stat row with `GET /api/servers/sta
 - [x] `make test && make lint` green; curl walk-through (create, flash ⇒ promo, 422 fields, list, edit, 409 catalog guard, delete) in the PR
 
 ### Phase 2: Dashboard
-- [ ] Task 4: coss ui primitives (CSP-checked) + `CatalogPicker` on `/servers/new` (Server section) (M)
+- [x] Task 4: coss ui primitives (CSP-checked) + `CatalogPicker` on `/servers/new` (Server section) (M)
 - [ ] Task 5: price form components + `formatMoney` / amount parsing (M)
 - [ ] Task 6: server form logic and API client: schemas, defaults, request mapping, Flash ⇒ Promo, size units, IP check (S)
 - [ ] Task 7: full server form — create and edit routes, disks, labels, IPs, notes, 422 mapping (M)

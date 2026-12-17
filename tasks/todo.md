@@ -92,9 +92,9 @@ CatalogPicker.tsx`: single and multi mode, case-insensitive filter, `Create "<ty
 (hostname + three pickers) without save.
 
 **Acceptance criteria:**
-- [ ] vitest: filter and create-option logic
-- [ ] e2e on `/servers/new`: create-in-place selects the new entry; keyboard only works; phone sheet at 320 / 390 px on chromium and webkit; zero CSP violations
-- [ ] Matrix green with `/servers/new` added
+- [x] vitest: filter and create-option logic
+- [x] e2e on `/servers/new`: create-in-place selects the new entry; keyboard only works; phone sheet at 320 / 390 px on chromium and webkit; zero CSP violations
+- [x] Matrix green with `/servers/new` added
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Checkpoint A
