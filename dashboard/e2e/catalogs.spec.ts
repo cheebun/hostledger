@@ -53,6 +53,23 @@ test('adds an entry; the same name in another case shows the existing one', asyn
   await expect(main(page).getByRole('listitem').filter({ hasText: new RegExp(name, 'i') })).toHaveCount(1)
 })
 
+test('an empty status line takes no space; a message still shows in it', async ({ page }) => {
+  const name = `Contabo-${uid()}`
+  await open(page, '/catalogs/providers', strings.nav.providers)
+  await add(page, name)
+  await expect(status(page)).toHaveText(C.added(name))
+  await addField(page).fill('x')
+  await expect(status(page)).toHaveText('')
+  await expect(status(page)).toBeAttached()
+  const form = await addField(page).locator('xpath=ancestor::form').boundingBox()
+  const list = await main(page).getByRole('list').boundingBox()
+  expect(list!.y - (form!.y + form!.height)).toBeLessThanOrEqual(24)
+
+  await add(page, name.toLowerCase())
+  await expect(status(page)).toHaveText(C.exists(name))
+  await expect(status(page)).toBeVisible()
+})
+
 test('the "already exists" message and highlight clear when the add field changes or a rename starts', async ({
   page,
 }) => {
@@ -98,7 +115,8 @@ test('renames inline; a taken name shows the error and Escape cancels', async ({
   await expect(input).toHaveValue(a)
   await input.fill(b.toUpperCase())
   await input.press('Enter')
-  await expect(main(page).getByText('already exists')).toBeVisible()
+  // The rename field replaced the row's name, so look in the whole page.
+  await expect(main(page).getByText(C.exists(b), { exact: true })).toBeVisible()
   await expect(input).toHaveAttribute('aria-invalid', 'true')
 
   await input.press('Escape')

@@ -79,6 +79,27 @@ test('a failed last fetch shows the warning; long error text wraps, timestamps s
   await expect(card(page).getByRole('row', { name: 'GBP' })).toContainText(R.noRate)
 })
 
+test('an empty status line takes no space; a refresh message still shows in it', async ({ page }) => {
+  let refreshed = false
+  await page.route('**/api/rates', (route) =>
+    json(route, 200, refreshed ? { ...fetched, source_date: '2026-12-15', fetched_at: 1765929600 } : fetched),
+  )
+  await page.route('**/api/rates/refresh', (route) => {
+    refreshed = true
+    return json(route, 202, { status: 'started' })
+  })
+  await open(page)
+  await expect(card(page).getByText('2026-12-14')).toBeVisible()
+  await expect(status(page)).toHaveText('')
+  const header = await card(page).getByRole('heading', { name: R.title }).locator('..').boundingBox()
+  const details = await card(page).locator('dl').boundingBox()
+  expect(details!.y - (header!.y + header!.height)).toBeLessThanOrEqual(24)
+
+  await refreshButton(page).click()
+  await expect(status(page)).toHaveText(R.updated)
+  await expect(status(page)).toBeVisible()
+})
+
 test('Refresh: 202, then the polled rates show the new date', async ({ page }) => {
   let refreshed = false
   await page.route('**/api/rates', (route) =>
