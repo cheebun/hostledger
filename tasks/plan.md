@@ -56,12 +56,12 @@ domains and misc, plus `GET /api/domains/stats` and `GET /api/misc/stats`.
 - [x] Task 4: `/api/domains` and `/api/misc` handlers with computed money, list params, auth / CSRF (M)
 
 ### Checkpoint A
-- [ ] `make test && make lint` green; curl walk-through (create both, duplicate domain any case, 422 fields, list, edit, 409 catalog guard across types, delete) in the PR
+- [x] `make test && make lint` green; curl walk-through (create both, duplicate domain any case, 422 fields, list, edit, 409 catalog guard across types, delete) in the PR
 
 ### Phase 2: Dashboard
-- [ ] Task 5: e2e budget — CI from 2 jobs × 2 quarters to 3 jobs × 2 sixths; times recorded (S)
+- [x] Task 5: e2e budget — CI from 2 jobs × 2 quarters to 3 jobs × 2 sixths; times recorded (S)
 - [x] Task 6: shared form parts extracted from the server form (Price section, Labels / IPs / Notes section, 422 mapping); servers vitest + e2e unchanged (M)
-- [ ] Task 7: shared detail parts extracted from the server detail page (Price / Labels / IPs / Notes cards, delete confirm) (S)
+- [x] Task 7: shared detail parts extracted from the server detail page (Price / Labels / IPs / Notes cards, delete confirm) (S)
 - [ ] Task 8: domains form logic and API client: schemas, defaults (Annual), request mapping, name / NS check (S)
 - [ ] Task 9: domain form — create and edit routes, "Expires", 422 incl. duplicate name (M)
 - [ ] Task 10: domain detail + delete, shared simple list, matrix with the seeded domain (M)
