@@ -70,7 +70,7 @@ Total · Active · Keep · Monthly · Yearly. Success Criteria 8, 9 and 10.
 - [x] Task 3: pure list logic (`list.ts`: columns, short hostname, search, sort, URL schema) + list preferences store (M)
 - [x] Task 4: table on the column model with drag-resize (pointer + keyboard, double-click reset, clamp) persisted (M)
 - [x] Task 5: URL state — status tabs with counts (Tabs copied in), search box, sortable headers (M)
-- [ ] Task 6: toolbar — column chooser (Menu checkboxes, fixed order, Reset) + short-hostnames toggle (S)
+- [x] Task 6: toolbar — column chooser (Menu checkboxes, fixed order, Reset) + short-hostnames toggle (S)
 - [ ] Task 7: stat row from `/api/servers/stats` (2 / 3 / 5 per row, "n not converted") + matrix for the dense list (S)
 
 ### Checkpoint B
@@ -91,7 +91,7 @@ Total · Active · Keep · Monthly · Yearly. Success Criteria 8, 9 and 10.
 | Default tab Active hides inactive rows that Part 1 e2e expects on `/servers` | Med | Task 5 updates those tests to open `?status=all` or the Inactive tab |
 | Stat values in e2e race with parallel tests writing servers | Med | e2e compares the row against `GET /api/servers/stats` read in the same poll, plus one mocked response for exact formatting; Keep = active ∧ keep is proven in Rust |
 | e2e over the 5 min CI budget (already 5.7 min) | High | Task 2 before any new test; options and costs below |
-| The two shards split by browser (1/2 chromium, 2/2 webkit), so webkit is the long pole (3.7 vs 1.4 min after Task 2); each new e2e test costs its webkit time against the budget | Med | Later tasks record the webkit shard's e2e step time; past ≈ 4.5 min, rebalance (e.g. `fullyParallel` so shards split by test, not project) before reaching for the reserve options |
+| The two shards split by browser (1/2 chromium, 2/2 webkit), so webkit is the long pole (3.7 vs 1.4 min after Task 2); each new e2e test costs its webkit time against the budget | Med | Later tasks record the webkit shard's e2e step time; past ≈ 4.5 min, rebalance before reaching for the reserve options. Done before Task 6 (webkit shard 4m02s): `fullyParallel` does not change the split (shards are cut in project order), so each job runs two quarters, 1/4 + 4/4 and 2/4 + 3/4 |
 
 **e2e budget options** (none drops a check):
 
