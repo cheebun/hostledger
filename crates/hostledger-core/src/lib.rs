@@ -13,6 +13,8 @@ pub mod catalogs;
 pub mod common;
 pub mod config;
 pub mod db;
+pub mod domains;
 pub mod http;
+pub mod misc;
 pub mod pricing;
 pub mod servers;
