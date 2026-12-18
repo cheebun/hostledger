@@ -1,189 +1,176 @@
-# Tasks: servers — Part 1
+# Tasks: servers — Part 2
 
 Spec: [SPEC-servers](../docs/spec/SPEC-servers.md) · Plan: [tasks/plan.md](plan.md)
 
 Definition of done for every task: `make test && make lint` green (clippy `-D warnings`, fmt); for dashboard tasks
-also `pnpm --dir dashboard typecheck`, `test`, `build`, `e2e`. Tests written first for every behaviour. No
-`unwrap()`/`expect()` outside tests; integer money and sizes only; both migration dirs in lockstep; PG code paths
-compile; no commit mixes `crates/` and `dashboard/`; no new dependency; strings in `src/strings.ts`.
+also `pnpm --dir dashboard typecheck`, `test`, `build`, `e2e`, with the full e2e time recorded (local, and CI once
+pushed; budget 5 min on CI). Tests written first for every behaviour. No `unwrap()`/`expect()` outside tests; integer
+money only; PG code paths compile; no commit mixes `crates/` and `dashboard/`; root-level changes (CI workflow) in
+their own commit; no new dependency; strings in `src/strings.ts`; widths only through React `style` props.
 
 ---
 
-## Task 1: migration + validation
+## Task 1: stats endpoint
 
-**Description:** Migration `0005_servers` in both dirs (`servers` with the pricing columns, required
-`provider_id` / `location_id` / `os_id`, flags with their defaults, `CHECK (flash = 0 OR promo = 1)` / PG
-`CHECK (NOT flash OR promo)`; `server_disks`, `server_labels`, `server_ips`; indexes per the spec).
-`src/servers/model.rs`: request types and validation into a `ServerInput` — hostname, plan, catalog ids required,
-virt / network type / media enums, CPU, sizes in MB, ≤ 32 disks, labels (≤ 64, deduped), IPs (≤ 256, `IpAddr`,
-canonical form, duplicate → `ips.N`), owned-since date, notes ≤ 10 000; Flash ⇒ Promo; `initial_*` refused on create,
-copied from the price; accepted on update. Rename the pricing library's error keys to `price_cents`,
-`original_price_cents`, `initial_price_cents`.
+**Description:** `GET /api/servers/stats` → `200 {"total","active","keep","monthly_cents","yearly_cents","currency",
+"not_converted"}`. `servers::repo::stats`: counts in one SQL query (`keep` = active ∧ keep), plus the active recurring
+servers' price / currency / term for the sums; the handler converts them with the stored rates (one load) into the
+display currency through the same `pricing` path as `monthly_cents` on a server; servers a missing rate leaves out
+count in `not_converted`. Session or Bearer, like the other routes.
 
 **Acceptance criteria:**
-- [x] Unit tests for every rule in the spec's Validation section, incl. `2001:DB8:0::1` → `2001:db8::1` and its duplicate
-- [x] `flash: true, promo: false` → valid, promo true; `initial_price_cents` on create → `fields.initial_price_cents`; create without → initial = price
-- [x] Migrations apply on an empty SQLite DB and twice idempotently; a raw insert with flash = 1, promo = 0 fails the CHECK
-- [x] Pricing tests updated for the renamed keys, nothing else in pricing changes
+- [ ] Empty DB → all zeros, `currency` "USD"
+- [ ] Mixed servers: inactive ones count in `total` only; keep on an inactive server does not count in `keep`; `one_time` is left out of the sums and of `not_converted`; a missing rate → `not_converted` 1 and the rest summed
+- [ ] Sums equal the per-server `monthly_cents` / `yearly_cents` of the list for the same data
+- [ ] `/api/servers/stats` is not taken as an id (no `404`); signed out `401`; Bearer allowed
+- [ ] Fixed number of queries whatever the server count
 
-**Verification:** `make test && make lint`
+**Verification:** `make test && make lint`; curl against `make run` (Checkpoint A)
 **Dependencies:** None
-**Files:** `migrations/{sqlite,postgres}/0005_servers.sql`, `src/servers/{mod,model}.rs`, `src/pricing/mod.rs`, `src/lib.rs`
-**Scope:** M
-
----
-
-## Task 2: storage
-
-**Description:** `src/attach.rs`: a `LabelTable` / `IpTable` descriptor (compile-time table and owner-column names)
-with `replace_labels`, `replace_ips` (inside a caller's transaction) and batch `load_labels`, `load_ips` for a set of
-owner ids. `src/servers/repo.rs`: create, update (row + replace disks / labels / IPs), get, list
-(`status`, `limit`, `offset`, `total`; ordered by lower-case hostname, id; children batch-loaded), delete; unknown
-provider / location / OS / label ids → field errors before the insert. Register `servers` in `catalogs::usage`
-(provider, location, OS, `server_labels.label_id`) and `pricing::due::TABLES`.
-
-**Acceptance criteria:**
-- [x] Round-trip of a server with every field; update replaces disks, labels, IPs exactly and keeps their order
-      (disks and IPs as sent; labels by name, since `server_labels` has no id column to order by)
-- [x] A failing step (bad label id) leaves no server row on create and the old children on update
-- [x] Delete cascades disks / labels / IPs; catalog `used` counts servers; deleting a used provider or label → `409`
-- [x] Due sweep rolls an auto-renew server and deactivates a non-renewing one
-- [x] List: paging, `total`, status filter; query count independent of page size (`tests/servers_list_queries.rs`)
-
-**Verification:** `make test && make lint`
-**Dependencies:** Task 1
-**Files:** `src/attach.rs`, `src/servers/repo.rs`, `src/catalogs/usage.rs`, `src/pricing/due.rs`, `src/lib.rs`, `tests/servers_repo.rs`
-**Scope:** M
-
----
-
-## Task 3: HTTP API
-
-**Description:** `src/servers/handlers.rs`: `GET /api/servers` (params validated → `422`), `GET/PUT/DELETE
-/api/servers/{id}`, `POST /api/servers`. Response JSON per the spec incl. catalog `{id, name}` objects and computed
-`display_currency` (USD), `monthly_cents`, `yearly_cents`, `discount`, `initial_change_bp` from the stored rates (one
-load per request). Wire into `src/http/mod.rs`.
-
-**Acceptance criteria:**
-- [x] `201` / `200` / `204` / `404` / `422` per route; `POST` with flash and without promo → `201`, promo true
-- [x] Computed money with seeded rates: recurring, `one_time` (nulls), missing rate (nulls), discount and initial change
-- [x] Signed out `401`; Bearer allowed without CSRF; cookie write without CSRF `403`
-- [x] Curl walk-through for Checkpoint A recorded
-
-**Verification:** `make test && make lint`; curl against `make run`
-**Dependencies:** Task 2
-**Files:** `src/servers/handlers.rs`, `src/servers/mod.rs`, `src/http/mod.rs`, `tests/servers_api.rs`
+**Files:** `crates/hostledger-core/src/servers/{repo,handlers}.rs`, `crates/hostledger-core/tests/servers_stats.rs`
 **Scope:** M
 
 ---
 
 ## Checkpoint A
-- [x] All green; curl walk-through recorded in the PR description
+- [ ] All green; curl walk-through for stats recorded in the PR description
 
 ---
 
-## Task 4: primitives + CatalogPicker
+## Task 2: e2e budget
 
-**Description:** Copy in coss ui Combobox, Select, Checkbox, Switch, Textarea (`shadcn` CLI via `pnpm dlx`; refuse
-any added package). Review each for `<style>` elements and inline `style=""` in markup. `src/components/catalog/
-CatalogPicker.tsx`: single and multi mode, case-insensitive filter, `Create "<typed>"` only when nothing matches
-(calls `POST /api/catalogs/{kind}` and selects the result), keyboard-operable, 44 px targets, full-height sheet below
-`md`. Replace the servers empty state with a "New server" link and add `/servers/new` showing the Server section
-(hostname + three pickers) without save.
+**Description:** Bring CI e2e under 5 min before Part 2 adds tests, dropping no check. CI: the dashboard e2e step
+runs as two shards (`--shard=1/2`, `2/2`) with the blob reporter, and a merge step publishes one HTML report on
+failure (`ci(ci):` commit, root path). Dashboard: `auth.setup.ts` seeds a small list dataset once (a run tag in each
+hostname; active / inactive, keep on / off, promo / flash, several providers, `one_time` and a missing-rate currency,
+long values) and writes its ids next to `SEEDED_SERVER`; list tests treat it as read-only.
 
 **Acceptance criteria:**
-- [x] vitest: filter and create-option logic
-- [x] e2e on `/servers/new`: create-in-place selects the new entry; keyboard only works; phone sheet at 320 / 390 px on chromium and webkit; zero CSP violations
-- [x] Matrix green with `/servers/new` added
+- [ ] Both shards green; together they run every test exactly once (`--list` count equals the unsharded count)
+- [ ] One merged report artifact on failure
+- [ ] CI dashboard job wall time recorded before and after; e2e part ≤ 5 min
+- [ ] Seeded dataset documented in `admin.ts` (names, which flags) and asserted once in setup
 
-**Verification:** typecheck, vitest, build, e2e
+**Verification:** `pnpm --dir dashboard e2e` locally (time recorded); CI run on the PR
 **Dependencies:** Checkpoint A
-**Files:** `dashboard/src/components/ui/{combobox,select,checkbox,switch,textarea}.tsx`, `dashboard/src/components/catalog/CatalogPicker{,.test}.tsx`, `dashboard/src/routes/{_app.servers,_app.servers.new}.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/servers.spec.ts`
-**Scope:** M (five copied files are review, not authoring)
-
----
-
-## Task 5: price form components
-
-**Description:** `src/components/price/`: `PriceField` (amount `inputmode="decimal"`, currency select from
-`GET /api/currencies`, term select), `AutoRenewSwitch` (hidden for `one_time`), `OriginalPriceField` (collapsed until
-used, all or none), `DiscountBadge`; `src/lib/money.ts`: `formatMoney` (Intl, en-US) and amount parsing (one rule for
-`12.5` / `12,50`, tested). Mounted in the `/servers/new` Price section.
-
-**Acceptance criteria:**
-- [x] vitest: `formatMoney`, amount parsing edges, original-price all-or-none
-- [x] e2e: auto-renew hides for `one_time`; original price expands and validates all-or-none
-
-**Verification:** typecheck, vitest, build, e2e
-**Dependencies:** Task 4
-**Files:** `dashboard/src/components/price/{PriceField,AutoRenewSwitch,OriginalPriceField,DiscountBadge}.tsx`, `dashboard/src/lib/money{,.test}.ts`, `dashboard/src/routes/_app.servers.new.tsx`, `dashboard/src/strings.ts`
-**Scope:** M
-
----
-
-## Task 6: form logic and API client
-
-**Description:** `src/servers/schemas.ts` (Zod for the server JSON and list), `src/servers/api.ts` (queries and
-mutations), `src/servers/form.ts`: defaults (active, keep on), server → form values, form values → request
-(no `initial_*` on create), Flash ⇒ Promo (checking Flash sets Promo; Promo disabled while Flash is on), size units
-MB / GB / TB ↔ MB, IP check matching the core rules.
-
-**Acceptance criteria:**
-- [x] vitest for each helper, incl. size round-trips, IPv6 canonical duplicates, create request without initial price
-
-**Verification:** typecheck, vitest
-**Dependencies:** Task 5
-**Files:** `dashboard/src/servers/{schemas,api,form,form.test}.ts`
+**Files:** `.github/workflows/ci.yml`, `dashboard/playwright.config.ts`, `dashboard/e2e/{auth.setup.ts,admin.ts}`
 **Scope:** S
 
 ---
 
-## Task 7: full server form
+## Task 3: list logic + preferences store
 
-**Description:** `src/servers/ServerForm.tsx` with the spec's five sections (two columns ≥ `lg`): specs with disk
-rows (add / remove), Status with Flash right after Promo, labels picker (multi), IP chips, notes. Create on
-`/servers/new`, edit on `/servers/$id/edit` (initial price shown collapsed). `422` messages under their fields, first
-one focused; other errors in an alert. Save → detail route.
+**Description:** `src/servers/list.ts`: the column table in its fixed order (id, label, default on: Hostname,
+Provider, Location, Price, Next due, Labels, flags; optional: Plan, OS, Virtualization, CPU, RAM, Disk, Bandwidth,
+Port, Network, IPs, Yearly, Discount, Initial price, Owned since, Transferrable; sortable only for scalar columns — not Labels, IPs, flags; sort key);
+`shortHostname` (up to the first dot; IP literals and dotless names unchanged); `matches(server, q)`
+(case-insensitive substring over hostname, plan, provider, location, OS, labels, IPs); `compare(column, dir)` (asc /
+desc, nulls last; price by `monthly_cents` with `one_time` and not converted last; ties by hostname then id); `tabCounts(servers, q)`; the
+`ListSearch` Zod schema (`status` all / active / inactive default active, `q`, `sort` column id, `dir`; each field
+`.catch()`es to its default). `src/servers/listPrefs.ts`: zustand `persist` under `hostledger:servers-list`
+(visible columns, widths, short hostnames off), Zod-checked, guarded storage as in `stores/preferences.ts`.
 
 **Acceptance criteria:**
-- [x] e2e: create with every section (incl. a label created in place, IPv4 + IPv6, two disks, notes) → saved; edit replaces labels / IPs / disks
-- [x] e2e: Flash checks Promo and disables it; unchecking Flash enables Promo; no initial-price input on create, shown on edit
-- [x] e2e: a `422` (the core's own "required" for provider / location / OS, not mocked) lands under its field with focus; form at 320 px has no overflow
+- [ ] vitest: `shortHostname` for FQDN, bare name, IPv4, IPv6, trailing dot
+- [ ] vitest: search over each field incl. a label and an IPv6 address, case-insensitive, empty query matches all
+- [ ] vitest: sort for text, numbers, dates; nulls last both directions; price order with `one_time` and not converted last; stable ties; Labels, IPs and flags are not sortable
+- [ ] vitest: tab counts for a search (each tab counts the rows it would show)
+- [ ] vitest: `ListSearch` with garbage (`status=x`, unknown `sort`, `dir=up`) → defaults
+- [ ] vitest: preferences load — garbage → defaults; unknown column dropped; width < 48 → 48; missing field → its default
 
-**Verification:** typecheck, vitest, build, e2e
-**Dependencies:** Task 6
-**Files:** `dashboard/src/servers/ServerForm.tsx`, `dashboard/src/routes/{_app.servers.new,_app.servers.$id.edit}.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/servers.spec.ts`
+**Verification:** typecheck, vitest
+**Dependencies:** Task 2
+**Files:** `dashboard/src/servers/{list,list.test,listPrefs,listPrefs.test}.ts`, `dashboard/src/strings.ts`
 **Scope:** M
 
 ---
 
-## Task 8: detail, delete, list, matrix
+## Task 4: table with drag-resize
 
-**Description:** `/servers/$id`: heading, flag badges, Server / Specs / Price / Labels / IPs / Notes cards (notes as
-text with line breaks), monthly / yearly or "not converted", `DiscountBadge`, initial-price change; Edit and Delete
-(Alert Dialog → list). `/servers`: "New server", table ≥ `md` (Hostname, Provider, Location, Price, Next due, flags),
-cards below, inactive marked, `limit=1000`. e2e setup seeds a server with long values (253-char hostname, IPv6, long
-notes); the matrix adds `/servers/<id>` and `/servers/<id>/edit`.
+**Description:** `ServerList.tsx` renders the table (≥ `md`) from the column table and the preferences store:
+`table-layout: fixed`, `<colgroup>` widths through React `style`, cells truncate with an ellipsis. Each header edge
+has a resize handle: `role="separator"`, `aria-orientation="vertical"`, `aria-valuenow/min/max`, named after its
+column; pointer drag with pointer capture, arrow keys ± 8 px (Shift ± 32), double-click resets to the default width;
+min 48 px; rendered widths scaled to the container width (ResizeObserver) so the table never overflows; the store is
+written when a drag or key press ends. Cards below `md` unchanged. First tests in the new `e2e/servers-list.spec.ts`.
 
 **Acceptance criteria:**
-- [x] e2e: detail shows every saved field and computed money; delete confirms and returns to the list
-- [x] List shows the seeded server as a table row ≥ `md` and a card below; unknown id → not-found page
-- [x] Matrix green with the three server routes on both browsers; full e2e time recorded (< 5 min): 276 tests,
-  3.6 min locally (218 s wall clock incl. the cached core build), 2026-12-18
+- [ ] e2e: a pointer drag widens a column; arrow keys change it by 8 / 32 px; double-click resets; min 48 px holds; each survives a reload
+- [ ] e2e: at 768 / 1024 / 1440 px the table never exceeds its container after widening every column; zero CSP violations
+- [ ] e2e (chromium + webkit): the handle is reachable by Tab and announced as a separator with its value
+- [ ] Cards below `md` look as in Part 1 (matrix green)
 
-**Verification:** typecheck, vitest, build, e2e
-**Dependencies:** Task 7
-**Files:** `dashboard/src/routes/{_app.servers,_app.servers.$id}.tsx`, `dashboard/src/servers/ServerList.tsx`, `dashboard/e2e/{auth.setup.ts,matrix.spec.ts,servers.spec.ts}`, `dashboard/src/strings.ts`
+**Verification:** typecheck, vitest, build, e2e (time recorded)
+**Dependencies:** Task 3
+**Files:** `dashboard/src/servers/ServerList.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/servers-list.spec.ts`
 **Scope:** M
+
+---
+
+## Task 5: tabs, search, sort in the URL
+
+**Description:** Copy in coss ui Tabs (`shadcn` CLI via `pnpm dlx`; refuse any added package; check for inline
+`<style>`). `_app.servers.index.tsx`: `validateSearch` with `ListSearch`; status tabs All · Active · Inactive with
+counts that follow the search (default Active); search box (`type="search"`, labelled); scalar-column headers as buttons inside `<th>` with
+`aria-sort`, click asc → desc. Tab and sort push history; typing replaces it. Filtering and sorting apply to table and
+cards. Part 1 tests that expect inactive rows on `/servers` open `?status=all`.
+
+**Acceptance criteria:**
+- [ ] e2e on the seeded dataset: each tab shows its rows and count; counts follow the search; search narrows table and cards; a scalar header click sorts asc then desc with `aria-sort`; Labels, IPs and flags headers are not buttons
+- [ ] e2e: tab, search and sort survive a reload; Back returns to the previous tab / sort; garbage params show the defaults
+- [ ] Zero CSP violations with Tabs; keyboard: arrows move between tabs
+
+**Verification:** typecheck, vitest, build, e2e (time recorded)
+**Dependencies:** Task 4
+**Files:** `dashboard/src/components/ui/tabs.tsx`, `dashboard/src/routes/_app.servers.index.tsx`, `dashboard/src/servers/ServerList.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/servers-list.spec.ts`
+**Scope:** M (the copied file is review, not authoring)
+
+---
+
+## Task 6: column chooser + short hostnames
+
+**Description:** Toolbar above the table: a "Columns" Menu with one checkbox item per column in the fixed order
+(Hostname always on and disabled) and "Reset" (default columns and widths); a "Short hostnames" switch, off by
+default. Both write the preferences store. Short hostnames apply to table and cards; the full hostname stays the
+link's accessible name and the detail page heading.
+
+**Acceptance criteria:**
+- [ ] e2e: turning optional columns on and off shows / hides them in fixed order; Reset restores defaults and widths; survives a reload
+- [ ] e2e: short hostnames off by default; on shortens FQDNs and leaves IP literals; survives a reload
+- [ ] Menu and switch: 44 px targets at 360 px, keyboard-operable, axe clean
+
+**Verification:** typecheck, vitest, build, e2e (time recorded)
+**Dependencies:** Task 5
+**Files:** `dashboard/src/servers/{ServerList,ListToolbar}.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/servers-list.spec.ts`
+**Scope:** S
+
+---
+
+## Task 7: stat row + matrix
+
+**Description:** `serverStatsQuery` with a Zod `ServerStats` schema; `StatRow.tsx` above the list: Total · Active ·
+Keep · Monthly · Yearly (money through `formatMoney`), two per row on phones, three ≥ `md`, five ≥ `lg`;
+"n not converted" under Monthly and Yearly when > 0. Create, update and delete invalidate it (`onServersChanged`).
+The matrix opens `/servers` once more with every optional column on (preferences seeded in `localStorage`) and
+Short hostnames on, at every width and mode.
+
+**Acceptance criteria:**
+- [ ] e2e: the row equals `GET /api/servers/stats` (polled together); a mocked response with `not_converted` > 0 shows the note under Monthly and Yearly
+- [ ] e2e: creating a server raises Total and Active without a reload
+- [ ] Layout 2 / 3 / 5 per row at 390 / 768 / 1440; matrix green incl. the all-columns list; full e2e within budget on CI
+
+**Verification:** typecheck, vitest, build, e2e (time recorded)
+**Dependencies:** Task 6
+**Files:** `dashboard/src/servers/{api.ts,schemas.ts,StatRow.tsx}`, `dashboard/src/routes/_app.servers.index.tsx`, `dashboard/e2e/{servers-list,matrix}.spec.ts`
+**Scope:** S
 
 ---
 
 ## Checkpoint B
-- [x] ego-browser QA subagent at desktop and phone width (1440 / 390 / 320, light + dark): list, create, edit, detail, delete; owner looks (owner passed 2026-12-18)
-  - QA 2026-12-18 (ego-browser, 1440/390/320, light+dark): 2 bugs + 4 minor fixed in 4f66b93
+- [ ] ego-browser QA subagent at 1440 / 390 / 320, light + dark: tabs, search, sort, chooser, resize (pointer and keyboard), short hostnames, stat row, cards below `md`; owner looks
 
 ---
 
 ## Checkpoint C
-- [x] CI green; Part 1 Success Criteria (1–7, 10) met; spec status → "Part 1 implemented"
-- [ ] Owner review; merge PR (rebase); release (core 0.5.0, dashboard 0.5.0 expected)
+- [ ] CI green within the e2e budget; Success Criteria 8, 9, 10 met; spec status → "Part 2 implemented"
+- [ ] Owner review; merge PR (rebase); release (core 0.6.0, dashboard 0.6.0 expected)
