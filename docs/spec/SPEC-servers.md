@@ -1,6 +1,6 @@
 # Spec: servers — V1
 
-Status: approved 2026-12-17
+Status: approved 2026-12-17; Part 1 implemented 2026-12-18; Part 2 pending
 Module: `servers` ([capability map](capability-map.md)); builds on [SPEC-catalogs](SPEC-catalogs.md) and
 [SPEC-pricing](SPEC-pricing.md). Requirements 3–11, 13 and 14 in the [intent](../intent/hostledger.md).
 
