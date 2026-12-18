@@ -44,11 +44,11 @@ same rules, registrar required, price / original, shared labels / IPs / owned-si
 1–255 no control characters, optional provider, the rest shared.
 
 **Acceptance criteria:**
-- [ ] Unit tests for every rule in the spec's Validation section, incl. `Bücher.Example.` → `bücher.example`,
+- [x] Unit tests for every rule in the spec's Validation section, incl. `Bücher.Example.` → `bücher.example`,
       `xn--bcher-kva.example` kept, 63 / 64-char label, 253 / 254-char name, `203.0.113.4` refused, edge hyphens
-- [ ] `suffix`: `example.com` → `com`, `example.co.uk` → `co.uk`
-- [ ] `promo` / `flash` / `initial_price_cents` in a request are ignored
-- [ ] Migrations apply on an empty SQLite DB and twice idempotently; a raw duplicate `name` insert fails
+- [x] `suffix`: `example.com` → `com`, `example.co.uk` → `co.uk`
+- [x] `promo` / `flash` / `initial_price_cents` in a request are ignored
+- [x] Migrations apply on an empty SQLite DB and twice idempotently; a raw duplicate `name` insert fails
 
 **Verification:** `make test && make lint`
 **Dependencies:** Task 1
