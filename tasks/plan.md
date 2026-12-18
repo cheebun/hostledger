@@ -73,7 +73,8 @@ domains and misc, plus `GET /api/domains/stats` and `GET /api/misc/stats`.
 
 ### Checkpoint C
 - [x] CI green with every e2e job within 5 min; Part 1 Success Criteria (1–7, 10) met; spec status → "Part 1 implemented"
-- [ ] Owner review; merge PR (rebase); release (core 0.7.0, dashboard 0.7.0 expected)
+- [x] Owner review; merge PR (rebase); release (core 0.7.0, dashboard 0.7.0 expected)
+  — PR #15 merged as 1a76f8e; release PR #16 merged as b242f4a; tags core-v0.7.0, dashboard-v0.7.0
 
 ## Risks and Mitigations
 
