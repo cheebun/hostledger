@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.6.0](https://github.com/cheebun/hostledger/compare/dashboard-v0.5.0...dashboard-v0.6.0) (2026-12-18)
+
+
+### Features
+
+* **dashboard:** servers column chooser and short-hostnames toggle ([b0ab3e4](https://github.com/cheebun/hostledger/commit/b0ab3e424e54769d990411da94f6b3b009d2e250))
+* **dashboard:** servers list logic and preferences store ([e371ac5](https://github.com/cheebun/hostledger/commit/e371ac5052d76808b80d7f1d7f82e2e8a692de9e))
+* **dashboard:** servers list tabs, search and sort in the URL ([4f5015a](https://github.com/cheebun/hostledger/commit/4f5015a7c04f490d9f58b61d9e6487d2374f6ed0))
+* **dashboard:** servers stat row ([a21341f](https://github.com/cheebun/hostledger/commit/a21341f92baee1b57de5aee9de7ced5322d85ffc))
+* **dashboard:** servers table with resizable columns ([525faec](https://github.com/cheebun/hostledger/commit/525faeca5d36dfab669f9c368453420cb36af4ce))
+
+
+### Bug Fixes
+
+* **dashboard:** servers Part 2 Checkpoint B findings ([04ec22e](https://github.com/cheebun/hostledger/commit/04ec22ef9b3e3cdc394096bfada11b4eb0186811))
+* **dashboard:** servers table columns keep their minimum width and the table scrolls inside its frame ([5c20df1](https://github.com/cheebun/hostledger/commit/5c20df1f66ac31587c97748118efd300eebca6ca))
+* **dashboard:** stabilise original-price e2e; cover location and OS create-in-place ([2603c8a](https://github.com/cheebun/hostledger/commit/2603c8acdc35883dca4f2c53c78f821fc5c1d819))
+
 ## [0.5.0](https://github.com/cheebun/hostledger/compare/dashboard-v0.4.0...dashboard-v0.5.0) (2026-12-18)
 
 
