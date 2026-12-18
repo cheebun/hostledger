@@ -165,9 +165,20 @@ default. Both write the preferences store. Short hostnames apply to table and ca
 link's accessible name and the detail page heading.
 
 **Acceptance criteria:**
-- [ ] e2e: turning optional columns on and off shows / hides them in fixed order; Reset restores defaults and widths; survives a reload
-- [ ] e2e: short hostnames off by default; on shortens FQDNs and leaves IP literals; survives a reload
-- [ ] Menu and switch: 44 px targets at 360 px, keyboard-operable, axe clean
+- [x] e2e: turning optional columns on and off shows / hides them in fixed order; Reset restores defaults and widths; survives a reload
+- [x] e2e: short hostnames off by default; on shortens FQDNs and leaves IP literals; survives a reload
+  (table and cards; IP literals seeded by the test with their own catalog entries, outside the shared dataset)
+- [x] Menu and switch: 44 px targets at 360 px, keyboard-operable, axe clean (also with the menu open)
+
+Done in 485b3f0: vitest 293; typecheck, build green; full e2e 331 passed locally in 7.0 min (2 workers, loaded
+machine; 10 new in `servers-list.spec.ts`). The toolbar runs tabs, search, Columns, Short hostnames, New server ("New
+server" moved from the heading row to the end of the toolbar; on its own row while there is no list). Short hostnames
+render the short name `aria-hidden` plus the full one `sr-only`, so the link's accessible name stays the full hostname
+in the table and the cards. The Tab walks to the resize handle and the table frame now start from "New server".
+Before it (4ec0438, `ci(ci):`): e2e shards rebalanced. `fullyParallel` does not change the split in Playwright 1.65
+(shards are cut over the test groups in project order, so 1/2 was all chromium and 2/2 all webkit); each CI job now
+runs two quarters, 1/4 + 4/4 and 2/4 + 3/4, half of each browser (`--list`: 85 / 85 / 85 / 85 with 3 setup each,
+331 unsharded).
 
 **Verification:** typecheck, vitest, build, e2e (time recorded)
 **Dependencies:** Task 5
