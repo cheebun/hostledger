@@ -5,6 +5,8 @@ export const ADMIN_PASSWORD = 'e2e-password-1'
 export const AUTH_STATE = 'e2e/.auth/state.json'
 /** `{ id, hostname }` of the server auth.setup.ts seeds with long values for the matrix. */
 export const SEEDED_SERVER = 'e2e/.auth/server.json'
+/** `{ id, name }` of the inactive domain auth.setup.ts seeds with long values (a 253-character name) for the matrix. */
+export const SEEDED_DOMAIN = 'e2e/.auth/domain.json'
 /** `{ tag, ids }` of the list dataset auth.setup.ts seeds: `ids[i]` is the server of `SEEDED_LIST_SERVERS[i]`. */
 export const SEEDED_LIST = 'e2e/.auth/list.json'
 

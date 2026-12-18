@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { priceText } from '@/components/service/price'
 import { discountText, formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import { strings } from '@/strings'
@@ -10,9 +11,6 @@ import { useListPrefs } from './listPrefs'
 import type { Server } from './schemas'
 
 const S = strings.servers
-
-/** "$12.50 · Monthly": the native price with its term. */
-export const priceText = (s: Server) => S.priceTerm(formatMoney(s.price_cents, s.currency), strings.price.terms[s.term])
 
 /** Inactive, Promo, Flash and Keep as badges, in that order; nothing when none is set. `inline` keeps them to one
  * line (table cells): badges that don't fit wrap onto lines the list's one-badge height hides, and a lone badge wider
@@ -66,7 +64,7 @@ const CELLS = {
   },
   provider(s) { return s.provider?.name },
   location(s) { return s.location?.name },
-  price(s) { return priceText(s) },
+  price(s) { return priceText(s.price_cents, s.currency, s.term) },
   next_due(s) { return s.next_due_date ?? S.notSet },
   labels(s) { return s.labels.map((l) => l.name).join(', ') },
   flags(s) { return <ServerFlags server={s} inline /> },
@@ -332,7 +330,7 @@ export function ServerList({ servers, ...sortProps }: { servers: Server[] } & So
                 {[s.provider?.name, s.location?.name].filter(Boolean).join(' · ')}
               </span>
               <span className="text-sm">
-                {priceText(s)}
+                {priceText(s.price_cents, s.currency, s.term)}
                 {s.next_due_date && ` · ${S.due(s.next_due_date)}`}
               </span>
               <ServerFlags server={s} />

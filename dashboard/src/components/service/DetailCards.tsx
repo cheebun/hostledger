@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react'
 import { DiscountBadge } from '@/components/price/DiscountBadge'
 import { formatMoney, type Discount, type Term } from '@/lib/money'
 import { strings } from '@/strings'
+import { priceText } from './price'
 
 const S = strings.service
 const P = strings.price
@@ -68,7 +69,7 @@ export function PriceCard({ item, dueLabel, children }: { item: PricedItem; dueL
   return (
     <Card title={S.sections.price}>
       <Terms>
-        <Item term={P.amount}>{S.priceTerm(formatMoney(item.price_cents, item.currency), P.terms[item.term])}</Item>
+        <Item term={P.amount}>{priceText(item.price_cents, item.currency, item.term)}</Item>
         {recurring && <Item term={S.monthly}>{converted(item.monthly_cents)}</Item>}
         {recurring && <Item term={S.yearly}>{converted(item.yearly_cents)}</Item>}
         <Item term={dueLabel}>{item.next_due_date}</Item>
@@ -77,7 +78,7 @@ export function PriceCard({ item, dueLabel, children }: { item: PricedItem; dueL
           {item.original_price_cents !== null && item.original_currency && item.original_term && (
             <span className="flex flex-col gap-1">
               <span>
-                {S.priceTerm(formatMoney(item.original_price_cents, item.original_currency), P.terms[item.original_term])}
+                {priceText(item.original_price_cents, item.original_currency, item.original_term)}
               </span>
               {item.discount && <DiscountBadge discount={item.discount} currency={item.display_currency} />}
             </span>

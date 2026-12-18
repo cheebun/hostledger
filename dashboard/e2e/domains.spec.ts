@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { strings } from '../src/strings'
 import {
   expect,
@@ -301,5 +301,177 @@ test.describe('the domain form', () => {
     await expectNoHorizontalOverflow(page)
     expect(await smallTargets(page)).toEqual([])
     await expectNoSeriousAxeViolations(page)
+  })
+})
+
+test.describe('the domain detail page and list', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+  })
+
+  const card = (page: Page, title: string) => main(page).getByRole('region', { name: title, exact: true })
+  /** The value next to a term in a card's description list. */
+  const value = (scope: Locator, term: string) =>
+    scope
+      .getByRole('term')
+      .filter({ hasText: new RegExp(`^${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })
+      .locator('xpath=following-sibling::dd[1]')
+
+  /** Opens the list and waits for its requests, so the page can seed through the API. */
+  async function openList(page: Page) {
+    await page.goto('/domains')
+    await expect(main(page).getByRole('heading', { level: 1, name: strings.nav.domains })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+  }
+
+  test('shows every saved field and the computed money', async ({ page }) => {
+    const id = uid()
+    await openList(page)
+    const [a, b] = [await seed(page, 'labels', `zeta-${id}`), await seed(page, 'labels', `Alpha-${id}`)]
+    const notes = 'first line\n<b>not bold</b>\nthird line'
+    const domain = await seedDomain(page, {
+      ns1: 'ns1.example.net',
+      ns2: 'ns2.example.net',
+      price_cents: 1250,
+      term: 'monthly',
+      next_due_date: '2027-01-15',
+      auto_renew: true,
+      original_price_cents: 2500,
+      original_currency: 'USD',
+      original_term: 'monthly',
+      owned_since: '2025-06-01',
+      labels: [a.id, b.id],
+      ips: ['203.0.113.4', '2001:db8::1'],
+      notes,
+    })
+
+    await page.goto(`/domains/${domain.id}`)
+    await expect(main(page).getByRole('heading', { level: 1, name: domain.name })).toBeVisible()
+    await expect(main(page).getByText(SV.inactive, { exact: true })).toHaveCount(0)
+
+    const dom = card(page, D.sections.domain)
+    await expect(value(dom, D.registrar)).toHaveText((domain.registrar as { name: string }).name)
+    await expect(value(dom, D.nameservers).getByRole('listitem')).toHaveText(['ns1.example.net', 'ns2.example.net'])
+    await expect(value(dom, SV.ownedSince)).toHaveText('2025-06-01')
+
+    const price = card(page, SV.sections.price)
+    await expect(value(price, PR.amount)).toHaveText(SV.priceTerm('$12.50', PR.terms.monthly))
+    await expect(value(price, SV.monthly)).toHaveText('$12.50')
+    await expect(value(price, SV.yearly)).toHaveText('$150.00')
+    await expect(value(price, D.expires)).toHaveText('2027-01-15')
+    await expect(value(price, strings.servers.nextDue)).toHaveCount(0)
+    await expect(value(price, PR.autoRenew)).toHaveText(SV.yes)
+    await expect(value(price, PR.original)).toContainText(SV.priceTerm('$25.00', PR.terms.monthly))
+    await expect(value(price, PR.original)).toContainText(PR.off(50))
+    await expect(value(price, PR.original)).toContainText(PR.saves('$150.00', true))
+
+    // Labels in name order, case-insensitively.
+    await expect(card(page, SV.labels).getByRole('listitem')).toHaveText([`Alpha-${id}`, `zeta-${id}`])
+    await expect(card(page, SV.ips).getByRole('listitem')).toHaveText(['203.0.113.4', '2001:db8::1'])
+    const shown = card(page, SV.notes).getByText('not bold', { exact: false })
+    expect(await shown.innerText()).toBe(notes)
+    await expect(card(page, SV.notes).locator('b')).toHaveCount(0)
+  })
+
+  test('marks an inactive domain, unset fields and a price without a rate', async ({ page }) => {
+    await openList(page)
+    const domain = await seedDomain(page, { active: false, currency: 'CHF' })
+    await page.goto(`/domains/${domain.id}`)
+    await expect(main(page).getByRole('heading', { level: 1, name: domain.name })).toBeVisible()
+    await expect(main(page).getByText(SV.inactive, { exact: true })).toBeVisible()
+    const dom = card(page, D.sections.domain)
+    await expect(value(dom, D.nameservers)).toHaveText(SV.notSet)
+    await expect(value(dom, SV.ownedSince)).toHaveText(SV.notSet)
+    const price = card(page, SV.sections.price)
+    await expect(value(price, SV.monthly)).toHaveText(SV.notConverted)
+    await expect(value(price, SV.yearly)).toHaveText(SV.notConverted)
+    await expect(value(price, D.expires)).toHaveText(SV.notSet)
+  })
+
+  test('delete asks first: Cancel keeps the domain, Delete removes it and returns to the list', async ({ page }) => {
+    await openList(page)
+    const domain = await seedDomain(page)
+    const name = domain.name
+    await page.reload()
+    await page.waitForLoadState('networkidle')
+    await main(page).getByRole('link', { name, exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/domains/${domain.id}$`))
+    await page.waitForLoadState('networkidle')
+
+    const del = main(page).getByRole('button', { name: SV.delete, exact: true })
+    await del.click()
+    const dialog = page.getByRole('alertdialog', { name: D.deleteTitle(name) })
+    await expect(dialog).toBeVisible()
+    await settled(page)
+    await expectNoSeriousAxeViolations(page)
+    await dialog.getByRole('button', { name: SV.cancel }).click()
+    await expect(dialog).toBeHidden()
+    await expect(del).toBeFocused()
+    expect((await page.request.get(`/api/domains/${domain.id}`)).status()).toBe(200)
+
+    await del.click()
+    await page.getByRole('alertdialog').getByRole('button', { name: SV.delete, exact: true }).click()
+    await expect(page).toHaveURL(/\/domains$/)
+    await expect(main(page).getByRole('heading', { level: 1, name: strings.nav.domains })).toBeVisible()
+    await expect(main(page).getByRole('link', { name, exact: true })).toHaveCount(0)
+    expect((await page.request.get(`/api/domains/${domain.id}`)).status()).toBe(404)
+    await page.waitForLoadState('networkidle')
+  })
+
+  test('the list shows a row from md: name, registrar, price, expiry, flags; the row links to the detail page', async ({
+    page,
+  }) => {
+    await openList(page)
+    const domain = await seedDomain(page, { active: false, next_due_date: '2027-08-09' })
+    await page.reload()
+    await page.waitForLoadState('networkidle')
+    await expect(main(page).getByRole('columnheader')).toHaveText([
+      D.name,
+      D.registrar,
+      PR.amount,
+      D.expires,
+      SV.flags,
+    ])
+    const row = main(page).getByRole('row').filter({ has: page.getByRole('link', { name: domain.name, exact: true }) })
+    await expect(row.getByRole('cell')).toHaveText([
+      domain.name,
+      (domain.registrar as { name: string }).name,
+      SV.priceTerm('$12.00', PR.terms.annual),
+      '2027-08-09',
+      SV.inactive,
+    ])
+    await row.getByRole('link', { name: domain.name }).click()
+    await expect(main(page).getByRole('heading', { level: 1, name: domain.name })).toBeVisible()
+    await main(page).getByRole('link', { name: SV.editAction }).click()
+    await expect(page).toHaveURL(new RegExp(`/domains/${domain.id}/edit$`))
+    await page.waitForLoadState('networkidle')
+  })
+
+  test('below md the list shows cards that link to the detail page', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await openList(page)
+    const domain = await seedDomain(page, { active: false, next_due_date: '2027-08-09' })
+    await page.reload()
+    await page.waitForLoadState('networkidle')
+    await expect(main(page).getByRole('table')).toBeHidden()
+    const item = main(page).getByRole('link', { name: new RegExp(`^${domain.name.replace(/\./g, '\\.')}\\b`) })
+    await expect(item).toContainText((domain.registrar as { name: string }).name)
+    await expect(item).toContainText(SV.priceTerm('$12.00', PR.terms.annual))
+    await expect(item).toContainText(D.expiresOn('2027-08-09'))
+    await expect(item).toContainText(SV.inactive)
+    await item.click()
+    await expect(main(page).getByRole('heading', { level: 1, name: domain.name })).toBeVisible()
+    await expectNoHorizontalOverflow(page)
+  })
+
+  test.describe('an unknown id', () => {
+    test.use({ allowedConsoleErrors: [{ text: failedResource('404'), path: /^\/api\/domains\/\d+$/ }] })
+
+    for (const path of ['/domains/999999999', '/domains/abc', '/domains/999999999/edit']) {
+      test(`${path} shows the not-found page`, async ({ page }) => {
+        await page.goto(path)
+        await expect(main(page).getByRole('heading', { level: 1, name: strings.notFound.title })).toBeVisible()
+      })
+    }
   })
 })
