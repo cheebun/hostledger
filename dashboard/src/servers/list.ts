@@ -131,11 +131,14 @@ export function tabCounts(servers: readonly Server[], q: string): Record<Status,
   }
 }
 
-/** `?status=&q=&sort=&dir=` of `/servers`; each field falls back to its default on anything invalid. */
+/**
+ * `?status=&q=&sort=&dir=` of `/servers`; each field falls back to its default on anything invalid. `.default()` makes
+ * each one optional for links and navigation.
+ */
 export const ListSearch = z.object({
-  status: z.enum(STATUSES).catch('active'),
-  q: z.union([z.string(), z.number().transform(String)]).catch(''),
+  status: z.enum(STATUSES).default('active').catch('active'),
+  q: z.union([z.string(), z.number(), z.boolean()]).transform(String).default('').catch(''),
   sort: z.enum(Object.keys(SORT_KEYS) as [SortableColumnId, ...SortableColumnId[]]).optional().catch(undefined),
-  dir: z.enum(['asc', 'desc']).catch('asc'),
+  dir: z.enum(['asc', 'desc']).default('asc').catch('asc'),
 })
 export type ListSearch = z.infer<typeof ListSearch>

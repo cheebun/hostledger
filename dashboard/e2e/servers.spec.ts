@@ -979,7 +979,9 @@ test.describe('the detail page and the list', () => {
     await openList(page)
     const server = await seedServer(page, { active: false })
     const name = String(server.hostname)
-    await page.reload()
+    // Inactive: not on the default Active tab.
+    await page.goto('/servers?status=all')
+    await page.waitForLoadState('networkidle')
     const row = main(page).getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) })
     await expect(row.getByRole('cell')).toHaveText([
       name,
@@ -1021,7 +1023,9 @@ test.describe('the detail page and the list', () => {
     await openList(page)
     const server = await seedServer(page, { active: false })
     const name = String(server.hostname)
-    await page.reload()
+    // Inactive: not on the default Active tab.
+    await page.goto('/servers?status=all')
+    await page.waitForLoadState('networkidle')
     await expect(main(page).getByRole('table')).toBeHidden()
     const item = main(page).getByRole('link', { name: new RegExp(`^${name}\\b`) })
     await expect(item).toContainText(S.inactive)

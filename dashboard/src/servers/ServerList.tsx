@@ -1,10 +1,11 @@
 import { Link } from '@tanstack/react-router'
+import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { discountText, formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import { strings } from '@/strings'
 import { portText, sizeText } from './format'
-import { COLUMNS, MAX_WIDTH, MIN_WIDTH, type Column, type ColumnId } from './list'
+import { COLUMNS, isSortable, MAX_WIDTH, MIN_WIDTH, type Column, type ColumnId, type SortableColumnId, type SortDir } from './list'
 import { useListPrefs } from './listPrefs'
 import type { Server } from './schemas'
 
@@ -188,7 +189,45 @@ const CELL = 'truncate p-2 align-middle'
  * they add up to more than the container, but never below the minimum width; when they still don't fit, the table
  * scrolls sideways inside its frame, never the page. Cells truncate with an ellipsis.
  */
-function ServerTable({ servers }: { servers: Server[] }) {
+type SortProps = {
+  /** The column the rows are sorted by, if any; the rows come sorted. */
+  sort?: SortableColumnId
+  dir: SortDir
+  /** A sortable header was activated. */
+  onSort(id: SortableColumnId): void
+}
+
+/** A header cell: scalar columns hold a button that sorts by them, with `aria-sort` on the cell while they do. */
+function HeaderCell({ column, sort, dir, onSort }: { column: Column } & SortProps) {
+  const id = column.id
+  if (!isSortable(id)) {
+    return (
+      <th scope="col" className="h-11 truncate px-2 text-start align-middle font-medium">
+        {column.label}
+      </th>
+    )
+  }
+  const sorted = sort === id
+  const Arrow = dir === 'asc' ? ArrowUpIcon : ArrowDownIcon
+  return (
+    <th
+      scope="col"
+      aria-sort={sorted ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}
+      className="h-11 p-0 text-start align-middle font-medium"
+    >
+      <button
+        type="button"
+        className="flex h-11 w-full items-center gap-1 rounded-sm px-2 text-start outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        onClick={() => onSort(id)}
+      >
+        <span className="truncate">{column.label}</span>
+        {sorted && <Arrow aria-hidden className="size-3.5 shrink-0" />}
+      </button>
+    </th>
+  )
+}
+
+function ServerTable({ servers, ...sortProps }: { servers: Server[] } & SortProps) {
   const visible = useListPrefs((p) => p.visible)
   const widths = useListPrefs((p) => p.widths)
   const setWidth = useListPrefs((p) => p.setWidth)
@@ -239,9 +278,7 @@ function ServerTable({ servers }: { servers: Server[] }) {
         <thead>
           <tr className="border-b text-muted-foreground">
             {columns.map((c) => (
-              <th key={c.id} scope="col" className="h-11 truncate px-2 text-start align-middle font-medium">
-                {c.label}
-              </th>
+              <HeaderCell key={c.id} column={c} {...sortProps} />
             ))}
           </tr>
         </thead>
@@ -262,13 +299,13 @@ function ServerTable({ servers }: { servers: Server[] }) {
 }
 
 /**
- * The list: a table from `md` (see ServerTable), cards below; inactive servers are muted and flagged. Every row links
- * to the server's detail page.
+ * The list: a table from `md` (see ServerTable), cards below, both in the order given; inactive servers are muted and
+ * flagged. Every row links to the server's detail page.
  */
-export function ServerList({ servers }: { servers: Server[] }) {
+export function ServerList({ servers, ...sortProps }: { servers: Server[] } & SortProps) {
   return (
     <>
-      <ServerTable servers={servers} />
+      <ServerTable servers={servers} {...sortProps} />
       <ul className="flex flex-col gap-3 md:hidden">
         {servers.map((s) => (
           <li key={s.id}>
