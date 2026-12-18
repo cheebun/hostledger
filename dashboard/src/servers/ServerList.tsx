@@ -5,7 +5,7 @@ import { discountText, formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import { strings } from '@/strings'
 import { portText, sizeText } from './format'
-import { COLUMNS, isSortable, MAX_WIDTH, MIN_WIDTH, type Column, type ColumnId, type SortableColumnId, type SortDir } from './list'
+import { COLUMNS, isSortable, MAX_WIDTH, MIN_WIDTH, shortHostname, type Column, type ColumnId, type SortableColumnId, type SortDir } from './list'
 import { useListPrefs } from './listPrefs'
 import type { Server } from './schemas'
 
@@ -39,6 +39,19 @@ export function ServerFlags({ server, inline = false }: { server: Server; inline
   )
 }
 
+/** The hostname as the list shows it: up to its first dot while short hostnames are on, the full name always read
+ * out (it stays the link's accessible name). */
+function HostnameText({ hostname }: { hostname: string }) {
+  const shown = useListPrefs((p) => p.shortHostnames) ? shortHostname(hostname) : hostname
+  if (shown === hostname) return hostname
+  return (
+    <>
+      <span aria-hidden="true">{shown}</span>
+      <span className="sr-only">{hostname}</span>
+    </>
+  )
+}
+
 function detail(s: Server) {
   return { to: '/servers/$id', params: { id: String(s.id) } } as const
 }
@@ -48,7 +61,7 @@ const CELLS = {
   hostname(s) {
     return (
       <Link {...detail(s)} className="block truncate font-medium leading-11 underline-offset-4 hover:underline">
-        {s.hostname}
+        <HostnameText hostname={s.hostname} />
       </Link>
     )
   },
@@ -313,7 +326,9 @@ export function ServerList({ servers, ...sortProps }: { servers: Server[] } & So
               {...detail(s)}
               className={`flex flex-col gap-1 rounded-lg border p-3 wrap-anywhere hover:bg-accent ${s.active ? '' : 'text-muted-foreground'}`}
             >
-              <span className="font-medium">{s.hostname}</span>
+              <span className="font-medium">
+                <HostnameText hostname={s.hostname} />
+              </span>
               <span className="text-sm">
                 {[s.provider?.name, s.location?.name].filter(Boolean).join(' · ')}
               </span>

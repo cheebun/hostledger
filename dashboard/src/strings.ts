@@ -104,6 +104,11 @@ export const strings = {
     resizeColumn: (column: string) => `Resize ${column}`,
     /** Name of the table's frame, which scrolls sideways when the columns don't fit. */
     tableRegion: 'Servers table',
+    /** The column chooser's button, and its item that restores the default columns and widths. */
+    columnsMenu: 'Columns',
+    resetColumns: 'Reset columns',
+    /** Toolbar switch: hostnames up to their first dot. */
+    shortHostnames: 'Short hostnames',
     /** List status tabs, by `?status=` value; each is followed by its count. */
     statuses: { all: 'All', active: 'Active', inactive: 'Inactive' },
     statusTabs: 'Status',
