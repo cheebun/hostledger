@@ -12,7 +12,8 @@ export const SEEDED_LIST = 'e2e/.auth/list.json'
  * The read-only list dataset, seeded once per run by auth.setup.ts; list tests narrow to it with `?q=<tag>` and
  * never change it (tests that mutate seed their own servers). Hostname: `<name>-<tag><suffix>`; provider:
  * `List <provider> <tag>`, one location and OS shared by all. e2e never fetches rates, so CHF has none: delta is
- * not converted. foxtrot carries the long values (a 63-character label, a 128-character plan).
+ * not converted. foxtrot carries the long values (the only label, `label-<tag>-lll…` of 63 characters, and a
+ * 128-character plan); the others have no label.
  *
  * | name    | active | keep | promo | flash | price                         |
  * | ------- | ------ | ---- | ----- | ----- | ----------------------------- |
