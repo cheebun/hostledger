@@ -1,6 +1,7 @@
 # Spec: services — V1
 
-Status: approved 2026-12-18 (owner decisions + delegated lead defaults); Part 1 implemented 2026-12-19 (in 0.7.0)
+Status: approved 2026-12-18 (owner decisions + delegated lead defaults); Part 1 implemented 2026-12-19 (in 0.7.0);
+Part 2 lead defaults added 2026-12-19
 Module: `services` ([capability map](capability-map.md)); builds on [SPEC-servers](SPEC-servers.md),
 [SPEC-catalogs](SPEC-catalogs.md) and [SPEC-pricing](SPEC-pricing.md). Requirements 4, 5, 7, 9, 10, 13 and 14 in the
 [intent](../intent/hostledger.md).
@@ -69,6 +70,38 @@ One spec, **two PRs and two releases** (owner decision 2026-12-18, as for server
 15. **e2e budget** (5 min per CI job): Part 1 adds six routes to the matrix, so the e2e run goes from two CI jobs
     (quarters) to three (sixths, each job one chromium and one webkit sixth); no check is narrowed or dropped. The
     extra runner setup minutes are accepted (as servers decision 17).
+
+## Part 2 lead defaults (2026-12-19, owner may override)
+
+16. **Column ids, order and default widths** (px; the chooser and the table use this order, defaults first; the first
+    column is always on, like Hostname). Domains: `name` "Domain" 260, `registrar` 140, `price` 150, `expires` 120,
+    `labels` 160, `flags` 150; optional `suffix` 100, `nameservers` 220, `ips` 180, `yearly` 120, `discount` 100,
+    `owned_since` 120. Misc: `name` "Name" 240, `provider` 140, `price` 150, `next_due` 120, `labels` 160, `flags`
+    150; optional `ips` 180, `yearly` 120, `discount` 100, `owned_since` 120.
+17. **Sort keys**, scalar columns only: name; registrar / provider by name (a misc service without one sorts last);
+    price by `monthly_cents` (`one_time` and not converted last); expires / next due by `next_due_date`; suffix by
+    suffix, then name; yearly by `yearly_cents`; discount by `off_percent`; owned since. Labels, IPs, Nameservers (up
+    to three values) and flags do not sort. Ties by name (case-insensitive, numeric, as servers), then id; without
+    `sort` the rows keep the core's order.
+18. **URL**: `/domains` and `/services` take `?status=&q=&sort=&dir=` exactly as `/servers` (default `status=active`;
+    defaults left out of the URL; garbage → defaults; `dir` without a valid `sort` is dropped); `sort` values are the
+    column ids above.
+19. **Stored choices**: `{visible, widths}` under the type's key (no short hostnames). Servers keeps its key and stored
+    shape, so choices already saved in a browser survive the refactor.
+20. **Cut cells as servers**: one line ending in an ellipsis, the full value on the detail page and in the cards below
+    `md`; no `title` tooltip on any cell (servers has none, and adding one would change servers). The Part 1 list's
+    name `title` goes away with that list.
+21. **The Part 1 `SimpleList` is deleted** once both pages use the dense list; its `InactiveBadge` (used by the detail
+    pages) moves to the shared flags component. The dense lists load with `limit=1000` as servers does (the Part 1
+    `shortcut` stays).
+22. **Phone cards match servers**: name (wraps), registrar / provider ("None" for a misc service without one), price
+    · "Expires <date>" / "Next due <date>", then the Inactive and Auto-renew badges. Columns and widths apply to the
+    table only.
+23. **Stat row grid**: two per row below `lg`, four from `lg` (three at `md` would leave one alone); a failed stats
+    request shows the same inline alert as servers.
+24. **e2e budget** (extends decision 15): Part 2 adds the list checks for two types. Every dashboard task records the
+    slowest CI job's e2e step; once it passes about 4.5 min, CI goes to 4 jobs × 2 eighths before the next task. No
+    check is narrowed or dropped.
 
 ## Data (migration `0006_services`, SQLite + PostgreSQL)
 
