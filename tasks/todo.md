@@ -280,4 +280,5 @@ values and no provider; the matrix adds `/services/new`, `/services/<id>`, `/ser
 - [x] CI green with every e2e job within 5 min; Part 1 Success Criteria (1–7, 10) met; spec status → "Part 1 implemented"
       — CI run 50346200362 green at 1791ed6, e2e 2m41s / 3m35s / 2m55s (slowest 3m35s); criteria mapped to tests in
       the spec
-- [ ] Owner review; merge PR (rebase); release (core 0.7.0, dashboard 0.7.0 expected)
+- [x] Owner review; merge PR (rebase); release (core 0.7.0, dashboard 0.7.0 expected)
+      — PR #15 merged as 1a76f8e; release PR #16 merged as b242f4a; tags core-v0.7.0, dashboard-v0.7.0
