@@ -100,6 +100,8 @@ export const strings = {
       owned_since: 'Owned since',
       transferrable: 'Transferrable',
     },
+    /** Name of the drag handle on a list column's end edge. */
+    resizeColumn: (column: string) => `Resize ${column}`,
     inactive: 'Inactive',
     yes: 'Yes',
     no: 'No',
