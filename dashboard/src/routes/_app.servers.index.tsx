@@ -12,6 +12,7 @@ import { compare, inTab, ListSearch, matches, STATUSES, tabCounts, type Sortable
 import { ServerList } from '@/servers/ServerList'
 import { ColumnChooser, ShortHostnamesSwitch } from '@/servers/ListToolbar'
 import type { Server } from '@/servers/schemas'
+import { StatRow } from '@/servers/StatRow'
 import { strings } from '@/strings'
 
 const S = strings.servers
@@ -40,6 +41,7 @@ function ServersPage() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="font-bold text-2xl">{strings.nav.servers}</h1>
+      <StatRow />
       {list.isSuccess && list.data.items.length > 0 ? (
         <FilteredList servers={list.data.items} newButton={newButton} />
       ) : (

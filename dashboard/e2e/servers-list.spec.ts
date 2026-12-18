@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
+import { formatMoney } from '../src/lib/money'
 import { COLUMNS, isSortable, MAX_WIDTH, MIN_WIDTH } from '../src/servers/list'
 import { LIST_PREFS_KEY } from '../src/servers/listPrefs'
 import { strings } from '../src/strings'
@@ -623,4 +624,112 @@ test('below md the column choice leaves the cards alone; Columns, its items and 
   expect((await resetItem(page).boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await expectNoHorizontalOverflow(page)
   await expectNoSeriousAxeViolations(page)
+})
+
+const T = S.stats
+const STAT_LABELS = [T.total, T.active, T.keep, T.monthly, T.yearly]
+
+type Stats = {
+  total: number
+  active: number
+  keep: number
+  monthly_cents: number
+  yearly_cents: number
+  currency: string
+  not_converted: number
+}
+
+/** The stat row's entries (a term, its value, maybe a note), in order. */
+function stats(page: Page) {
+  return main(page).getByRole('region', { name: T.label }).locator('dl > div')
+}
+
+/** Each stat as `[label, value, note?]`, in order. */
+async function shownStats(page: Page): Promise<string[][]> {
+  return stats(page).evaluateAll((items) =>
+    items.map((item) => [...item.querySelectorAll('dt, dd')].map((el) => el.textContent ?? '')),
+  )
+}
+
+/** What the stat row should show for a `GET /api/servers/stats` body. */
+function expectedStats(s: Stats): string[][] {
+  const note = s.not_converted > 0 ? [T.notConverted(s.not_converted)] : []
+  return [
+    [T.total, String(s.total)],
+    [T.active, String(s.active)],
+    [T.keep, String(s.keep)],
+    [T.monthly, formatMoney(s.monthly_cents, s.currency), ...note],
+    [T.yearly, formatMoney(s.yearly_cents, s.currency), ...note],
+  ]
+}
+
+test('the stat row shows Total, Active, Keep, Monthly and Yearly as GET /api/servers/stats has them', async ({ page }) => {
+  await openList(page)
+  // Other tests write servers in parallel: read both until one pair agrees, reloading the page between tries.
+  let last: Stats | undefined
+  await expect
+    .poll(async () => {
+      last = (await (await page.request.get('/api/servers/stats')).json()) as Stats
+      const shown = await shownStats(page)
+      if (JSON.stringify(shown) === JSON.stringify(expectedStats(last))) return 'equal'
+      await reload(page)
+      return { shown, api: last }
+    }, { timeout: 15_000 })
+    .toBe('equal')
+  // The shared dataset's delta is active and has no rate: the note is shown.
+  expect(last!.not_converted).toBeGreaterThan(0)
+})
+
+test('the not-converted note sits under Monthly and Yearly only, and only when servers are left out', async ({ page }) => {
+  let notConverted = 3
+  await page.route('/api/servers/stats', (route) =>
+    route.fulfill({
+      json: {
+        total: 12,
+        active: 9,
+        keep: 4,
+        monthly_cents: 123456,
+        yearly_cents: 1481472,
+        currency: 'EUR',
+        not_converted: notConverted,
+      },
+    }),
+  )
+  await openList(page)
+  await expect.poll(() => shownStats(page)).toEqual([
+    [T.total, '12'],
+    [T.active, '9'],
+    [T.keep, '4'],
+    [T.monthly, '€1,234.56', '3 not converted'],
+    [T.yearly, '€14,814.72', '3 not converted'],
+  ])
+
+  notConverted = 0
+  await reload(page)
+  await expect.poll(() => shownStats(page)).toEqual([
+    [T.total, '12'],
+    [T.active, '9'],
+    [T.keep, '4'],
+    [T.monthly, '€1,234.56'],
+    [T.yearly, '€14,814.72'],
+  ])
+})
+
+test('the stat row sits above the toolbar with 2 per row on phones, 3 from md and 5 from lg', async ({ page }) => {
+  await openList(page)
+  await expect(stats(page)).toHaveCount(STAT_LABELS.length)
+  for (const [width, perRow] of [
+    [320, 2],
+    [390, 2],
+    [768, 3],
+    [1440, 5],
+  ]) {
+    await page.setViewportSize({ width, height: 900 })
+    const tops = await stats(page).evaluateAll((items) => items.map((el) => Math.round(el.getBoundingClientRect().top)))
+    expect(tops.filter((top) => top === tops[0]).length, `${width}px: ${tops.join(', ')}`).toBe(perRow)
+    const rowBottom = Math.max(...(await stats(page).evaluateAll((items) => items.map((el) => el.getBoundingClientRect().bottom))))
+    const tabs = (await main(page).getByRole('tablist', { name: S.statusTabs }).boundingBox())!
+    expect(rowBottom, `${width}px: above the tabs`).toBeLessThanOrEqual(tabs.y)
+    await expectNoHorizontalOverflow(page)
+  }
 })

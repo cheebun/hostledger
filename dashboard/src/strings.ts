@@ -123,6 +123,18 @@ export const strings = {
     monthly: 'Per month',
     yearly: 'Per year',
     notConverted: 'not converted',
+    /** The stat row above the list; money in the display currency. */
+    stats: {
+      /** Name of the row's region. */
+      label: 'Server totals',
+      total: 'Total',
+      active: 'Active',
+      keep: 'Keep',
+      monthly: 'Monthly',
+      yearly: 'Yearly',
+      /** Under Monthly and Yearly: active recurring servers a missing rate leaves out of the sums. */
+      notConverted: (n: number) => `${n} not converted`,
+    },
     sincePurchase: (percent: string) => `${percent} % since purchase`,
     unchangedSincePurchase: 'unchanged since purchase',
     mbits: (n: number) => `${n} Mbit/s`,

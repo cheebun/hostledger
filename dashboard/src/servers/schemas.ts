@@ -68,3 +68,16 @@ export type Server = z.infer<typeof Server>
 /** `GET /api/servers`. */
 export const ServerList = z.object({ items: z.array(Server), total: int })
 export type ServerList = z.infer<typeof ServerList>
+
+/** `GET /api/servers/stats`: counts, and the active recurring servers' sums in `currency` (the display currency);
+ * `not_converted` counts those a missing rate leaves out of the sums. */
+export const ServerStats = z.object({
+  total: int,
+  active: int,
+  keep: int,
+  monthly_cents: int,
+  yearly_cents: int,
+  currency: z.string(),
+  not_converted: int,
+})
+export type ServerStats = z.infer<typeof ServerStats>

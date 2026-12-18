@@ -4,7 +4,7 @@ import { ApiError, apiFetch } from '@/api/client'
 import { CATALOGS_KEY } from '@/catalogs/api'
 import type { Term } from '@/lib/money'
 import { z } from '@/lib/zod'
-import { Server, ServerList, type Media, type NetworkType, type Virt } from './schemas'
+import { Server, ServerList, ServerStats, type Media, type NetworkType, type Virt } from './schemas'
 
 /** Prefix of every servers query. */
 export const SERVERS_KEY = ['servers'] as const
@@ -51,6 +51,12 @@ export type ServerRequest = {
 export const serversQuery = queryOptions({
   queryKey: [...SERVERS_KEY, 'list'],
   queryFn: ({ signal }) => apiFetch('/api/servers?limit=1000', ServerList, { signal }),
+})
+
+/** Under `SERVERS_KEY`, so `onServersChanged` refreshes it with the list. */
+export const serverStatsQuery = queryOptions({
+  queryKey: [...SERVERS_KEY, 'stats'],
+  queryFn: ({ signal }) => apiFetch('/api/servers/stats', ServerStats, { signal }),
 })
 
 export const serverQuery = (id: number) =>

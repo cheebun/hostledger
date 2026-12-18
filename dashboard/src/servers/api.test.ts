@@ -10,6 +10,7 @@ import {
   loadServer,
   onServersChanged,
   serverQuery,
+  serverStatsQuery,
   serversQuery,
   updateServer,
   type ServerRequest,
@@ -40,6 +41,19 @@ describe('servers api', () => {
   it('keys every query under the servers prefix', () => {
     expect(serversQuery.queryKey.slice(0, 1)).toEqual([...SERVERS_KEY])
     expect(serverQuery(7).queryKey).toEqual([...SERVERS_KEY, 7])
+    // So onServersChanged refreshes the stat row too.
+    expect(serverStatsQuery.queryKey.slice(0, 1)).toEqual([...SERVERS_KEY])
+  })
+
+  it('reads the stats, and refuses a fractional count', async () => {
+    const stats = { total: 6, active: 4, keep: 3, monthly_cents: 900, yearly_cents: 10800, currency: 'USD', not_converted: 1 }
+    const fetch = stub(json(200, stats))
+    const queryFn = serverStatsQuery.queryFn as (ctx: { signal: AbortSignal }) => Promise<unknown>
+    await expect(queryFn({ signal: new AbortController().signal })).resolves.toEqual(stats)
+    expect(fetch.mock.calls[0][0]).toBe('/api/servers/stats')
+
+    stub(json(200, { ...stats, total: 1.5 }))
+    await expect(queryFn({ signal: new AbortController().signal })).rejects.toThrow()
   })
 
   it('creates with POST and updates with PUT, passing a 422 through with its fields', async () => {
