@@ -196,9 +196,23 @@ The matrix opens `/servers` once more with every optional column on (preferences
 Short hostnames on, at every width and mode.
 
 **Acceptance criteria:**
-- [ ] e2e: the row equals `GET /api/servers/stats` (polled together); a mocked response with `not_converted` > 0 shows the note under Monthly and Yearly
-- [ ] e2e: creating a server raises Total and Active without a reload
-- [ ] Layout 2 / 3 / 5 per row at 390 / 768 / 1440; matrix green incl. the all-columns list; full e2e within budget on CI
+- [x] e2e: the row equals `GET /api/servers/stats` (polled together); a mocked response with `not_converted` > 0 shows the note under Monthly and Yearly
+- [x] e2e: creating a server raises Total and Active without a reload
+- [x] Layout 2 / 3 / 5 per row at 390 / 768 / 1440; matrix green incl. the all-columns list; full e2e within budget on CI
+
+Done in 0d0b6b1: vitest 295; typecheck, build green; full e2e 343 passed locally in 6.7 min (2 workers, loaded
+machine); CI e2e steps 214 s (quarters 1/4 + 4/4: 57 s + 2.6 min) and 167 s (2/4 + 3/4: 1.3 + 1.4 min), no retries.
+The row is a `section` named "Server totals" holding a `dl`; nothing shows until the stats load. The live-values test
+reloads until a page / API pair agrees (other tests write servers in parallel); the shared dataset's delta keeps the
+note on. The create test answers stats with a stand-in that counts its own `POST`, so parallel writes can't move the
+numbers; it checks a window marker for "no reload". Layout also checked at 320 (2 per row) and the row sits above
+the tabs. The spec already said five ≥ `lg`; no spec change.
+Before it (8184bda, `test(dashboard):`): the WebKit flake in "at 320 px the form with long values". CI's failure
+listed `/api/servers?limit=1000`, `/api/catalogs` and `/api/version` cut off: the list page's own requests. The test
+opened `/servers` with a bare `goto`, seeded through the API and navigated away without waiting. It now uses
+`openList` (network idle), as does "edit shows the stored values"; `openNew` waits for network idle too, since tests
+reload right after it. A probe (`goto /servers` then straight to another page) failed 5/10 on WebKit, 0/10 with the
+wait; the test itself passed 20/20 before and after locally (the race needs CI's timing).
 
 **Verification:** typecheck, vitest, build, e2e (time recorded)
 **Dependencies:** Task 6
