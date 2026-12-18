@@ -190,9 +190,11 @@ as props. No visible change.
 `_app.domains.index.tsx` with a "New domain" link). Save → detail.
 
 **Acceptance criteria:**
-- [ ] e2e: create with registrar and a label created in place, NS, IPv4 + IPv6, notes → saved; edit replaces labels / IPs
-- [ ] e2e: duplicate name in another case → the core's `422` under Name with focus (not mocked); form at 320 px no overflow
-- [ ] The due date reads "Expires"; no Promo / Flash / Keep / initial price inputs
+- [x] e2e: create with registrar and a label created in place, NS, IPv4 + IPv6, notes → saved; edit replaces labels / IPs
+- [x] e2e: duplicate name in another case → the core's `422` under Name with focus (not mocked); form at 320 px no overflow
+- [x] The due date reads "Expires"; no Promo / Flash / Keep / initial price inputs: `e2e/domains.spec.ts` 5 tests ×
+  2 browsers; vitest 347; CI run 50323999017 green at 5beea9c, e2e 2m17s / 2m01s / 2m13s. `/domains/$id` is a
+  heading-only stand-in (Save target) until Task 10
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 8

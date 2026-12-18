@@ -63,7 +63,7 @@ domains and misc, plus `GET /api/domains/stats` and `GET /api/misc/stats`.
 - [x] Task 6: shared form parts extracted from the server form (Price section, Labels / IPs / Notes section, 422 mapping); servers vitest + e2e unchanged (M)
 - [x] Task 7: shared detail parts extracted from the server detail page (Price / Labels / IPs / Notes cards, delete confirm) (S)
 - [x] Task 8: domains form logic and API client: schemas, defaults (Annual), request mapping, name / NS check (S)
-- [ ] Task 9: domain form — create and edit routes, "Expires", 422 incl. duplicate name (M)
+- [x] Task 9: domain form — create and edit routes, "Expires", 422 incl. duplicate name (M)
 - [ ] Task 10: domain detail + delete, shared simple list, matrix with the seeded domain (M)
 - [ ] Task 11: misc logic, API client and form — "No provider" picker option, create and edit routes (M)
 - [ ] Task 12: misc detail + delete, list, matrix with the seeded misc service (M)
