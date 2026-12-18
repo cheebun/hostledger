@@ -136,9 +136,19 @@ counts that follow the search (default Active); search box (`type="search"`, lab
 cards. Part 1 tests that expect inactive rows on `/servers` open `?status=all`.
 
 **Acceptance criteria:**
-- [ ] e2e on the seeded dataset: each tab shows its rows and count; counts follow the search; search narrows table and cards; a scalar header click sorts asc then desc with `aria-sort`; Labels, IPs and flags headers are not buttons
-- [ ] e2e: tab, search and sort survive a reload; Back returns to the previous tab / sort; garbage params show the defaults
-- [ ] Zero CSP violations with Tabs; keyboard: arrows move between tabs
+- [x] e2e on the seeded dataset: each tab shows its rows and count; counts follow the search; search narrows table and cards; a scalar header click sorts asc then desc with `aria-sort`; Labels, IPs and flags headers are not buttons
+- [x] e2e: tab, search and sort survive a reload; Back returns to the previous tab / sort; garbage params show the defaults
+- [x] Zero CSP violations with Tabs; keyboard: arrows move between tabs
+
+Done in d33f129 (after the column fix 98f3c92, spec 4fe74b2): vitest 293; typecheck, build green; full e2e 321 passed
+locally in 8.3 min (2 workers, loaded machine; 16 new in `servers-list.spec.ts`). Tabs came with coss's
+`segmented-control.tsx` (its registry dependency; no package, no inline `<style>`); the unselected tabs use the full
+`text-muted-foreground` because coss's 72 % tint fails contrast. No tab panels: the tabs filter the one list below.
+The search box keeps its text locally and follows `q` on any navigation but its own typing. The router now writes
+plain query strings (`parseSearchWith` / `stringifySearchWith`), so `?q=1` stays `?q=1` instead of `?q=%221%22` (the
+auth redirect test caught it); `ListSearch.q` also reads `?q=true` as text. Column fix (lead decision 2026-12-18):
+columns never render below 48 px; when they don't fit, the table scrolls in its frame, a named region that is a Tab
+stop only while it scrolls. Part 1 tests with inactive servers open `?status=all`.
 
 **Verification:** typecheck, vitest, build, e2e (time recorded)
 **Dependencies:** Task 4
