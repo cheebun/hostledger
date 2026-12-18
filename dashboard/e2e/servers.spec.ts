@@ -606,6 +606,50 @@ test.describe('the server form', () => {
     expect((await readServer(page, server.id)).ips).toEqual(['203.0.113.10', '198.51.100.9'])
   })
 
+  test('saving a new server raises Total and Active in the stat row without a reload', async ({ page }) => {
+    // Stand-in stats that count this test's create, so servers other tests write in parallel can't move them.
+    let created = 0
+    await page.route('/api/servers/stats', (route) =>
+      route.fulfill({
+        json: {
+          total: 40 + created,
+          active: 30 + created,
+          keep: 5,
+          monthly_cents: 0,
+          yearly_cents: 0,
+          currency: 'USD',
+          not_converted: 0,
+        },
+      }),
+    )
+    await page.route('/api/servers', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue()
+      const res = await route.fetch()
+      if (res.status() === 201) created += 1
+      await route.fulfill({ response: res })
+    })
+    const values = () => main(page).getByRole('region', { name: S.stats.label }).locator('dd')
+    await openList(page)
+    await expect(values()).toHaveText(['40', '30', '5', '$0.00', '$0.00'])
+    await page.evaluate(() => Object.assign(window, { notReloaded: true }))
+
+    const id = uid()
+    const entries = [
+      [S.provider, await seed(page, 'providers', `Prov-${id}`)],
+      [S.location, await seed(page, 'locations', `Loc-${id}`)],
+      [S.os, await seed(page, 'os', `OS-${id}`)],
+    ] as const
+    await main(page).getByRole('link', { name: S.new }).click()
+    await field(page, S.hostname).fill(`stat-${id}`)
+    for (const [label, entry] of entries) await pick(page, label, entry.name)
+    await amount(page).fill('5')
+    await main(page).getByRole('button', { name: S.save }).click()
+    await expect(page).toHaveURL(/\/servers\/\d+$/)
+    await page.getByRole('navigation').getByRole('link', { name: strings.nav.servers }).click()
+    await expect(values()).toHaveText(['41', '31', '5', '$0.00', '$0.00'])
+    expect(await page.evaluate(() => 'notReloaded' in window)).toBe(true)
+  })
+
   test("a field's error goes when that field changes; the others stay", async ({ page }) => {
     await openNew(page)
     await amount(page).fill('12,50')

@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { nav } from '../src/nav'
+import { COLUMN_IDS } from '../src/servers/list'
+import { LIST_PREFS_KEY } from '../src/servers/listPrefs'
 import { strings } from '../src/strings'
 import { SEEDED_SERVER } from './admin'
 import {
@@ -131,6 +133,25 @@ for (const route of routes) {
     await page.getByRole('button', { name: strings.frame.openNav }).click()
     await expect(page.getByRole('dialog', { name: strings.app.name })).toBeVisible()
     await expectTouchTargets(page, 'the drawer open')
+  })
+}
+
+// The servers list once more with every optional column and Short hostnames on, as stored before the app loads.
+for (const colorScheme of MODES) {
+  const list: Route = { path: '/servers', heading: strings.nav.servers }
+  test(`/servers, every column and short hostnames on, ${colorScheme}: no overflow at any width, axe clean at ${AXE_WIDTHS.join(' and ')}px`, async ({
+    page,
+  }) => {
+    const prefs = { visible: COLUMN_IDS, widths: {}, shortHostnames: true }
+    await page.addInitScript(
+      ([key, value]) => window.localStorage.setItem(key, value),
+      [LIST_PREFS_KEY, JSON.stringify({ state: prefs, version: 0 })],
+    )
+    await expectWidthsAndModes(page, list, colorScheme)
+    // The stored choices took effect (the viewport ends at the widest width, where the table shows).
+    const main = page.locator('main#main')
+    await expect(main.getByRole('columnheader')).toHaveCount(COLUMN_IDS.length)
+    await expect(main.getByRole('switch', { name: strings.servers.shortHostnames })).toBeChecked()
   })
 }
 
