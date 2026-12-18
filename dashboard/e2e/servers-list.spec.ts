@@ -400,6 +400,15 @@ function shortSwitch(page: Page) {
   return main(page).getByRole('switch', { name: S.shortHostnames, exact: true })
 }
 
+/** End in the open menu; WebKit now and then drops a key while the focus is still moving into it, so press until it
+ * lands (End is idempotent). */
+async function pressEndToReset(page: Page) {
+  await expect(async () => {
+    await page.keyboard.press('End')
+    await expect(resetItem(page)).toBeFocused({ timeout: 500 })
+  }).toPass({ timeout: 5000 })
+}
+
 function headers(page: Page) {
   return main(page).getByRole('columnheader')
 }
@@ -559,8 +568,7 @@ test('the toolbar runs tabs, search, Columns, Short hostnames, New in Tab order;
   await settled(page)
   await expectNoSeriousAxeViolations(page)
   // End reaches Reset; one up is the last column.
-  await page.keyboard.press('End')
-  await expect(resetItem(page)).toBeFocused()
+  await pressEndToReset(page)
   await page.keyboard.press('ArrowUp')
   await expect(columnItem(page, C.transferrable)).toBeFocused()
   await page.keyboard.press('Space')
@@ -572,8 +580,9 @@ test('the toolbar runs tabs, search, Columns, Short hostnames, New in Tab order;
 
   // Enter on Reset closes the menu and restores the defaults.
   await page.keyboard.press('Enter')
-  await page.keyboard.press('End')
-  await expect(resetItem(page)).toBeFocused()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await settled(page)
+  await pressEndToReset(page)
   await page.keyboard.press('Enter')
   await expect(page.getByRole('menu')).toBeHidden()
   await expect(headers(page)).toHaveText(DEFAULT_LABELS)
