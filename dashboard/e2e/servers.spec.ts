@@ -987,6 +987,7 @@ test.describe('the detail page and the list', () => {
       String((server.location as { name: string }).name),
       S.priceTerm('$10.00', strings.price.terms.monthly),
       S.notSet,
+      '',
       [S.inactive, S.keep].join(''),
     ])
     await row.getByRole('link', { name }).click()

@@ -1,6 +1,11 @@
 import { Link } from '@tanstack/react-router'
-import { formatMoney } from '@/lib/money'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { discountText, formatMoney } from '@/lib/money'
+import { cn } from '@/lib/utils'
 import { strings } from '@/strings'
+import { portText, sizeText } from './format'
+import { COLUMNS, MAX_WIDTH, MIN_WIDTH, type Column, type ColumnId } from './list'
+import { useListPrefs } from './listPrefs'
 import type { Server } from './schemas'
 
 const S = strings.servers
@@ -8,8 +13,9 @@ const S = strings.servers
 /** "$12.50 · Monthly": the native price with its term. */
 export const priceText = (s: Server) => S.priceTerm(formatMoney(s.price_cents, s.currency), strings.price.terms[s.term])
 
-/** Inactive, Promo, Flash and Keep as badges, in that order; nothing when none is set. */
-export function ServerFlags({ server }: { server: Server }) {
+/** Inactive, Promo, Flash and Keep as badges, in that order; nothing when none is set. `inline` keeps them on one
+ * line, cut off with an ellipsis (table cells). */
+export function ServerFlags({ server, inline = false }: { server: Server; inline?: boolean }) {
   const flags = [
     [!server.active, S.inactive],
     [server.promo, S.promo],
@@ -19,9 +25,12 @@ export function ServerFlags({ server }: { server: Server }) {
   const set = flags.filter(([on]) => on).map(([, label]) => label)
   if (set.length === 0) return null
   return (
-    <ul aria-label={S.flags} className="flex flex-wrap gap-1.5">
+    <ul aria-label={S.flags} className={inline ? 'truncate' : 'flex flex-wrap gap-1.5'}>
       {set.map((label) => (
-        <li key={label} className="rounded-sm border px-1.5 py-0.5 font-medium text-foreground text-xs">
+        <li
+          key={label}
+          className={cn('rounded-sm border px-1.5 py-0.5 font-medium text-foreground text-xs', inline && 'me-1.5 inline-block')}
+        >
           {label}
         </li>
       ))}
@@ -29,46 +38,228 @@ export function ServerFlags({ server }: { server: Server }) {
   )
 }
 
-const CELL = 'p-2 align-middle'
+function detail(s: Server) {
+  return { to: '/servers/$id', params: { id: String(s.id) } } as const
+}
+
+/** What each column's cell shows; the full value is on the detail page. */
+const CELLS = {
+  hostname(s) {
+    return (
+      <Link {...detail(s)} className="block truncate font-medium leading-11 underline-offset-4 hover:underline">
+        {s.hostname}
+      </Link>
+    )
+  },
+  provider(s) { return s.provider?.name },
+  location(s) { return s.location?.name },
+  price(s) { return priceText(s) },
+  next_due(s) { return s.next_due_date ?? S.notSet },
+  labels(s) { return s.labels.map((l) => l.name).join(', ') },
+  flags(s) { return <ServerFlags server={s} inline /> },
+  plan(s) { return s.plan },
+  os(s) { return s.os?.name },
+  virt(s) { return S.virts[s.virt] },
+  cpu(s) { return s.cpu_cores },
+  ram(s) { return s.ram_mb !== null && sizeText(s.ram_mb) },
+  disk(s) { return s.disks.map((d) => `${sizeText(d.size_mb)} ${S.medias[d.media]}`).join(' + ') },
+  bandwidth(s) { return s.bandwidth_mb === null ? S.unlimited : sizeText(s.bandwidth_mb) },
+  port(s) { return s.port_speed_mbps !== null && portText(s.port_speed_mbps) },
+  network(s) { return s.network_type && S.networkTypes[s.network_type] },
+  ips(s) { return s.ips.join(', ') },
+  yearly(s) {
+    if (s.term === 'one_time') return null
+    return s.yearly_cents === null ? S.notConverted : formatMoney(s.yearly_cents, s.display_currency)
+  },
+  discount(s) { return s.discount && discountText(s.discount, s.display_currency).label },
+  initial_price(s) {
+    return s.initial_price_cents !== null && s.initial_currency && formatMoney(s.initial_price_cents, s.initial_currency)
+  },
+  owned_since(s) { return s.owned_since },
+  transferrable(s) { return s.transferrable ? S.yes : S.no },
+} satisfies Record<ColumnId, (s: Server) => ReactNode>
+
+/** Arrow-key steps of a resize handle, in px. */
+const STEP = 8
+const SHIFT_STEP = 32
+/** Hit width of a resize handle, in px, centred on the column's end edge. */
+const HANDLE = 24
+
+function clampWidth(px: number): number {
+  return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(px)))
+}
+
+/** The element's content width, kept current by a ResizeObserver; 0 while it is hidden. */
+function useContentWidth(ref: RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    setWidth(el.clientWidth)
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
+    observer.observe(el)
+    return function stopObserving() {
+      observer.disconnect()
+    }
+  }, [ref])
+  return width
+}
+
+type HandleProps = {
+  column: Column
+  /** The column's width in px before any scaling to the container. */
+  value: number
+  /** Rendered px per stored px, so a drag follows the pointer. */
+  scale: number
+  /** The handle's left edge in the table, in px. */
+  left: number
+  /** A drag in progress: the width to show, not yet stored. */
+  onPreview(px: number): void
+  /** Stores `px`, or with `null` drops the preview unchanged. */
+  onCommit(px: number | null): void
+}
+
+/** The separator on a column's end edge: pointer drag (captured), arrow keys, double-click for the default width. */
+function ResizeHandle({ column, value, scale, left, onPreview, onCommit }: HandleProps) {
+  const drag = useRef<{ x: number; px: number; scale: number } | null>(null)
+
+  function widthAt(clientX: number): number {
+    const start = drag.current!
+    return clampWidth(start.px + (clientX - start.x) / start.scale)
+  }
+
+  function onPointerDown(e: PointerEvent<HTMLDivElement>) {
+    if (e.button !== 0) return
+    e.preventDefault()
+    e.currentTarget.focus()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = { x: e.clientX, px: value, scale }
+  }
+
+  function onPointerMove(e: PointerEvent<HTMLDivElement>) {
+    if (drag.current) onPreview(widthAt(e.clientX))
+  }
+
+  function onPointerUp(e: PointerEvent<HTMLDivElement>) {
+    if (!drag.current) return
+    const px = widthAt(e.clientX)
+    const moved = px !== drag.current.px
+    drag.current = null
+    onCommit(moved ? px : null)
+  }
+
+  function onPointerCancel() {
+    drag.current = null
+    onCommit(null)
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const sign = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (sign === 0) return
+    e.preventDefault()
+    onCommit(clampWidth(value + sign * (e.shiftKey ? SHIFT_STEP : STEP)))
+  }
+
+  return (
+    <div
+      role="separator"
+      tabIndex={0}
+      aria-orientation="vertical"
+      aria-label={S.resizeColumn(column.label)}
+      aria-valuenow={value}
+      aria-valuemin={MIN_WIDTH}
+      aria-valuemax={MAX_WIDTH}
+      style={{ left, width: HANDLE }}
+      className="absolute top-0 z-10 h-11 cursor-col-resize touch-none select-none rounded-sm outline-none after:absolute after:inset-y-2 after:start-1/2 after:w-px after:bg-border hover:after:bg-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:after:bg-foreground"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
+      onDoubleClick={() => onCommit(column.width)}
+      onKeyDown={onKeyDown}
+    />
+  )
+}
+
+const CELL = 'truncate p-2 align-middle'
 
 /**
- * Part 1 list: a table from `md`, cards below; inactive servers are muted and flagged. Every row links to the
- * server's detail page. Long values wrap anywhere, so nothing overflows.
+ * The table from `md`: the visible columns of the list preferences at their stored widths, scaled down together when
+ * they add up to more than the container, so the table never overflows it. Cells truncate with an ellipsis.
  */
-export function ServerList({ servers }: { servers: Server[] }) {
-  const detail = (s: Server) => ({ to: '/servers/$id', params: { id: String(s.id) } }) as const
+function ServerTable({ servers }: { servers: Server[] }) {
+  const visible = useListPrefs((p) => p.visible)
+  const widths = useListPrefs((p) => p.widths)
+  const setWidth = useListPrefs((p) => p.setWidth)
+  const [preview, setPreview] = useState<{ id: ColumnId; px: number } | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const room = useContentWidth(box)
+
+  const columns = COLUMNS.filter((c) => visible.includes(c.id))
+  const stored = columns.map((c) => (preview?.id === c.id ? preview.px : (widths[c.id] ?? c.width)))
+  const total = stored.reduce((sum, px) => sum + px, 0)
+  const scale = room > 0 && total > room ? room / total : 1
+  // Rounded down, so the scaled columns never add up to more than the room.
+  const shown = stored.map((px) => Math.floor(px * scale))
+  const tableWidth = shown.reduce((sum, px) => sum + px, 0)
+  const edges = shown.map((_, i) => shown.slice(0, i + 1).reduce((sum, px) => sum + px, 0))
+
   return (
-    <>
-      <table className="hidden w-full table-fixed wrap-anywhere text-sm md:table">
+    <div ref={box} className="relative hidden md:block">
+      {/* Before the table, so Tab reaches the handles before the rows; positioned over the header row. */}
+      {columns.map((c, i) => (
+        <ResizeHandle
+          key={c.id}
+          column={c}
+          value={stored[i]}
+          scale={scale}
+          left={Math.max(0, Math.min(edges[i] - HANDLE / 2, tableWidth - HANDLE))}
+          onPreview={(px) => setPreview({ id: c.id, px })}
+          onCommit={(px) => {
+            if (px !== null) setWidth(c.id, px)
+            setPreview(null)
+          }}
+        />
+      ))}
+      <table className="table-fixed text-sm" style={{ width: tableWidth }}>
+        <colgroup>
+          {columns.map((c, i) => (
+            <col key={c.id} style={{ width: shown[i] }} />
+          ))}
+        </colgroup>
         <thead>
-          <tr className="border-b text-start text-muted-foreground">
-            <th className={`${CELL} w-1/4 text-start font-medium`}>{S.hostname}</th>
-            <th className={`${CELL} text-start font-medium`}>{S.provider}</th>
-            <th className={`${CELL} text-start font-medium`}>{S.location}</th>
-            <th className={`${CELL} text-start font-medium`}>{strings.price.amount}</th>
-            <th className={`${CELL} text-start font-medium`}>{S.nextDue}</th>
-            <th className={`${CELL} text-start font-medium`}>{S.flags}</th>
+          <tr className="border-b text-muted-foreground">
+            {columns.map((c) => (
+              <th key={c.id} scope="col" className="h-11 truncate px-2 text-start align-middle font-medium">
+                {c.label}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
           {servers.map((s) => (
             <tr key={s.id} className={s.active ? 'border-b' : 'border-b text-muted-foreground'}>
-              <td className={CELL}>
-                <Link {...detail(s)} className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline">
-                  {s.hostname}
-                </Link>
-              </td>
-              <td className={CELL}>{s.provider?.name}</td>
-              <td className={CELL}>{s.location?.name}</td>
-              <td className={CELL}>{priceText(s)}</td>
-              <td className={CELL}>{s.next_due_date ?? S.notSet}</td>
-              <td className={CELL}>
-                <ServerFlags server={s} />
-              </td>
+              {columns.map((c) => (
+                <td key={c.id} className={CELL}>
+                  {CELLS[c.id](s)}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  )
+}
+
+/**
+ * The list: a table from `md` (see ServerTable), cards below; inactive servers are muted and flagged. Every row links
+ * to the server's detail page.
+ */
+export function ServerList({ servers }: { servers: Server[] }) {
+  return (
+    <>
+      <ServerTable servers={servers} />
       <ul className="flex flex-col gap-3 md:hidden">
         {servers.map((s) => (
           <li key={s.id}>
