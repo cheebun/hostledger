@@ -66,7 +66,7 @@ Total · Active · Keep · Monthly · Yearly. Success Criteria 8, 9 and 10.
 ### Phase 2: Dashboard
 - [x] Task 2: e2e budget — CI sharding (2 jobs, merged report) + shared seeded list dataset in setup; times recorded (S)
   — CI e2e 1.4 / 3.7 min per shard (was 4.6–5.6 min unsharded), slowest dashboard job 5m39s (was 6m46s–7m38s)
-- [ ] Task 3: pure list logic (`list.ts`: columns, short hostname, search, sort, URL schema) + list preferences store (M)
+- [x] Task 3: pure list logic (`list.ts`: columns, short hostname, search, sort, URL schema) + list preferences store (M)
 - [ ] Task 4: table on the column model with drag-resize (pointer + keyboard, double-click reset, clamp) persisted (M)
 - [ ] Task 5: URL state — status tabs with counts (Tabs copied in), search box, sortable headers (M)
 - [ ] Task 6: toolbar — column chooser (Menu checkboxes, fixed order, Reset) + short-hostnames toggle (S)
