@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, stripSearchParams, useRouter } from '@tanstack/react-router'
 import { CircleAlertIcon, PlusIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alert, AlertAction, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,6 +10,7 @@ import { Tabs, TabsList, TabsTab } from '@/components/ui/tabs'
 import { serversQuery } from '@/servers/api'
 import { compare, inTab, ListSearch, matches, STATUSES, tabCounts, type SortableColumnId, type Status } from '@/servers/list'
 import { ServerList } from '@/servers/ServerList'
+import { ColumnChooser, ShortHostnamesSwitch } from '@/servers/ListToolbar'
 import type { Server } from '@/servers/schemas'
 import { strings } from '@/strings'
 
@@ -29,15 +30,21 @@ const BUTTON_CLASS = 'h-11 sm:h-11'
 
 function ServersPage() {
   const list = useQuery(serversQuery)
+  // Ends the list toolbar (after tabs, search and the view choices); on its own row while there is no list.
+  const newButton = (
+    <Button className={`ms-auto ${BUTTON_CLASS}`} render={<Link to="/servers/new" />}>
+      <PlusIcon aria-hidden />
+      {S.new}
+    </Button>
+  )
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-bold text-2xl">{strings.nav.servers}</h1>
-        <Button className={BUTTON_CLASS} render={<Link to="/servers/new" />}>
-          <PlusIcon aria-hidden />
-          {S.new}
-        </Button>
-      </div>
+      <h1 className="font-bold text-2xl">{strings.nav.servers}</h1>
+      {list.isSuccess && list.data.items.length > 0 ? (
+        <FilteredList servers={list.data.items} newButton={newButton} />
+      ) : (
+        <div className="flex">{newButton}</div>
+      )}
       {list.isPending ? (
         <Spinner className="size-6" />
       ) : list.isError ? (
@@ -50,10 +57,8 @@ function ServersPage() {
             </Button>
           </AlertAction>
         </Alert>
-      ) : list.data.items.length === 0 ? (
-        <p className="text-muted-foreground">{strings.empty.body}</p>
       ) : (
-        <FilteredList servers={list.data.items} />
+        list.data.items.length === 0 && <p className="text-muted-foreground">{strings.empty.body}</p>
       )}
     </div>
   )
@@ -87,8 +92,11 @@ function useSearchText(q: string, onType: (text: string) => void) {
   return [text, type] as const
 }
 
-/** Status tabs with counts, the search box, and the list filtered and sorted from the URL (`?status=&q=&sort=&dir=`). */
-function FilteredList({ servers }: { servers: Server[] }) {
+/**
+ * The toolbar (status tabs with counts, search box, column chooser, short-hostnames switch, `newButton`) and the list
+ * filtered and sorted from the URL (`?status=&q=&sort=&dir=`).
+ */
+function FilteredList({ servers, newButton }: { servers: Server[]; newButton: ReactNode }) {
   const { status, q, sort, dir } = Route.useSearch()
   const navigate = Route.useNavigate()
   const [text, type] = useSearchText(q, (value) => {
@@ -105,7 +113,7 @@ function FilteredList({ servers }: { servers: Server[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Tabs value={status} onValueChange={(value: Status) => void navigate({ search: (prev) => ({ ...prev, status: value }) })}>
           {/* Full muted colour: coss's 72 % tint fails contrast on the unselected tabs. */}
           <TabsList aria-label={S.statusTabs} className="text-muted-foreground">
@@ -125,6 +133,9 @@ function FilteredList({ servers }: { servers: Server[] }) {
           onChange={(e) => type(e.target.value)}
           className="sm:w-64 *:data-[slot=input]:h-11 *:data-[slot=input]:leading-11"
         />
+        <ColumnChooser />
+        <ShortHostnamesSwitch />
+        {newButton}
       </div>
       {rows.length === 0 ? (
         <p className="text-muted-foreground">{S.noMatches}</p>

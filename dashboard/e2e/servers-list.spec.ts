@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { COLUMNS, isSortable, MAX_WIDTH, MIN_WIDTH } from '../src/servers/list'
 import { LIST_PREFS_KEY } from '../src/servers/listPrefs'
 import { strings } from '../src/strings'
 import { SEEDED_LIST, SEEDED_LIST_SERVERS, SEEDED_SERVER } from './admin'
-import { expect, expectNoHorizontalOverflow, expectNoSeriousAxeViolations, test } from './fixtures'
+import { expect, expectNoHorizontalOverflow, expectNoSeriousAxeViolations, settled, test } from './fixtures'
 
 // Tests only read the shared list; column widths live in each test's own localStorage.
 test.describe.configure({ mode: 'parallel' })
@@ -81,7 +81,8 @@ test('the handle is reached by Tab, announced as a separator with its value, and
   page,
 }) => {
   await openList(page)
-  await main(page).getByRole('searchbox', { name: S.search }).focus()
+  // "New server" ends the toolbar.
+  await main(page).getByRole('link', { name: S.new }).focus()
   await page.keyboard.press('Tab')
   const hostname = handle(page, C.hostname)
   await expect(hostname).toBeFocused()
@@ -185,9 +186,9 @@ test(`768px, every column on, one at ${MIN_WIDTH} px: no column renders narrower
   expect(await narrowestColumn(page)).toBeGreaterThanOrEqual(MIN_WIDTH)
   await expectNoHorizontalOverflow(page)
 
-  // The frame is the next Tab stop after the search box.
+  // The frame is the next Tab stop after the toolbar, which ends with "New server".
   const frame = tableFrame(page)
-  await main(page).getByRole('searchbox', { name: S.search }).focus()
+  await main(page).getByRole('link', { name: S.new }).focus()
   await page.keyboard.press('Tab')
   await expect(frame).toBeFocused()
   // WebKit now and then drops the first key right after a focus change, so press until it lands.
@@ -377,4 +378,240 @@ test('garbage parameters show the defaults', async ({ page }) => {
   await expect(tab(page, 'active', 4)).toHaveAttribute('aria-selected', 'true')
   await expect(main(page).locator('th[aria-sort]')).toHaveCount(0)
   await expect(tableHosts(page, tag)).toHaveText([host.alpha, host.bravo, host.charlie, host.delta])
+})
+
+// --- Column chooser and short hostnames (Task 6) ---------------------------------------------------------------------
+
+const DEFAULT_LABELS = COLUMNS.filter((c) => c.defaultVisible).map((c) => c.label)
+
+function columnsButton(page: Page) {
+  return main(page).getByRole('button', { name: S.columnsMenu, exact: true })
+}
+
+function columnItem(page: Page, label: string) {
+  return page.getByRole('menu').getByRole('menuitemcheckbox', { name: label, exact: true })
+}
+
+function resetItem(page: Page) {
+  return page.getByRole('menu').getByRole('menuitem', { name: S.resetColumns, exact: true })
+}
+
+function shortSwitch(page: Page) {
+  return main(page).getByRole('switch', { name: S.shortHostnames, exact: true })
+}
+
+function headers(page: Page) {
+  return main(page).getByRole('columnheader')
+}
+
+/** The text a sighted user reads in each element: without its visually hidden parts. */
+function seenText(locator: Locator) {
+  return locator.evaluateAll((els) =>
+    els.map((el) => {
+      const copy = el.cloneNode(true) as HTMLElement
+      for (const hidden of copy.querySelectorAll('.sr-only')) hidden.remove()
+      return copy.textContent
+    }),
+  )
+}
+
+test('the column chooser lists every column in the fixed order, shows and hides optional ones in that order, and the choice survives a reload', async ({
+  page,
+}) => {
+  const { tag } = seeded()
+  await open(page, `?q=${tag}`)
+  await expect(headers(page)).toHaveText(DEFAULT_LABELS)
+  await columnsButton(page).click()
+  await expect(page.getByRole('menu').getByRole('menuitemcheckbox')).toHaveText(COLUMNS.map((c) => c.label))
+  for (const c of COLUMNS) {
+    await expect(columnItem(page, c.label), c.label).toHaveAttribute('aria-checked', String(c.defaultVisible))
+  }
+  // Hostname is always on.
+  await expect(columnItem(page, C.hostname)).toHaveAttribute('aria-disabled', 'true')
+
+  // Turned on in reverse order, still shown in the fixed order; the menu stays open between choices.
+  await columnItem(page, C.ips).click()
+  await columnItem(page, C.plan).click()
+  await columnItem(page, C.labels).click()
+  await expect(columnItem(page, C.plan)).toHaveAttribute('aria-checked', 'true')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toBeHidden()
+  const chosen = [C.hostname, C.provider, C.location, C.price, C.next_due, C.flags, C.plan, C.ips]
+  await expect(headers(page)).toHaveText(chosen)
+
+  await reload(page)
+  await expect(headers(page)).toHaveText(chosen)
+  await columnsButton(page).click()
+  await expect(columnItem(page, C.labels)).toHaveAttribute('aria-checked', 'false')
+  await expect(columnItem(page, C.ips)).toHaveAttribute('aria-checked', 'true')
+})
+
+test('Reset restores the default columns and widths, leaves short hostnames on, and survives a reload', async ({ page }) => {
+  const { tag } = seeded()
+  await open(page, `?q=${tag}`)
+  await handle(page, C.hostname).focus()
+  await page.keyboard.press('Shift+ArrowRight')
+  await expect(handle(page, C.hostname)).toHaveAttribute('aria-valuenow', '272')
+  await shortSwitch(page).click()
+  await expect(shortSwitch(page)).toBeChecked()
+  await columnsButton(page).click()
+  await columnItem(page, C.os).click()
+  await columnItem(page, C.provider).click()
+  await page.keyboard.press('Escape')
+  await expect(headers(page)).toHaveText([C.hostname, C.location, C.price, C.next_due, C.labels, C.flags, C.os])
+
+  await columnsButton(page).click()
+  await resetItem(page).click()
+  await expect(page.getByRole('menu')).toBeHidden()
+  await expect(headers(page)).toHaveText(DEFAULT_LABELS)
+  await expect(handle(page, C.hostname)).toHaveAttribute('aria-valuenow', String(COLUMNS[0].width))
+  await expect(shortSwitch(page)).toBeChecked()
+
+  await reload(page)
+  await expect(headers(page)).toHaveText(DEFAULT_LABELS)
+  await expect(handle(page, C.hostname)).toHaveAttribute('aria-valuenow', String(COLUMNS[0].width))
+  await expect(shortSwitch(page)).toBeChecked()
+})
+
+test('short hostnames start off; on, the table and cards show names up to the first dot and keep IP literals, the full name stays the link name, and the choice survives a reload', async ({
+  page,
+}) => {
+  const { tag, host, all } = seeded()
+  await open(page, `?q=${tag}&status=all&sort=hostname`)
+  const table = main(page).getByRole('table')
+  await expect(shortSwitch(page)).not.toBeChecked()
+  await expect.poll(() => seenText(tableHosts(page, tag))).toEqual(all)
+
+  await shortSwitch(page).click()
+  await expect(shortSwitch(page)).toBeChecked()
+  const short = SEEDED_LIST_SERVERS.map((s) => `${s.name}-${tag}`)
+  await expect.poll(() => seenText(tableHosts(page, tag))).toEqual(short)
+  // The accessible names are still the full hostnames.
+  for (const name of all) await expect(table.getByRole('link', { name, exact: true })).toBeVisible()
+  await expectNoSeriousAxeViolations(page)
+
+  await reload(page)
+  await expect(shortSwitch(page)).toBeChecked()
+  await expect.poll(() => seenText(tableHosts(page, tag))).toEqual(short)
+
+  // IP literals stay whole. Seeded here, with their own catalog entries and nothing a run tag search finds, so the
+  // shared list's counts that other tests assert stay as they are.
+  const plan = `ip-literal-${Math.random().toString(36).slice(2, 10)}`
+  const session = await (await page.request.get('/api/auth/session')).json()
+  const headers = { 'X-CSRF-Token': session.csrf_token, Origin: new URL(page.url()).origin }
+  const refs: Record<string, number> = {}
+  for (const [field, kind] of [['provider_id', 'providers'], ['location_id', 'locations'], ['os_id', 'os']]) {
+    const res = await page.request.post(`/api/catalogs/${kind}`, { data: { name: `${plan} ${kind}` }, headers })
+    expect(res.status(), await res.text()).toBe(201)
+    refs[field] = (await res.json()).id
+  }
+  const literals = ['192.0.2.10', '2001:db8::10']
+  for (const hostname of literals) {
+    const data = { hostname, plan, ...refs, price_cents: 100, currency: 'USD', term: 'monthly' }
+    const res = await page.request.post('/api/servers', { data, headers })
+    expect(res.status(), await res.text()).toBe(201)
+  }
+  await open(page, `?q=${plan}&sort=hostname`)
+  await expect.poll(() => seenText(table.getByRole('link'))).toEqual(literals)
+
+  // Cards below md shorten the same way.
+  await page.setViewportSize({ width: 390, height: 800 })
+  await open(page, `?q=${tag}&status=inactive&sort=hostname`)
+  await expect(table).toBeHidden()
+  const cards = main(page).getByRole('link', { name: new RegExp(tag) })
+  await expect(cards).toHaveCount(2)
+  await expect(cards.nth(0)).toHaveAccessibleName(new RegExp(`^${host.echo.replaceAll('.', '\\.')} `))
+  const seen = await seenText(cards)
+  expect(seen[0]).toContain(`echo-${tag}`)
+  expect(seen[0]).not.toContain('.example.com')
+  expect(seen[1]).not.toContain('.example.com')
+  await expectNoHorizontalOverflow(page)
+})
+
+test('the toolbar runs tabs, search, Columns, Short hostnames, New in Tab order; the menu works by keyboard and is axe clean open', async ({
+  page,
+  browserName,
+}) => {
+  const { tag } = seeded()
+  await open(page, `?q=${tag}`)
+  await searchBox(page).focus()
+  // WebKit only moves Tab to links and buttons with Option+Tab (its default "Tab highlights" setting is off).
+  const tabKey = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
+  await page.keyboard.press(tabKey)
+  await expect(columnsButton(page)).toBeFocused()
+  await page.keyboard.press(tabKey)
+  await expect(shortSwitch(page)).toBeFocused()
+  await page.keyboard.press(tabKey)
+  await expect(main(page).getByRole('link', { name: S.new })).toBeFocused()
+  await page.keyboard.press(tabKey)
+  await expect(handle(page, C.hostname)).toBeFocused()
+
+  // Space toggles the switch.
+  await shortSwitch(page).focus()
+  await page.keyboard.press('Space')
+  await expect(shortSwitch(page)).toBeChecked()
+  await page.keyboard.press('Space')
+  await expect(shortSwitch(page)).not.toBeChecked()
+
+  await columnsButton(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menu')).toBeVisible()
+  await settled(page)
+  await expectNoSeriousAxeViolations(page)
+  // End reaches Reset; one up is the last column.
+  await page.keyboard.press('End')
+  await expect(resetItem(page)).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(columnItem(page, C.transferrable)).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(columnItem(page, C.transferrable)).toHaveAttribute('aria-checked', 'true')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toBeHidden()
+  await expect(columnsButton(page)).toBeFocused()
+  await expect(headers(page)).toHaveText([...DEFAULT_LABELS, C.transferrable])
+
+  // Enter on Reset closes the menu and restores the defaults.
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('End')
+  await expect(resetItem(page)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menu')).toBeHidden()
+  await expect(headers(page)).toHaveText(DEFAULT_LABELS)
+})
+
+test('below md the column choice leaves the cards alone; Columns, its items and the switch are 44 px targets', async ({
+  page,
+}) => {
+  const { tag } = seeded()
+  await page.setViewportSize({ width: 390, height: 800 })
+  await open(page, `?q=${tag}&status=all`)
+  const cards = main(page).getByRole('link', { name: new RegExp(tag) })
+  await expect(cards).toHaveCount(6)
+  const before = await seenText(cards)
+
+  await allColumns(page)
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await open(page, `?q=${tag}&status=all`)
+    await expect(main(page).getByRole('table')).toBeHidden()
+    expect(await seenText(cards), `${width}px`).toEqual(before)
+    await expectNoHorizontalOverflow(page)
+  }
+
+  await page.setViewportSize({ width: 360, height: 800 })
+  await open(page, `?q=${tag}&status=all`)
+  for (const target of [columnsButton(page), shortSwitch(page)]) {
+    const box = (await target.boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(44)
+    expect(box.width).toBeGreaterThanOrEqual(44)
+  }
+  await columnsButton(page).click()
+  await settled(page)
+  for (const item of await page.getByRole('menu').getByRole('menuitemcheckbox').all()) {
+    expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  }
+  await resetItem(page).scrollIntoViewIfNeeded()
+  expect((await resetItem(page).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await expectNoHorizontalOverflow(page)
+  await expectNoSeriousAxeViolations(page)
 })
