@@ -91,7 +91,7 @@ objects, computed money from the shared helper, one rates load per request). Wir
 - [x] `201` / `200` / `204` / `404` / `422` per route and type; misc with `provider_id: null` → `provider: null`
 - [x] Computed money with seeded rates: recurring, `one_time` (nulls), missing rate (nulls), discount
 - [x] Signed out `401`; Bearer allowed without CSRF; cookie write without CSRF `403`
-- [ ] Curl walk-through for Checkpoint A recorded
+- [x] Curl walk-through for Checkpoint A recorded
 
 **Verification:** `make test && make lint`; curl against `make run`
 **Dependencies:** Task 3
@@ -101,7 +101,7 @@ objects, computed money from the shared helper, one rates load per request). Wir
 ---
 
 ## Checkpoint A
-- [ ] All green; curl walk-through recorded in the PR description
+- [x] All green; curl walk-through recorded in the PR description
 
 ---
 
