@@ -33,7 +33,7 @@ count in `not_converted`. Session or Bearer, like the other routes.
 ---
 
 ## Checkpoint A
-- [ ] All green; curl walk-through for stats recorded in the PR description
+- [x] All green; curl walk-through for stats recorded in the PR description
 
 ---
 

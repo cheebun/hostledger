@@ -61,7 +61,7 @@ Total · Active · Keep · Monthly · Yearly. Success Criteria 8, 9 and 10.
 - [x] Task 1: `GET /api/servers/stats` — counts, keep = active ∧ keep, monthly / yearly sums, not_converted (M)
 
 ### Checkpoint A
-- [ ] `make test && make lint` green; curl `GET /api/servers/stats` (empty DB, then mixed servers incl. inactive, keep off, `one_time`, a missing rate) recorded in the PR
+- [x] `make test && make lint` green; curl `GET /api/servers/stats` (empty DB, then mixed servers incl. inactive, keep off, `one_time`, a missing rate) recorded in the PR
 
 ### Phase 2: Dashboard
 - [ ] Task 2: e2e budget — CI sharding (2 jobs, merged report) + shared seeded list dataset in setup; times recorded (S)
