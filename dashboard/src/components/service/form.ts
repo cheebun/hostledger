@@ -2,7 +2,7 @@ import type { CatalogRef } from '@/catalogs/picker'
 import { centsToAmount, parseAmount, type PriceInput, type Term } from '@/lib/money'
 import { strings } from '@/strings'
 
-const E = strings.servers.errors
+const E = strings.service.errors
 
 /** Form field path (`price.amount`, `disks.1.size`, `ips.3`, …) → message. */
 export type FormErrors = Record<string, string>

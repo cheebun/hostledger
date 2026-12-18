@@ -3,7 +3,7 @@ import { DiscountBadge } from '@/components/price/DiscountBadge'
 import { formatMoney, type Discount, type Term } from '@/lib/money'
 import { strings } from '@/strings'
 
-const S = strings.servers
+const S = strings.service
 const P = strings.price
 
 /** A detail card with its heading as the accessible name; `wide` spans both columns ≥ `md`. */

@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { strings } from '@/strings'
 import { BUTTON_CLASS } from './fields'
 
-const S = strings.servers
+const S = strings.service
 
 /** Delete behind an Alert Dialog: `remove` calls the API, `onDeleted` updates the cache and leaves the page. */
 export function DeleteButton({
