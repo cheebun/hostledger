@@ -69,10 +69,10 @@ domains and misc, plus `GET /api/domains/stats` and `GET /api/misc/stats`.
 - [x] Task 12: misc detail + delete, list, matrix with the seeded misc service (M)
 
 ### Checkpoint B
-- [ ] Browser QA pass (ego-browser subagent at 1440 / 1024 / 768 / 390 / 320, light + dark) of both lists, forms, detail pages and delete, plus a servers smoke check; owner looks
+- [x] Browser QA pass (ego-browser subagent at 1440 / 1024 / 768 / 390 / 320, light + dark) of both lists, forms, detail pages and delete, plus a servers smoke check; owner looks
 
 ### Checkpoint C
-- [ ] CI green with every e2e job within 5 min; Part 1 Success Criteria (1–7, 10) met; spec status → "Part 1 implemented"
+- [x] CI green with every e2e job within 5 min; Part 1 Success Criteria (1–7, 10) met; spec status → "Part 1 implemented"
 - [ ] Owner review; merge PR (rebase); release (core 0.7.0, dashboard 0.7.0 expected)
 
 ## Risks and Mitigations

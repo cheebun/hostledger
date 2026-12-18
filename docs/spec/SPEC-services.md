@@ -1,6 +1,6 @@
 # Spec: services — V1
 
-Status: approved 2026-12-18 (owner decisions + delegated lead defaults)
+Status: approved 2026-12-18 (owner decisions + delegated lead defaults); Part 1 implemented 2026-12-19 (in 0.7.0)
 Module: `services` ([capability map](capability-map.md)); builds on [SPEC-servers](SPEC-servers.md),
 [SPEC-catalogs](SPEC-catalogs.md) and [SPEC-pricing](SPEC-pricing.md). Requirements 4, 5, 7, 9, 10, 13 and 14 in the
 [intent](../intent/hostledger.md).
@@ -227,6 +227,31 @@ both:    "price_cents","currency","term","next_due_date","auto_renew",
 9. (Part 2) The domains and misc stat rows show Total · Active · Monthly · Yearly.
 10. (Both) Matrix (widths × modes × browsers, axe, touch targets, no overflow) green incl. the new routes; CI green
     with every e2e job within 5 min.
+
+Part 1 criteria → passing tests (Rust in `crates/hostledger-core/tests/`, Playwright in `dashboard/e2e/`):
+
+1. `services_repo.rs` `domain_round_trip_and_exact_replacement`, `misc_round_trip_and_no_provider`;
+   `services_api.rs` `domain_create_read_replace_delete`, `misc_create_read_replace_delete`; `domains.spec.ts`
+   "creates a domain with every section in one request…", "edit shows the stored values and replaces labels and IPs";
+   `misc.spec.ts` "creates a service with a provider and a label created in place, in one request".
+2. `misc.spec.ts` "creates a service with a provider and a label created in place…" (the Providers picker the
+   registrar field shares), "edit switches the provider to \"No provider\"…"; `domains.spec.ts` "creates a domain with
+   every section…" (label created in place); `dashboard/src/catalogs/picker-none.test.ts`.
+3. `services_api.rs` `invalid_requests_are_field_errors_and_write_nothing`; `services_repo.rs`
+   `unknown_ids_are_field_errors_and_roll_back`, `duplicate_domain_name_in_any_case_is_a_field_error`,
+   `a_unique_violation_after_the_check_is_a_field_error`; `domains.spec.ts` "in another case gets the core's 422 under
+   Name, with focus"; `misc.spec.ts` "gets the core's 422 under Name, with focus";
+   `dashboard/src/components/service/form.test.ts` `formErrors`.
+4. `services_repo.rs` `due_sweep_rolls_and_deactivates_domains_and_misc`; `domains.spec.ts` "the domains page links to
+   the form: Expires, Annual…".
+5. `services_api.rs` `computed_money_uses_the_stored_rates`; `domains.spec.ts` and `misc.spec.ts` "shows every saved
+   field and the computed money".
+6. `services_repo.rs` `delete_cascades_and_usage_counts_every_service_type` (in use across all three types, cascade);
+   `catalogs.rs` `entries_in_use_cannot_be_deleted` (in use → `409`).
+7. `servers_*.rs`, `servers.spec.ts`, `servers-list.spec.ts` and the servers vitest files unchanged since 0.6.0 and
+   green in CI.
+10. `matrix.spec.ts` with the six new routes (seeded domain and misc service), green in CI run 50346200362 on 1791ed6;
+    slowest e2e step 3m35s of the 5 min budget.
 
 ## Out of Scope (Deferred)
 
