@@ -200,7 +200,7 @@ Short hostnames on, at every width and mode.
 - [x] e2e: creating a server raises Total and Active without a reload
 - [x] Layout 2 / 3 / 5 per row at 390 / 768 / 1440; matrix green incl. the all-columns list; full e2e within budget on CI
 
-Done in 0d0b6b1: vitest 295; typecheck, build green; full e2e 343 passed locally in 6.7 min (2 workers, loaded
+Done in 0d0b6b1: vitest 294; typecheck, build green; full e2e 343 passed locally in 6.7 min (2 workers, loaded
 machine); CI e2e steps 214 s (quarters 1/4 + 4/4: 57 s + 2.6 min) and 167 s (2/4 + 3/4: 1.3 + 1.4 min), no retries.
 The row is a `section` named "Server totals" holding a `dl`; nothing shows until the stats load. The live-values test
 reloads until a page / API pair agrees (other tests write servers in parallel); the shared dataset's delta keeps the
