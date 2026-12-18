@@ -80,6 +80,8 @@ pub fn routes() -> Router<AppState> {
         .merge(crate::catalogs::handlers::routes())
         .merge(crate::pricing::handlers::routes())
         .merge(crate::servers::handlers::routes())
+        .merge(crate::domains::handlers::routes())
+        .merge(crate::misc::handlers::routes())
         .fallback(fallback)
         .method_not_allowed_fallback(method_not_allowed)
 }
