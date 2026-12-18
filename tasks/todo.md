@@ -46,10 +46,17 @@ hostname; active / inactive, keep on / off, promo / flash, several providers, `o
 long values) and writes its ids next to `SEEDED_SERVER`; list tests treat it as read-only.
 
 **Acceptance criteria:**
-- [ ] Both shards green; together they run every test exactly once (`--list` count equals the unsharded count)
-- [ ] One merged report artifact on failure
-- [ ] CI dashboard job wall time recorded before and after; e2e part ≤ 5 min
-- [ ] Seeded dataset documented in `admin.ts` (names, which flags) and asserted once in setup
+- [x] Both shards green; together they run every test exactly once (`--list`: 291 unsharded, 147 for `--shard=1/2`
+  and 147 for `2/2`; the 3 setup tests run in each shard, which starts its own core, so the 288 others match the
+  unsharded list one to one: 144 chromium in 1/2, 144 webkit in 2/2)
+- [x] One merged report artifact on failure (`dashboard` job after `dashboard-e2e`; `merge-reports` runs only when a
+  shard failed, then the job fails)
+- [x] CI dashboard job wall time recorded before and after; e2e part ≤ 5 min — run 50239509743 (bee4813): e2e step
+  shard 1 1.4 min, shard 2 3.7 min; slowest shard job 5m39s. Before (unsharded): 6m46s with e2e 4.6 min (run
+  50233967439, c2ffb70) and 7m38s with e2e 5.6 min (run 50237088443, 3491876). Shards split by browser, so the
+  webkit shard (2/2) is the long pole
+- [x] Seeded dataset documented in `admin.ts` (names, which flags) and asserted once in setup (foxtrot's 63-character
+  label was documented but not seeded; fixed in b8e1b6d)
 
 **Verification:** `pnpm --dir dashboard e2e` locally (time recorded); CI run on the PR
 **Dependencies:** Checkpoint A
