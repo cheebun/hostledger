@@ -67,12 +67,12 @@ duplicate domain name → `fields.name` "already exists" from the pre-check and 
 `pricing::due::TABLES` (`domains`, `misc_services`).
 
 **Acceptance criteria:**
-- [ ] Round-trip with every field for both types; update replaces labels and IPs exactly, IPs in the order sent
-- [ ] A bad label id leaves no row on create and the old labels on update
-- [ ] Duplicate domain name in another case → `422 fields.name`; a unique violation (pre-check bypassed) maps the same
-- [ ] Delete cascades labels / IPs; `used` counts servers + domains + misc; deleting a used provider or label → `409`
-- [ ] Due sweep rolls an auto-renew domain and deactivates a non-renewing misc service
-- [ ] List paging, `total`, status; query count independent of page size for both types
+- [x] Round-trip with every field for both types; update replaces labels and IPs exactly, IPs in the order sent
+- [x] A bad label id leaves no row on create and the old labels on update
+- [x] Duplicate domain name in another case → `422 fields.name`; a unique violation (pre-check bypassed) maps the same
+- [x] Delete cascades labels / IPs; `used` counts servers + domains + misc; deleting a used provider or label → `409`
+- [x] Due sweep rolls an auto-renew domain and deactivates a non-renewing misc service
+- [x] List paging, `total`, status; query count independent of page size for both types
 
 **Verification:** `make test && make lint`
 **Dependencies:** Task 2
