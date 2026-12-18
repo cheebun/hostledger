@@ -222,11 +222,13 @@ wait; the test itself passed 20/20 before and after locally (the race needs CI's
 ---
 
 ## Checkpoint B
-- [ ] ego-browser QA subagent at 1440 / 390 / 320, light + dark: tabs, search, sort, chooser, resize (pointer and keyboard), short hostnames, stat row, cards below `md`; owner looks
+- [x] ego-browser QA subagent at 1440 / 390 / 320, light + dark: tabs, search, sort, chooser, resize (pointer and keyboard), short hostnames, stat row, cards below `md`; owner looks
   - QA 2026-12-18 (ego-browser, 1440/1024/768/390/320, light+dark): stat row matched API (25/20/8, $76.13/$913.59, 2 not converted); 1 bug + 2 minor fixed in 4a689eb
+  - Passed 2026-12-18, owner delegated
 
 ---
 
 ## Checkpoint C
-- [ ] CI green within the e2e budget; Success Criteria 8, 9, 10 met; spec status → "Part 2 implemented"
+- [x] CI green within the e2e budget; Success Criteria 8, 9, 10 met; spec status → "Part 2 implemented"
+  - CI run 50276076233 (70dc2f9): e2e steps 2m57s (quarters 1/4 + 4/4) and 3m41s (2/4 + 3/4)
 - [ ] Owner review; merge PR (rebase); release (core 0.6.0, dashboard 0.6.0 expected)

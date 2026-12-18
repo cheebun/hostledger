@@ -74,10 +74,12 @@ Total · Active · Keep · Monthly · Yearly. Success Criteria 8, 9 and 10.
 - [x] Task 7: stat row from `/api/servers/stats` (2 / 3 / 5 per row, "n not converted") + matrix for the dense list (S)
 
 ### Checkpoint B
-- [ ] Browser QA pass (ego-browser subagent at 1440 / 390 / 320, light + dark) of the list: tabs, search, sort, chooser, resize (pointer and keyboard), short hostnames, stat row, cards below `md`; owner looks
+- [x] Browser QA pass (ego-browser subagent at 1440 / 390 / 320, light + dark) of the list: tabs, search, sort, chooser, resize (pointer and keyboard), short hostnames, stat row, cards below `md`; owner looks
+  — passed 2026-12-18, owner delegated (QA at 1440 / 1024 / 768 / 390 / 320, light + dark; 1 bug + 2 minor fixed in 4a689eb)
 
 ### Checkpoint C
-- [ ] CI green within the 5 min e2e budget; Success Criteria 8, 9, 10 met; spec status → "Part 2 implemented"
+- [x] CI green within the 5 min e2e budget; Success Criteria 8, 9, 10 met; spec status → "Part 2 implemented"
+  — CI run 50276076233 (70dc2f9): e2e steps 2m57s (quarters 1/4 + 4/4) and 3m41s (2/4 + 3/4)
 - [ ] Owner review; merge PR (rebase); release (core 0.6.0, dashboard 0.6.0 expected)
 
 ## Risks and Mitigations
