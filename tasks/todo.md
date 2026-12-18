@@ -254,8 +254,11 @@ cards, Edit and Delete. `/services` with `SimpleList` (Provider, Next due). e2e 
 values and no provider; the matrix adds `/services/new`, `/services/<id>`, `/services/<id>/edit`.
 
 **Acceptance criteria:**
-- [ ] e2e: detail shows every saved field; delete confirms and returns to the list
-- [ ] Matrix green on both browsers; local and slowest-CI-job e2e time recorded (< 5 min per job)
+- [x] e2e: detail shows every saved field; delete confirms and returns to the list
+  (`misc.spec.ts` "the service detail page and list", 8 tests × 2 browsers; provider "None" on detail and list)
+- [x] Matrix green on both browsers; local and slowest-CI-job e2e time recorded (< 5 min per job): local
+  misc 1m12s, matrix + compat + domains 7m33s (`--workers=2`, loaded machine); CI run 50337063502 green at
+  04b39d2, e2e 3m19s / 3m33s / 2m22s (slowest 3m33s)
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 11

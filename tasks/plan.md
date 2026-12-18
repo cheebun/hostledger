@@ -66,7 +66,7 @@ domains and misc, plus `GET /api/domains/stats` and `GET /api/misc/stats`.
 - [x] Task 9: domain form — create and edit routes, "Expires", 422 incl. duplicate name (M)
 - [x] Task 10: domain detail + delete, shared simple list, matrix with the seeded domain (M)
 - [x] Task 11: misc logic, API client and form — "No provider" picker option, create and edit routes (M)
-- [ ] Task 12: misc detail + delete, list, matrix with the seeded misc service (M)
+- [x] Task 12: misc detail + delete, list, matrix with the seeded misc service (M)
 
 ### Checkpoint B
 - [ ] Browser QA pass (ego-browser subagent at 1440 / 1024 / 768 / 390 / 320, light + dark) of both lists, forms, detail pages and delete, plus a servers smoke check; owner looks
