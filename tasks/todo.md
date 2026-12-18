@@ -212,9 +212,11 @@ with `limit=1000`. e2e setup seeds a domain with long values; the matrix adds `/
 `/domains/<id>/edit`.
 
 **Acceptance criteria:**
-- [ ] e2e: detail shows every saved field and computed money; delete confirms and returns to the list
-- [ ] List: the seeded domain as a row ≥ `md` and a card below; unknown id → not-found page
-- [ ] Matrix green on both browsers; local and slowest-CI-job e2e time recorded (< 5 min per job)
+- [x] e2e: detail shows every saved field and computed money; delete confirms and returns to the list
+- [x] List: the seeded domain as a row ≥ `md` and a card below; unknown id → not-found page
+- [x] Matrix green on both browsers; local and slowest-CI-job e2e time recorded (< 5 min per job): `domains.spec.ts`
+  +8 tests, matrix +3 routes (9 tests), setup +1 seed; vitest 348; local domains + matrix + compat subset 66 tests
+  in 1.9 min (2 workers); CI run 50328341913 green at 78bafcb, e2e 2m17s / 3m09s / 2m40s (slowest 3m09s)
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 9
