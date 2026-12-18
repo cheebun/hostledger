@@ -43,6 +43,15 @@ One spec, **two PRs and two releases** (owner decision 2026-12-17):
 12. **Hostname is not unique** (re-used names after a migration are common).
 13. **No Locations stat**: the stat row is Total · Active · Keep · Monthly · Yearly.
 
+Part 2 decisions (owner, 2026-12-18):
+
+14. **Sortable headers**: scalar columns only; Labels, IPs and flags do not sort.
+15. **Tab counts follow the search**: each tab counts the rows it would show for the current search.
+16. **Column chooser Reset** restores both the default visible columns and the default widths; short hostnames stay
+    as they are.
+17. **e2e budget** (5 min on CI): the e2e run is sharded into two parallel CI jobs (the doubled setup minutes are
+    accepted); no check is narrowed or dropped to fit.
+
 ## Data (migration `0005_servers`, SQLite + PostgreSQL)
 
 ```
@@ -165,13 +174,14 @@ Server JSON (request: the stored fields; response: all of them):
   cards below `md`; inactive rows marked; each row links to its detail page. Loads with `limit=1000`
   (`shortcut: one request, no paging UI; page when anyone has more than 1000 servers`).
 - **Part 2 list**:
-  - Status tabs All · Active · Inactive with counts (default Active); search box (case-insensitive substring over
-    hostname, plan, provider, location, OS, labels, IPs); sort by clicking a column header (asc → desc; nulls last;
-    price sorts by `monthly_cents`, `one_time` and not converted last). Tab, search and sort live in the URL
+  - Status tabs All · Active · Inactive with counts that follow the search (default Active); search box
+    (case-insensitive substring over hostname, plan, provider, location, OS, labels, IPs); sort by clicking the header
+    of a scalar column (asc → desc; nulls last; price sorts by `monthly_cents`, `one_time` and not converted last;
+    Labels, IPs and flags do not sort). Tab, search and sort live in the URL
     (`?status=&q=&sort=&dir=`), so reload and back keep them. Filtering and sorting run in the browser on the loaded
     list.
-  - Column chooser (Menu with checkboxes, fixed order, "Reset"); drag-resize on header edges (pointer, plus arrow keys
-    on a focusable handle; double-click resets; min 48 px). Widths are clamped so the table never exceeds its
+  - Column chooser (Menu with checkboxes, fixed order, "Reset" restores the default columns and widths);
+    drag-resize on header edges (pointer, plus arrow keys on a focusable handle; double-click resets; min 48 px). Widths are clamped so the table never exceeds its
     container; cells truncate with an ellipsis, the full value is on the detail page. Widths go in through React
     `style` props (CSSOM, CSP unchanged).
   - Short hostnames toggle in the toolbar, starts off.
@@ -192,12 +202,14 @@ Server JSON (request: the stored fields; response: all of them):
   status; computed money with seeded rates (incl. missing rate and `one_time`); stats incl. keep = active ∧ keep;
   signed-out `401`, Bearer allowed, cookie write without CSRF `403`; the list issues a fixed number of queries.
 - vitest: `formatMoney`, amount parsing, original-price all-or-none, size units (MB/GB/TB ↔ MB), IP check, the
-  Flash/Promo coupling, Part 2: short hostname, search filter, sort comparator, list preferences load.
+  Flash/Promo coupling, Part 2: short hostname, search filter, sort comparator (scalar columns only), tab
+  counts under a search, list preferences load.
 - Playwright: the matrix gains `/servers/new`, `/servers/<id>` and `/servers/<id>/edit` for a server seeded through
   the API with long values (253-char hostname, IPv6 addresses, long notes). Flows: create with picker create-in-place
   for provider and a label, IPs and notes → detail shows them; edit; delete; a `422` shown inline; Flash checks Promo
-  and Promo is disabled until Flash is unchecked; no initial-price input on create, shown on edit; the form at 320 px. Part 2: tabs, search, sort, column chooser and resize survive a reload, short
-  hostnames, stat row values, cards below `md`.
+  and Promo is disabled until Flash is unchecked; no initial-price input on create, shown on edit; the form at 320 px. Part 2: tabs (counts follow the search), search, sort, column chooser
+  and resize survive a reload; Reset restores columns and widths; short hostnames, stat row values, cards below `md`.
+  The suite stays within 5 min on CI by running as two parallel shards; no check is dropped to fit.
 
 ## Boundaries
 
