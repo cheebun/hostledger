@@ -19,11 +19,11 @@ display currency through the same `pricing` path as `monthly_cents` on a server;
 count in `not_converted`. Session or Bearer, like the other routes.
 
 **Acceptance criteria:**
-- [ ] Empty DB → all zeros, `currency` "USD"
-- [ ] Mixed servers: inactive ones count in `total` only; keep on an inactive server does not count in `keep`; `one_time` is left out of the sums and of `not_converted`; a missing rate → `not_converted` 1 and the rest summed
-- [ ] Sums equal the per-server `monthly_cents` / `yearly_cents` of the list for the same data
-- [ ] `/api/servers/stats` is not taken as an id (no `404`); signed out `401`; Bearer allowed
-- [ ] Fixed number of queries whatever the server count
+- [x] Empty DB → all zeros, `currency` "USD"
+- [x] Mixed servers: inactive ones count in `total` only; keep on an inactive server does not count in `keep`; `one_time` is left out of the sums and of `not_converted`; a missing rate → `not_converted` 1 and the rest summed
+- [x] Sums equal the per-server `monthly_cents` / `yearly_cents` of the list for the same data
+- [x] `/api/servers/stats` is not taken as an id (no `404`); signed out `401`; Bearer allowed
+- [x] Fixed number of queries whatever the server count
 
 **Verification:** `make test && make lint`; curl against `make run` (Checkpoint A)
 **Dependencies:** None

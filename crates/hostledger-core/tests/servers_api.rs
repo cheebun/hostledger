@@ -625,8 +625,9 @@ async fn auth_bearer_and_csrf() -> TestResult {
         let path = format!("/api/servers/{}", s["id"]);
         let new = body(&k, "two", json!({}));
 
-        let cases: [(Method, &str, Option<&Value>); 5] = [
+        let cases: [(Method, &str, Option<&Value>); 6] = [
             (Method::GET, "/api/servers", None),
+            (Method::GET, "/api/servers/stats", None),
             (Method::POST, "/api/servers", Some(&new)),
             (Method::GET, &path, None),
             (Method::PUT, &path, Some(&new)),
@@ -654,6 +655,7 @@ async fn auth_bearer_and_csrf() -> TestResult {
         // Bearer: everything, no CSRF.
         let want = [
             StatusCode::OK,
+            StatusCode::OK,
             StatusCode::CREATED,
             StatusCode::OK,
             StatusCode::OK,
@@ -663,6 +665,60 @@ async fn auth_bearer_and_csrf() -> TestResult {
             let res = send(&c.app, method.clone(), p, As::Bearer(&token), *b).await?;
             assert_eq!(res.status, want, "{method} {p}: {}", res.body);
         }
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn stats_of_an_empty_inventory_are_zero() -> TestResult {
+    with_db("stats-empty", |db| async move {
+        let c = Client::new(&db).await?;
+        let res = c.get("/api/servers/stats").await?;
+        assert_eq!(res.status, StatusCode::OK, "{}", res.body);
+        assert_eq!(
+            res.json()?,
+            json!({"total": 0, "active": 0, "keep": 0, "monthly_cents": 0, "yearly_cents": 0,
+                   "currency": "USD", "not_converted": 0})
+        );
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn stats_count_and_sum_active_recurring_servers() -> TestResult {
+    with_db("stats-mixed", |db| async move {
+        let c = Client::new(&db).await?;
+        let k = cats(&c).await?;
+        for (name, extra) in [
+            // 9.20 EUR a month = 10.00 USD.
+            ("eur", json!({"price_cents": 920, "currency": "EUR", "keep": true})),
+            ("quarterly", json!({"price_cents": 3000, "term": "quarterly", "keep": false})),
+            ("annual", json!({"price_cents": 1200, "term": "annual", "keep": true})),
+            // Counted as a server, never as money or as not converted.
+            ("lifetime", json!({"price_cents": 4000, "term": "one_time", "keep": false})),
+            // No CHF rate.
+            ("chf", json!({"price_cents": 1000, "currency": "CHF", "keep": false})),
+            // Inactive: in the total only, its keep flag does not count.
+            ("off", json!({"price_cents": 500, "active": false, "keep": true})),
+            ("off-chf", json!({"price_cents": 500, "currency": "CHF", "active": false})),
+        ] {
+            c.create(body(&k, name, extra)).await?;
+        }
+        let stats = c.get("/api/servers/stats").await?.json()?;
+        assert_eq!(
+            stats,
+            json!({"total": 7, "active": 5, "keep": 2, "monthly_cents": 2100, "yearly_cents": 25_200,
+                   "currency": "USD", "not_converted": 1})
+        );
+
+        // The sums are the list's per-server amounts added up.
+        let list = c.get("/api/servers?status=active").await?.json()?;
+        let sum = |key: &str| -> i64 {
+            list["items"].as_array().into_iter().flatten().filter_map(|s| s[key].as_i64()).sum()
+        };
+        assert_eq!((sum("monthly_cents"), sum("yearly_cents")), (2100, 25_200));
         Ok(())
     })
     .await
