@@ -85,9 +85,12 @@ setup('seed the read-only list dataset', async ({ baseURL }) => {
   const { api, post } = await signedInApi(baseURL!)
   const tag = `run${Date.now().toString(36)}`
   const catalog = (kind: string, name: string) => post(`/api/catalogs/${kind}`, { name: `${name} ${tag}` })
-  const [location, os, ...providers] = await Promise.all([
+  // foxtrot's label: 63 characters, unbroken.
+  const longLabel = `label-${tag}-`.padEnd(63, 'l')
+  const [location, os, label, ...providers] = await Promise.all([
     catalog('locations', 'List location'),
     catalog('os', 'List OS'),
+    post('/api/catalogs/labels', { name: longLabel }),
     ...['A', 'B', 'C'].map((p) => catalog('providers', `List ${p}`)),
   ])
   const providerId = { A: providers[0].id, B: providers[1].id, C: providers[2].id }
@@ -95,7 +98,8 @@ setup('seed the read-only list dataset', async ({ baseURL }) => {
   // One at a time, so ids follow the table order.
   for (const { name, suffix, provider, ...rest } of SEEDED_LIST_SERVERS) {
     const body = { ...rest, hostname: `${name}-${tag}${suffix}`, provider_id: providerId[provider] }
-    ids.push((await post('/api/servers', { ...body, location_id: location.id, os_id: os.id })).id)
+    const labels = name === 'foxtrot' ? [label.id] : []
+    ids.push((await post('/api/servers', { ...body, labels, location_id: location.id, os_id: os.id })).id)
   }
 
   // Asserted once here, so list tests can rely on it.
@@ -103,8 +107,10 @@ setup('seed the read-only list dataset', async ({ baseURL }) => {
   expect(res.status()).toBe(200)
   const seen = ((await res.json()).items as Record<string, unknown>[])
     .filter((s) => String(s.hostname).includes(tag))
-    .map(({ id, hostname, active, keep, promo, flash, currency, term, monthly_cents }) =>
-      ({ id, hostname, active, keep, promo, flash, currency, term, converted: monthly_cents != null }))
+    .map(({ id, hostname, active, keep, promo, flash, currency, term, monthly_cents, labels }) => ({
+      id, hostname, active, keep, promo, flash, currency, term, converted: monthly_cents != null,
+      labels: (labels as { name: string }[]).map((l) => l.name),
+    }))
   expect(seen.sort((a, b) => Number(a.id) - Number(b.id))).toEqual(
     SEEDED_LIST_SERVERS.map((s, i) => ({
       id: ids[i],
@@ -116,6 +122,7 @@ setup('seed the read-only list dataset', async ({ baseURL }) => {
       currency: s.currency,
       term: s.term,
       converted: s.currency === 'USD' && s.term !== 'one_time',
+      labels: s.name === 'foxtrot' ? [longLabel] : [],
     })),
   )
   writeFileSync(SEEDED_LIST, JSON.stringify({ tag, ids }))
