@@ -21,9 +21,10 @@ catalog-id check before insert / update and the FK-violation mapping (a `Ref` ta
 No behaviour change.
 
 **Acceptance criteria:**
-- [ ] Every existing servers test (unit, `servers_*` integration) passes without edits
-- [ ] Unit tests for the moved helpers live next to them in `common.rs` (moved, not duplicated)
-- [ ] `servers/model.rs`, `repo.rs`, `handlers.rs` keep only server-specific code
+- [x] Every existing servers test (unit, `servers_*` integration) passes without edits
+- [x] Unit tests for the moved helpers live next to them in `common.rs` (moved, not duplicated);
+      servers' own tests stay unedited as the guard, so the `fk_violation` cases remain in `servers/repo.rs`
+- [x] `servers/model.rs`, `repo.rs`, `handlers.rs` keep only server-specific code
 
 **Verification:** `make test && make lint`
 **Dependencies:** None
