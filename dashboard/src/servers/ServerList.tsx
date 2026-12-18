@@ -185,7 +185,8 @@ const CELL = 'truncate p-2 align-middle'
 
 /**
  * The table from `md`: the visible columns of the list preferences at their stored widths, scaled down together when
- * they add up to more than the container, so the table never overflows it. Cells truncate with an ellipsis.
+ * they add up to more than the container, but never below the minimum width; when they still don't fit, the table
+ * scrolls sideways inside its frame, never the page. Cells truncate with an ellipsis.
  */
 function ServerTable({ servers }: { servers: Server[] }) {
   const visible = useListPrefs((p) => p.visible)
@@ -199,13 +200,21 @@ function ServerTable({ servers }: { servers: Server[] }) {
   const stored = columns.map((c) => (preview?.id === c.id ? preview.px : (widths[c.id] ?? c.width)))
   const total = stored.reduce((sum, px) => sum + px, 0)
   const scale = room > 0 && total > room ? room / total : 1
-  // Rounded down, so the scaled columns never add up to more than the room.
-  const shown = stored.map((px) => Math.floor(px * scale))
+  // Rounded down, so scaled columns that keep their minimum never add up to more than the room.
+  const shown = stored.map((px) => Math.max(MIN_WIDTH, Math.floor(px * scale)))
   const tableWidth = shown.reduce((sum, px) => sum + px, 0)
+  const scrolls = room > 0 && tableWidth > room
   const edges = shown.map((_, i) => shown.slice(0, i + 1).reduce((sum, px) => sum + px, 0))
 
   return (
-    <div ref={box} className="relative hidden md:block">
+    <div
+      ref={box}
+      role="region"
+      aria-label={S.tableRegion}
+      // A Tab stop only while it scrolls, so keyboard users can scroll it; otherwise Tab goes straight to the handles.
+      tabIndex={scrolls ? 0 : undefined}
+      className="relative hidden overflow-x-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring md:block"
+    >
       {/* Before the table, so Tab reaches the handles before the rows; positioned over the header row. */}
       {columns.map((c, i) => (
         <ResizeHandle

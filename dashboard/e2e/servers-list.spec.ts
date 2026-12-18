@@ -117,32 +117,52 @@ test('double-click on the handle resets the default width, and the reset survive
   await expect(handle(page, C.price)).toHaveAttribute('aria-valuenow', '150')
 })
 
+/** Seeds the list preferences: every column on, at `widths` (default: each at the maximum). */
+function allColumns(page: Page, widths: Partial<Record<string, number>> = {}) {
+  const prefs = {
+    visible: COLUMNS.map((c) => c.id),
+    widths: Object.fromEntries(COLUMNS.map((c) => [c.id, widths[c.id] ?? MAX_WIDTH])),
+    shortHostnames: false,
+  }
+  return page.addInitScript(
+    ([key, value]) => window.localStorage.setItem(key, value),
+    [LIST_PREFS_KEY, JSON.stringify({ state: prefs, version: 0 })],
+  )
+}
+
+function tableFrame(page: Page) {
+  return main(page).getByRole('region', { name: S.tableRegion })
+}
+
+/** The narrowest rendered column header, in px. */
+async function narrowestColumn(page: Page): Promise<number> {
+  const widths = await main(page)
+    .getByRole('columnheader')
+    .evaluateAll((ths) => ths.map((th) => th.getBoundingClientRect().width))
+  return Math.min(...widths)
+}
+
 test.describe('every column on and at its widest', () => {
   test.beforeEach(async ({ page }) => {
-    const prefs = {
-      visible: COLUMNS.map((c) => c.id),
-      widths: Object.fromEntries(COLUMNS.map((c) => [c.id, MAX_WIDTH])),
-      shortHostnames: false,
-    }
-    await page.addInitScript(
-      ([key, value]) => window.localStorage.setItem(key, value),
-      [LIST_PREFS_KEY, JSON.stringify({ state: prefs, version: 0 })],
-    )
+    await allColumns(page)
   })
 
   for (const width of [768, 1024, 1440]) {
-    test(`${width}px: the table stays inside its container and long values end in an ellipsis`, async ({ page }) => {
+    test(`${width}px: columns keep ${MIN_WIDTH} px, the page never scrolls sideways, long values end in an ellipsis`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width, height: 900 })
       await openList(page)
       await expect(main(page).getByRole('columnheader')).toHaveCount(COLUMNS.length)
-      const table = main(page).getByRole('table')
-      const { right, limit } = await table.evaluate((el) => ({
-        right: el.getBoundingClientRect().right,
-        limit: el.parentElement!.getBoundingClientRect().right,
-      }))
-      expect(right, `table ends at ${right}, its container at ${limit}`).toBeLessThanOrEqual(limit + 0.5)
+      expect(await narrowestColumn(page)).toBeGreaterThanOrEqual(MIN_WIDTH)
       await expectNoHorizontalOverflow(page)
+      // 22 columns at 48 px fit at 1440 but not at 768 or 1024.
+      const frame = tableFrame(page)
+      const scrolls = await frame.evaluate((el) => el.scrollWidth > el.clientWidth)
+      expect(scrolls, 'the frame scrolls sideways').toBe(width < 1440)
+      if (scrolls) await expect(frame).toHaveAttribute('tabindex', '0')
 
+      const table = main(page).getByRole('table')
       const { hostname } = JSON.parse(readFileSync(SEEDED_SERVER, 'utf8')) as { hostname: string }
       const link = table.getByRole('link', { name: hostname, exact: true })
       const clip = await link.evaluate((el) => ({
@@ -153,4 +173,29 @@ test.describe('every column on and at its widest', () => {
       if (width === 1440) await expectNoSeriousAxeViolations(page)
     })
   }
+})
+
+test(`768px, every column on, one at ${MIN_WIDTH} px: no column renders narrower, and the frame scrolls by keyboard`, async ({
+  page,
+}) => {
+  await allColumns(page, { location: MIN_WIDTH })
+  await page.setViewportSize({ width: 768, height: 900 })
+  await openList(page)
+  await expect(main(page).getByRole('columnheader')).toHaveCount(COLUMNS.length)
+  expect(await narrowestColumn(page)).toBeGreaterThanOrEqual(MIN_WIDTH)
+  await expectNoHorizontalOverflow(page)
+
+  const frame = tableFrame(page)
+  await frame.focus()
+  await expect(frame).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => frame.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
+  await expectNoSeriousAxeViolations(page)
+})
+
+test('at 1440 px the default columns fit: the frame does not scroll and is not a Tab stop', async ({ page }) => {
+  await openList(page)
+  const frame = tableFrame(page)
+  expect(await frame.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await expect(frame).not.toHaveAttribute('tabindex')
 })

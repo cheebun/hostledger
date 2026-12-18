@@ -102,6 +102,8 @@ export const strings = {
     },
     /** Name of the drag handle on a list column's end edge. */
     resizeColumn: (column: string) => `Resize ${column}`,
+    /** Name of the table's frame, which scrolls sideways when the columns don't fit. */
+    tableRegion: 'Servers table',
     inactive: 'Inactive',
     yes: 'Yes',
     no: 'No',
