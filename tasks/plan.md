@@ -71,7 +71,7 @@ Total · Active · Keep · Monthly · Yearly. Success Criteria 8, 9 and 10.
 - [x] Task 4: table on the column model with drag-resize (pointer + keyboard, double-click reset, clamp) persisted (M)
 - [x] Task 5: URL state — status tabs with counts (Tabs copied in), search box, sortable headers (M)
 - [x] Task 6: toolbar — column chooser (Menu checkboxes, fixed order, Reset) + short-hostnames toggle (S)
-- [ ] Task 7: stat row from `/api/servers/stats` (2 / 3 / 5 per row, "n not converted") + matrix for the dense list (S)
+- [x] Task 7: stat row from `/api/servers/stats` (2 / 3 / 5 per row, "n not converted") + matrix for the dense list (S)
 
 ### Checkpoint B
 - [ ] Browser QA pass (ego-browser subagent at 1440 / 390 / 320, light + dark) of the list: tabs, search, sort, chooser, resize (pointer and keyboard), short hostnames, stat row, cards below `md`; owner looks
