@@ -10,6 +10,7 @@ pub const VERSION: &str = match option_env!("HOSTLEDGER_VERSION") {
 pub mod attach;
 pub mod auth;
 pub mod catalogs;
+pub mod common;
 pub mod config;
 pub mod db;
 pub mod http;
