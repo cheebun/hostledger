@@ -52,7 +52,7 @@ domains and misc, plus `GET /api/domains/stats` and `GET /api/misc/stats`.
 ### Phase 1: Core
 - [x] Task 1: shared `common` module extracted from servers (validation, catalog checks, row readers, money JSON, list params); servers tests unchanged (M)
 - [x] Task 2: migration `0006_services` + `domains::model` (name / NS rules, lower-case, suffix) + `misc::model` (M)
-- [ ] Task 3: domain and misc repositories (transactional, duplicate-name mapping, batch lists) + usage and due registrations (M)
+- [x] Task 3: domain and misc repositories (transactional, duplicate-name mapping, batch lists) + usage and due registrations (M)
 - [ ] Task 4: `/api/domains` and `/api/misc` handlers with computed money, list params, auth / CSRF (M)
 
 ### Checkpoint A
