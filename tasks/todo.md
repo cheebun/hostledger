@@ -133,8 +133,12 @@ all three. typecheck / vitest stay on job 1. Comment updated. Commit `ci(ci): â€
 the base `422` path table + first-error focus). Servers uses them with its own extra paths. No visible change.
 
 **Acceptance criteria:**
-- [ ] servers vitest and e2e pass unchanged (only import paths may change); moved tests move with the code
-- [ ] `ServerForm.tsx` keeps only its Server / Specs / Status sections and wiring
+- [x] servers vitest and e2e pass unchanged (only import paths may change); moved tests move with the code:
+  servers tests untouched (`servers/form.ts` re-exports `checkIp` / `clearErrors`, so their tests stay where they
+  are); new `components/service/form.test.ts`; vitest 295 â†’ 304; CI run 50317066271 green at dec5a16, e2e
+  2m00s / 2m41s / 1m54s
+- [x] `ServerForm.tsx` keeps only its Server / Specs / Status sections and wiring (plus the servers-only Initial price
+  inside the shared Price section); `Section` / `TextField` / `Message` moved to `components/service/fields.tsx`
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 5

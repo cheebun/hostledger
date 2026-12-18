@@ -60,7 +60,7 @@ domains and misc, plus `GET /api/domains/stats` and `GET /api/misc/stats`.
 
 ### Phase 2: Dashboard
 - [ ] Task 5: e2e budget — CI from 2 jobs × 2 quarters to 3 jobs × 2 sixths; times recorded (S)
-- [ ] Task 6: shared form parts extracted from the server form (Price section, Labels / IPs / Notes section, 422 mapping); servers vitest + e2e unchanged (M)
+- [x] Task 6: shared form parts extracted from the server form (Price section, Labels / IPs / Notes section, 422 mapping); servers vitest + e2e unchanged (M)
 - [ ] Task 7: shared detail parts extracted from the server detail page (Price / Labels / IPs / Notes cards, delete confirm) (S)
 - [ ] Task 8: domains form logic and API client: schemas, defaults (Annual), request mapping, name / NS check (S)
 - [ ] Task 9: domain form — create and edit routes, "Expires", 422 incl. duplicate name (M)
