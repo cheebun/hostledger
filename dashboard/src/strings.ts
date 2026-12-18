@@ -311,8 +311,16 @@ export const strings = {
     provider: 'Provider',
     /** The provider picker's option (and its summary) for a service without a provider. */
     noProvider: 'No provider',
+    /** The detail page's and the list's provider of a service without one. */
+    none: 'None',
     nextDue: 'Next due date',
+    /** The due date on a list card. */
+    nextDueOn: (date: string) => `Due ${date}`,
     saveFailed: (reason: string) => `Could not save the service: ${reason}.`,
+    deleteTitle: (name: string) => `Delete ${name}?`,
+    deleteBody: 'Its labels, IP addresses and notes go with it. This cannot be undone.',
+    deleteFailed: (reason: string) => `Could not delete the service: ${reason}.`,
+    loadFailed: 'Could not load the services.',
     errors: {
       required: { name: 'Enter a name.' },
       /** The core's `422` messages for misc services, where the words differ from `service.errors.core`. */

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { strings } from '../src/strings'
 import {
   expect,
@@ -272,5 +272,183 @@ test.describe('the service form', () => {
     await expectNoHorizontalOverflow(page)
     expect(await smallTargets(page)).toEqual([])
     await expectNoSeriousAxeViolations(page)
+  })
+})
+
+test.describe('the service detail page and list', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+  })
+
+  const card = (page: Page, title: string) => main(page).getByRole('region', { name: title, exact: true })
+  /** The value next to a term in a card's description list. */
+  const value = (scope: Locator, term: string) =>
+    scope
+      .getByRole('term')
+      .filter({ hasText: new RegExp(`^${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })
+      .locator('xpath=following-sibling::dd[1]')
+
+  /** Opens the list and waits for its requests, so the page can seed through the API. */
+  async function openList(page: Page) {
+    await page.goto('/services')
+    await expect(main(page).getByRole('heading', { level: 1, name: strings.nav.services })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+  }
+
+  test('shows every saved field and the computed money', async ({ page }) => {
+    const id = uid()
+    await openList(page)
+    const provider = await seed(page, 'providers', `Prov-${id}`)
+    const [a, b] = [await seed(page, 'labels', `zeta-${id}`), await seed(page, 'labels', `Alpha-${id}`)]
+    const notes = 'first line\n<b>not bold</b>\nthird line'
+    const misc = await seedMisc(page, {
+      provider_id: provider.id,
+      price_cents: 1250,
+      currency: 'USD',
+      term: 'monthly',
+      next_due_date: '2027-01-15',
+      auto_renew: true,
+      original_price_cents: 2500,
+      original_currency: 'USD',
+      original_term: 'monthly',
+      owned_since: '2025-06-01',
+      labels: [a.id, b.id],
+      ips: ['203.0.113.4', '2001:db8::1'],
+      notes,
+    })
+
+    await page.goto(`/services/${misc.id}`)
+    await expect(main(page).getByRole('heading', { level: 1, name: misc.name })).toBeVisible()
+    await expect(main(page).getByText(SV.inactive, { exact: true })).toHaveCount(0)
+
+    const service = card(page, M.sections.service)
+    await expect(value(service, M.provider)).toHaveText(provider.name)
+    await expect(value(service, SV.ownedSince)).toHaveText('2025-06-01')
+
+    const price = card(page, SV.sections.price)
+    await expect(value(price, PR.amount)).toHaveText(SV.priceTerm('$12.50', PR.terms.monthly))
+    await expect(value(price, SV.monthly)).toHaveText('$12.50')
+    await expect(value(price, SV.yearly)).toHaveText('$150.00')
+    await expect(value(price, M.nextDue)).toHaveText('2027-01-15')
+    await expect(value(price, PR.autoRenew)).toHaveText(SV.yes)
+    await expect(value(price, PR.original)).toContainText(SV.priceTerm('$25.00', PR.terms.monthly))
+    await expect(value(price, PR.original)).toContainText(PR.off(50))
+    await expect(value(price, PR.original)).toContainText(PR.saves('$150.00', true))
+
+    // Labels in name order, case-insensitively.
+    await expect(card(page, SV.labels).getByRole('listitem')).toHaveText([`Alpha-${id}`, `zeta-${id}`])
+    await expect(card(page, SV.ips).getByRole('listitem')).toHaveText(['203.0.113.4', '2001:db8::1'])
+    const shown = card(page, SV.notes).getByText('not bold', { exact: false })
+    expect(await shown.innerText()).toBe(notes)
+    await expect(card(page, SV.notes).locator('b')).toHaveCount(0)
+  })
+
+  test('marks an inactive service, no provider, unset fields and a price without a rate', async ({ page }) => {
+    await openList(page)
+    const misc = await seedMisc(page, { active: false, currency: 'CHF' })
+    await page.goto(`/services/${misc.id}`)
+    await expect(main(page).getByRole('heading', { level: 1, name: misc.name })).toBeVisible()
+    await expect(main(page).getByText(SV.inactive, { exact: true })).toBeVisible()
+    const service = card(page, M.sections.service)
+    await expect(value(service, M.provider)).toHaveText(M.none)
+    await expect(value(service, SV.ownedSince)).toHaveText(SV.notSet)
+    const price = card(page, SV.sections.price)
+    await expect(value(price, SV.monthly)).toHaveText(SV.notConverted)
+    await expect(value(price, SV.yearly)).toHaveText(SV.notConverted)
+    await expect(value(price, M.nextDue)).toHaveText(SV.notSet)
+  })
+
+  test('delete asks first: Cancel keeps the service, Delete removes it and returns to the list', async ({ page }) => {
+    await openList(page)
+    const misc = await seedMisc(page)
+    const name = misc.name
+    await page.reload()
+    await page.waitForLoadState('networkidle')
+    await main(page).getByRole('link', { name, exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/services/${misc.id}$`))
+    await expect(main(page).getByRole('heading', { level: 1, name })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+
+    const del = main(page).getByRole('button', { name: SV.delete, exact: true })
+    await del.click()
+    const dialog = page.getByRole('alertdialog', { name: M.deleteTitle(name) })
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toContainText(M.deleteBody)
+    await settled(page)
+    await expectNoSeriousAxeViolations(page)
+    await dialog.getByRole('button', { name: SV.cancel }).click()
+    await expect(dialog).toBeHidden()
+    await expect(del).toBeFocused()
+    expect((await page.request.get(`/api/misc/${misc.id}`)).status()).toBe(200)
+
+    await del.click()
+    await page.getByRole('alertdialog').getByRole('button', { name: SV.delete, exact: true }).click()
+    await expect(page).toHaveURL(/\/services$/)
+    await expect(main(page).getByRole('heading', { level: 1, name: strings.nav.services })).toBeVisible()
+    await expect(main(page).getByRole('link', { name, exact: true })).toHaveCount(0)
+    expect((await page.request.get(`/api/misc/${misc.id}`)).status()).toBe(404)
+    await page.waitForLoadState('networkidle')
+  })
+
+  test('the list shows a row from md: name, provider or None, price, next due, flags; rows link to the detail page', async ({
+    page,
+  }) => {
+    await openList(page)
+    const provider = await seed(page, 'providers', `Prov-${uid()}`)
+    const withProvider = await seedMisc(page, { provider_id: provider.id, next_due_date: '2027-08-09' })
+    const without = await seedMisc(page, { active: false })
+    await page.reload()
+    await page.waitForLoadState('networkidle')
+    await expect(main(page).getByRole('columnheader')).toHaveText([SV.name, M.provider, PR.amount, M.nextDue, SV.flags])
+    const row = (name: string) =>
+      main(page).getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) })
+    await expect(row(withProvider.name).getByRole('cell')).toHaveText([
+      withProvider.name,
+      provider.name,
+      SV.priceTerm('€5.00', PR.terms.monthly),
+      '2027-08-09',
+      '',
+    ])
+    await expect(row(without.name).getByRole('cell')).toHaveText([
+      without.name,
+      M.none,
+      SV.priceTerm('€5.00', PR.terms.monthly),
+      SV.notSet,
+      SV.inactive,
+    ])
+    await row(withProvider.name).getByRole('link', { name: withProvider.name }).click()
+    await expect(main(page).getByRole('heading', { level: 1, name: withProvider.name })).toBeVisible()
+    await main(page).getByRole('link', { name: SV.editAction }).click()
+    await expect(page).toHaveURL(new RegExp(`/services/${withProvider.id}/edit$`))
+    await expect(main(page).getByRole('heading', { level: 1, name: M.edit })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+  })
+
+  test('below md the list shows cards that link to the detail page', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await openList(page)
+    const misc = await seedMisc(page, { active: false, next_due_date: '2027-08-09' })
+    await page.reload()
+    await page.waitForLoadState('networkidle')
+    await expect(main(page).getByRole('table')).toBeHidden()
+    const item = main(page).getByRole('link', { name: new RegExp(`^${misc.name}\\b`) })
+    await expect(item).toContainText(M.none)
+    await expect(item).toContainText(SV.priceTerm('€5.00', PR.terms.monthly))
+    await expect(item).toContainText(M.nextDueOn('2027-08-09'))
+    await expect(item).toContainText(SV.inactive)
+    await item.click()
+    await expect(main(page).getByRole('heading', { level: 1, name: misc.name })).toBeVisible()
+    await expectNoHorizontalOverflow(page)
+  })
+
+  test.describe('an unknown id', () => {
+    test.use({ allowedConsoleErrors: [{ text: failedResource('404'), path: /^\/api\/misc\/\d+$/ }] })
+
+    for (const path of ['/services/999999999', '/services/abc', '/services/999999999/edit']) {
+      test(`${path} shows the not-found page`, async ({ page }) => {
+        await page.goto(path)
+        await expect(main(page).getByRole('heading', { level: 1, name: strings.notFound.title })).toBeVisible()
+      })
+    }
   })
 })
