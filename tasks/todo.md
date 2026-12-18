@@ -154,7 +154,8 @@ the base `422` path table + first-error focus). Servers uses them with its own e
 as props. No visible change.
 
 **Acceptance criteria:**
-- [ ] servers e2e (detail, delete, matrix) passes unchanged
+- [x] servers e2e (detail, delete, matrix) passes unchanged: no test edited; vitest 304 → 304; CI run 50318685553
+  green at 8c5290e, e2e 2m41s / 2m05s / 2m12s
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 6
