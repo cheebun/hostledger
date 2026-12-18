@@ -25,9 +25,11 @@ async function openList(page: Page) {
   await page.waitForLoadState('networkidle')
 }
 
+/** Opens the new-server form and waits for its requests, like `openList`: tests reload or navigate after it. */
 async function openNew(page: Page) {
   await page.goto('/servers/new')
   await expect(main(page).getByRole('heading', { level: 1, name: S.new })).toBeVisible()
+  await page.waitForLoadState('networkidle')
 }
 
 /** Headers of a cookie write with the page's session; call after the page has loaded. */
@@ -532,7 +534,7 @@ test.describe('the server form', () => {
 
   test('edit shows the stored values and replaces labels, IPs and disks', async ({ page }) => {
     const id = uid()
-    await page.goto('/servers')
+    await openList(page)
     const [kept, dropped] = [await seed(page, 'labels', `keep-${id}`), await seed(page, 'labels', `drop-${id}`)]
     const server = await seedServer(page, {
       labels: [kept.id, dropped.id],
@@ -702,7 +704,7 @@ test.describe('the server form', () => {
 
   test('at 320 px the form with long values has no overflow and is axe clean', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 })
-    await page.goto('/servers')
+    await openList(page)
     const label = await seed(page, 'labels', `${'l'.repeat(56)}-${uid()}`)
     const server = await seedServer(page, {
       hostname: `${'h'.repeat(60)}.${'o'.repeat(60)}.${'s'.repeat(60)}.${'t'.repeat(60)}.example`,
