@@ -4,7 +4,7 @@ import { nav } from '../src/nav'
 import { COLUMN_IDS } from '../src/servers/list'
 import { LIST_PREFS_KEY } from '../src/servers/listPrefs'
 import { strings } from '../src/strings'
-import { SEEDED_DOMAIN, SEEDED_SERVER } from './admin'
+import { SEEDED_DOMAIN, SEEDED_MISC, SEEDED_SERVER } from './admin'
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -22,6 +22,8 @@ test.describe.configure({ mode: 'parallel' })
 const SEEDED = '<seeded>'
 /** The same for the domain auth.setup.ts seeds: its id in a path, its name as a heading. */
 const SEEDED_DOMAIN_MARK = '<seeded domain>'
+/** The same for the misc service auth.setup.ts seeds: its id in a path, its name as a heading. */
+const SEEDED_MISC_MARK = '<seeded misc>'
 /** Each marker, the file its seed is in, and the seed's heading. */
 const SEEDS = [
   {
@@ -38,6 +40,13 @@ const SEEDS = [
       return seed.name
     },
   },
+  {
+    mark: SEEDED_MISC_MARK,
+    file: SEEDED_MISC,
+    heading(seed: Record<string, string>) {
+      return seed.name
+    },
+  },
 ]
 
 /** Every nav entry, the sub-pages below, and a 300-character unknown path; a new nav entry joins automatically. */
@@ -49,6 +58,9 @@ const routes = [
   { path: '/domains/new', heading: strings.domains.new },
   { path: `/domains/${SEEDED_DOMAIN_MARK}`, heading: SEEDED_DOMAIN_MARK },
   { path: `/domains/${SEEDED_DOMAIN_MARK}/edit`, heading: strings.domains.edit },
+  { path: '/services/new', heading: strings.misc.new },
+  { path: `/services/${SEEDED_MISC_MARK}`, heading: SEEDED_MISC_MARK },
+  { path: `/services/${SEEDED_MISC_MARK}/edit`, heading: strings.misc.edit },
   { path: `/${'a'.repeat(299)}`, heading: strings.notFound.title },
 ]
 const WIDTHS = [320, 360, 390, 768, 1024, 1440]

@@ -30,7 +30,7 @@ export function InactiveBadge() {
 type Props<T extends ListItem> = {
   list: UseQueryResult<{ items: T[] }>
   /** The detail route every row links to. */
-  to: '/domains/$id'
+  to: '/domains/$id' | '/services/$id'
   /** The column of the registrar or provider: its header and the name it shows for an item. */
   provider: { label: string; of(item: T): string | undefined }
   /** The column of the due date: its header, and its words on a card. */

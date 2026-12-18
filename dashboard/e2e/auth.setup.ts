@@ -7,6 +7,7 @@ import {
   SEEDED_DOMAIN,
   SEEDED_LIST,
   SEEDED_LIST_SERVERS,
+  SEEDED_MISC,
   SEEDED_SERVER,
 } from './admin'
 
@@ -117,6 +118,33 @@ setup('seed a domain with long values for the matrix', async ({ baseURL }) => {
     notes: `${'n'.repeat(2000)}\n${'word '.repeat(300)}\nlast line`,
   })
   writeFileSync(SEEDED_DOMAIN, JSON.stringify({ id: domain.id, name: LONGEST_HOSTNAME }))
+  await api.dispose()
+})
+
+setup('seed a misc service without a provider and with long values for the matrix', async ({ baseURL }) => {
+  const { api, post } = await signedInApi(baseURL!)
+  // 64 characters, the catalog maximum, unbroken; another letter than the server's and domain's labels.
+  const label = await post('/api/catalogs/labels', { name: 'k'.repeat(64) })
+  // 255 characters, the name maximum, unbroken.
+  const name = 's'.repeat(255)
+  const misc = await post('/api/misc', {
+    name,
+    provider_id: null,
+    price_cents: 123_456_789,
+    currency: 'USD',
+    term: 'triennial',
+    next_due_date: '2027-12-31',
+    auto_renew: true,
+    original_price_cents: 987_654_321,
+    original_currency: 'USD',
+    original_term: 'triennial',
+    active: false,
+    owned_since: '2020-02-29',
+    labels: [label.id],
+    ips: ['2001:db8:1234:5678:9abc:def0:1234:5678', 'fe80:1:2:3:4:5:6:7', '203.0.113.200'],
+    notes: `${'n'.repeat(2000)}\n${'word '.repeat(300)}\nlast line`,
+  })
+  writeFileSync(SEEDED_MISC, JSON.stringify({ id: misc.id, name }))
   await api.dispose()
 })
 
