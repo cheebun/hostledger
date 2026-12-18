@@ -88,9 +88,9 @@ duplicate domain name → `fields.name` "already exists" from the pre-check and 
 objects, computed money from the shared helper, one rates load per request). Wire into `src/http/mod.rs`.
 
 **Acceptance criteria:**
-- [ ] `201` / `200` / `204` / `404` / `422` per route and type; misc with `provider_id: null` → `provider: null`
-- [ ] Computed money with seeded rates: recurring, `one_time` (nulls), missing rate (nulls), discount
-- [ ] Signed out `401`; Bearer allowed without CSRF; cookie write without CSRF `403`
+- [x] `201` / `200` / `204` / `404` / `422` per route and type; misc with `provider_id: null` → `provider: null`
+- [x] Computed money with seeded rates: recurring, `one_time` (nulls), missing rate (nulls), discount
+- [x] Signed out `401`; Bearer allowed without CSRF; cookie write without CSRF `403`
 - [ ] Curl walk-through for Checkpoint A recorded
 
 **Verification:** `make test && make lint`; curl against `make run`
