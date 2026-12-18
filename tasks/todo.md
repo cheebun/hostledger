@@ -78,12 +78,18 @@ desc, nulls last; price by `monthly_cents` with `one_time` and not converted las
 (visible columns, widths, short hostnames off), Zod-checked, guarded storage as in `stores/preferences.ts`.
 
 **Acceptance criteria:**
-- [ ] vitest: `shortHostname` for FQDN, bare name, IPv4, IPv6, trailing dot
-- [ ] vitest: search over each field incl. a label and an IPv6 address, case-insensitive, empty query matches all
-- [ ] vitest: sort for text, numbers, dates; nulls last both directions; price order with `one_time` and not converted last; stable ties; Labels, IPs and flags are not sortable
-- [ ] vitest: tab counts for a search (each tab counts the rows it would show)
-- [ ] vitest: `ListSearch` with garbage (`status=x`, unknown `sort`, `dir=up`) → defaults
-- [ ] vitest: preferences load — garbage → defaults; unknown column dropped; width < 48 → 48; missing field → its default
+- [x] vitest: `shortHostname` for FQDN, bare name, IPv4, IPv6, trailing dot
+- [x] vitest: search over each field incl. a label and an IPv6 address, case-insensitive, empty query matches all
+- [x] vitest: sort for text, numbers, dates; nulls last both directions; price order with `one_time` and not converted last; stable ties; Labels, IPs and flags are not sortable
+  (Transferrable is not sortable either, per the plan's list of scalar columns; unlimited bandwidth sorts as the
+  most, not as empty; initial price sorts by currency, then amount)
+- [x] vitest: tab counts for a search (each tab counts the rows it would show)
+- [x] vitest: `ListSearch` with garbage (`status=x`, unknown `sort`, `dir=up`) → defaults
+- [x] vitest: preferences load — garbage → defaults; unknown column dropped; width < 48 → 48; missing field → its default
+  (also: widths clamped to ≤ 960 px, Hostname always visible, Reset restores columns and widths)
+
+Done in ab9c670: vitest 293 (52 new); typecheck, build green; full e2e 291 passed locally in 6.8 min (2 workers,
+loaded machine). The theme store's guarded storage became the shared `guardedStorage()` in `stores/preferences.ts`.
 
 **Verification:** typecheck, vitest
 **Dependencies:** Task 2
