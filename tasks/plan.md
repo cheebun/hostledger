@@ -1,93 +1,112 @@
-# Implementation Plan: services — Part 1
+# Implementation Plan: services — Part 2
 
-Source spec: [docs/spec/SPEC-services.md](../docs/spec/SPEC-services.md) (approved 2026-12-18)
-Previous plans (foundation, deploy, frontend-shell, auth, catalogs + pricing, servers Part 1 and Part 2 — complete;
-servers Part 2 merged as PR #13 (c4e1db8) and released as 0.6.0 (89575d2), which closes its last Checkpoint C box):
-see git history of this file.
+Source spec: [docs/spec/SPEC-services.md](../docs/spec/SPEC-services.md) (approved 2026-12-18; Part 2 lead defaults
+16–24 added 2026-12-19)
+Previous plans (foundation, deploy, frontend-shell, auth, catalogs + pricing, servers Part 1 and Part 2, services
+Part 1 — complete; services Part 1 merged as PR #15 (1a76f8e) and released as 0.7.0 (b242f4a), which closes its last
+Checkpoint C box): see git history of this file.
 
 ## Overview
 
-Part 1 of `services` (→ core 0.7.0, dashboard 0.7.0): migration `0006_services` (domains, misc services and their
-label / IP tables), validation, repositories on the shared `attach` storage, `/api/domains` and `/api/misc` CRUD with
-computed money, catalog usage and due-sweep registrations; in the dashboard the form sections and detail cards
-generalised out of servers, the domain and misc create/edit forms, detail pages with delete, and one shared simple
-list.
-
-**Next plan (not tasked here): Part 2 (→ 0.8.0)** — the servers dense list and stat row made generic and used by
-domains and misc, plus `GET /api/domains/stats` and `GET /api/misc/stats`.
+Part 2 of `services` (→ core 0.8.0, dashboard 0.8.0): `GET /api/domains/stats` and `GET /api/misc/stats` in the core;
+in the dashboard the servers dense list, column chooser, list preferences, URL search state and stat row made
+generic, then used by `/domains` and `/services` in place of the Part 1 `SimpleList`, which is deleted. Success
+Criteria 8, 9 and 10 (Part 2 half).
 
 ## Architecture Decisions
 
-- **One branch `services`, one draft PR**, rebase-merged. Tasks run **sequentially**: they share `Cargo.toml`,
-  `src/lib.rs`, `src/http/mod.rs`, the migration sequence, `strings.ts`, the e2e setup and the matrix
-  (AGENTS.md "Parallel Work").
-- **Core first, then dashboard.** Tasks 1–4 core-only, 6–12 dashboard-only, Task 5 CI-only; no task and no commit
+- **One branch `services-part2`, one draft PR**, rebase-merged. Tasks run **sequentially**: they share
+  `src/common.rs`, `strings.ts`, the e2e setup, `service-lists.spec.ts` and the matrix (AGENTS.md "Parallel Work").
+- **Core first, then dashboard.** Tasks 1–2 core-only, 3–12 dashboard-only, Task E CI-only; no task and no commit
   mixes `crates/` and `dashboard/` (AGENTS.md "Releases"). One commit per task, ticks inside it. `tasks/` and `docs/`
   changes go in their own `docs:` commits.
-- **Generalise first, behind the servers tests.** Task 1 (core) and Tasks 6–7 (dashboard) move the code servers keeps
-  privately into shared modules before any domain or misc code exists. They change no behaviour: the existing servers
-  Rust tests, vitest and e2e run unchanged (only import paths may move) and are the guard. A refactor that needs a
-  servers test changed stops for a decision.
-- **Shared core module** (`src/common.rs`): text / notes / labels / IPs / owned-since validation, catalog-id checks
-  before the foreign key and FK-violation mapping, row readers (`price`, flags, dates), the price + computed-money
-  JSON fields, list parameters and id parsing. `attach` already takes table descriptors; the new types add theirs.
-- **Per-type modules, same shape as servers**: `src/domains/{model,repo,handlers}.rs`, `src/misc/{…}`;
-  dashboard `src/domains/`, `src/misc/` (schemas, api, form) and shared `src/components/service/`.
-- **Domain names** are validated, lower-cased and given a `suffix` in `domains::model`; the dashboard repeats the
-  check from the same test cases (a shared case table in both test suites), so the form and the core agree.
-- **Duplicate domain name**: checked before the insert; a unique violation from a concurrent insert maps to the same
-  `422 fields.name`, never a 500.
-- **e2e budget (spec decision 15)**: CI runs the e2e as 4 quarters in 2 jobs (2m57s and 3m41s at 89575d2, 5 min per
-  job). Part 1 adds six matrix routes plus flows, about +35 %, which would push the second job past 5 min. Task 5,
-  before any new route, moves to **3 jobs × 2 sixths** (1/6 + 6/6, 2/6 + 5/6, 3/6 + 4/6, so each job runs one
-  chromium and one webkit sixth); no check is narrowed. Every later dashboard task records the slowest job's e2e step;
-  past ≈ 4.5 min it goes to 4 jobs × 2 eighths before the next task.
-- **No new dependencies.** No new coss ui component is expected; if one is needed, it is copied with the `shadcn`
-  CLI and checked for `<style>`, and any added package stops the task.
-- **e2e data**: the setup seeds one domain (253-char name, long NS names, IPv6, long notes) and one misc service
-  (long name, no provider) through the API; the matrix adds their new / detail / edit routes.
+- **Generalise first, behind the servers tests.** Task 1 (core) and Tasks 3–6 (dashboard) move servers code into
+  shared modules before any domain or misc list exists. They change no behaviour: `servers_*.rs`,
+  `servers/list.test.ts`, `servers/listPrefs.test.ts`, `servers-list.spec.ts` and the matrix run unedited and are the
+  guard. A refactor that needs a servers test changed stops for a decision.
+- **Servers modules keep their exports.** `servers/list.ts`, `listPrefs.ts`, `ServerList.tsx`, `ListToolbar.tsx`,
+  `StatRow.tsx` become thin instances of the generic code and still export what their tests and routes import
+  (`COLUMNS`, `compare`, `matches`, `tabCounts`, `ListSearch`, `parseListPrefs`, `useListPrefs`, `LIST_PREFS_KEY`,
+  `DEFAULT_LIST_PREFS`, `ServerFlags`, …). The servers stored shape `{visible, widths, shortHostnames}` and key stay,
+  so saved choices survive (spec decision 19).
+- **Generic list code** in `dashboard/src/components/list/`: `list.ts` (min / max width, column type, comparator from
+  a sort-key table with name-then-id ties, substring search over a field getter, status tabs and counts, the
+  `?status=&q=&sort=&dir=` schema built from the sortable ids), `listPrefs.ts` (zustand `persist` store factory: key,
+  columns, always-on column, optional extra fields that Reset leaves alone), `DenseList.tsx` (table with resize
+  handles, sortable headers, frame scroll; cards through a render prop), `ColumnChooser.tsx`, `StatRow.tsx` (query +
+  entries + grid classes), `FilteredList.tsx` (tabs, search with `useSearchText`, toolbar slot, new button, loading /
+  error / empty states).
+- **Shared service-type list parts** in `dashboard/src/components/service/`: `ServiceList.tsx` (cells common to domains
+  and misc — name link, price, due date, labels, IPs, yearly, discount, owned since — the card, and the Inactive /
+  Auto-renew flags), `stats.ts` (the stats Zod schema without Keep and its Total · Active · Monthly · Yearly entries).
+  Per type only its own columns: `domains/list.ts` + `DomainList.tsx` (registrar, suffix, nameservers),
+  `misc/list.ts` + `MiscList.tsx` (provider or "None").
+- **Core stats**: the active-recurring price query and the convert-and-sum loop move from servers into `common.rs`,
+  taking the table; domains and misc repos add `stats` (counts + prices, two statements whatever the row count),
+  handlers return the servers JSON without `keep`. `/api/{type}/stats` is a literal route next to `/api/{type}/{id}`;
+  a test proves `stats` is never read as an id.
+- **e2e data**: `auth.setup.ts` seeds read-only domain and misc list datasets (one run tag, like servers) that every
+  sort key, tab, search field and the not-converted note can tell apart: active / inactive, `one_time`, a currency
+  without a rate, auto-renew on and off, suffixes that sort differently from names, a misc service with no provider,
+  a 63-character label and long values. The list checks for both types live in one parametrised
+  `e2e/service-lists.spec.ts` (`servers-list.spec.ts` stays untouched).
+- **e2e budget (spec decision 24)**: CI runs 3 jobs × 2 sixths; the slowest e2e step was 3m35s at 1791ed6. Part 2
+  adds about 14 list checks per type × 2 types × 2 browsers plus an every-column matrix pass per type, estimated
+  +25–35 %, i.e. close to 4.5 min. Every dashboard task records the slowest job's e2e step; once it passes ≈ 4.5 min,
+  **Task E** (4 jobs × 2 eighths: 1/8 + 8/8, 2/8 + 7/8, 3/8 + 6/8, 4/8 + 5/8, so each job runs one chromium and one
+  webkit eighth) runs before the next task. No check is narrowed.
+- **No new dependencies; no new coss ui component expected.** Any added package stops the task.
 
 ## Task List
 
 ### Phase 1: Core
-- [x] Task 1: shared `common` module extracted from servers (validation, catalog checks, row readers, money JSON, list params); servers tests unchanged (M)
-- [x] Task 2: migration `0006_services` + `domains::model` (name / NS rules, lower-case, suffix) + `misc::model` (M)
-- [x] Task 3: domain and misc repositories (transactional, duplicate-name mapping, batch lists) + usage and due registrations (M)
-- [x] Task 4: `/api/domains` and `/api/misc` handlers with computed money, list params, auth / CSRF (M)
+- [ ] Task 1: shared stats in `common` (active-recurring prices by table, convert-and-sum); servers tests unchanged (S)
+- [ ] Task 2: `GET /api/domains/stats` and `GET /api/misc/stats` (repo + handler + tests) (M)
 
 ### Checkpoint A
-- [x] `make test && make lint` green; curl walk-through (create both, duplicate domain any case, 422 fields, list, edit, 409 catalog guard across types, delete) in the PR
+- [ ] `make test && make lint` green; curl walk-through (both stats empty, seeded, missing rate, signed out) in the PR
 
-### Phase 2: Dashboard
-- [x] Task 5: e2e budget — CI from 2 jobs × 2 quarters to 3 jobs × 2 sixths; times recorded (S)
-- [x] Task 6: shared form parts extracted from the server form (Price section, Labels / IPs / Notes section, 422 mapping); servers vitest + e2e unchanged (M)
-- [x] Task 7: shared detail parts extracted from the server detail page (Price / Labels / IPs / Notes cards, delete confirm) (S)
-- [x] Task 8: domains form logic and API client: schemas, defaults (Annual), request mapping, name / NS check (S)
-- [x] Task 9: domain form — create and edit routes, "Expires", 422 incl. duplicate name (M)
-- [x] Task 10: domain detail + delete, shared simple list, matrix with the seeded domain (M)
-- [x] Task 11: misc logic, API client and form — "No provider" picker option, create and edit routes (M)
-- [x] Task 12: misc detail + delete, list, matrix with the seeded misc service (M)
+### Phase 2: Dashboard — generalise servers
+- [ ] Task 3: generic list logic and prefs factory in `components/list/`; servers `list.ts` / `listPrefs.ts` as instances (M)
+- [ ] Task 4: generic `DenseList` table + cards; `ServerList` as an instance (M)
+- [ ] Task 5: generic `ColumnChooser` and `StatRow`; servers toolbar and stat row as instances (S)
+- [ ] Task 6: generic `FilteredList` page body; `/servers` uses it; domain and misc read-only list datasets seeded (M)
+
+### Phase 3: Domains
+- [ ] Task 7: domains list config (columns, sort keys incl. suffix, search fields, URL schema, prefs key) + stats query (S)
+- [ ] Task 8: `/domains` dense list + stat row via shared `ServiceList`; list e2e for domains (M)
+
+### Phase 4: Misc
+- [ ] Task 9: misc list config (provider null last, search fields, URL schema, prefs key) + stats query (S)
+- [ ] Task 10: `/services` dense list + stat row; list e2e for misc (M)
+- [ ] Task 11: `SimpleList` deleted; `InactiveBadge` moves to `ServiceList`; detail pages re-pointed (S)
+- [ ] Task 12: matrix every-column pass for `/domains` and `/services`, light + dark (S)
+
+### Conditional
+- [ ] Task E: CI e2e 3 jobs × sixths → 4 jobs × eighths, when the slowest job passes ≈ 4.5 min (S)
 
 ### Checkpoint B
-- [x] Browser QA pass (ego-browser subagent at 1440 / 1024 / 768 / 390 / 320, light + dark) of both lists, forms, detail pages and delete, plus a servers smoke check; owner looks
+- [ ] Browser QA pass (ego-browser subagent at 1440 / 1024 / 768 / 390 / 320, light + dark) of both lists and stat
+      rows (tabs, search, sort, chooser, resize, Reset, reload, cards), plus a servers list smoke check; owner looks
 
 ### Checkpoint C
-- [x] CI green with every e2e job within 5 min; Part 1 Success Criteria (1–7, 10) met; spec status → "Part 1 implemented"
-- [ ] Owner review; merge PR (rebase); release (core 0.7.0, dashboard 0.7.0 expected)
+- [ ] CI green with every e2e job within 5 min; Success Criteria 8, 9, 10 met and mapped to tests in the spec; spec
+      status → "implemented"
+- [ ] Owner review; merge PR (rebase); release (core 0.8.0, dashboard 0.8.0 expected)
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Generalising servers code changes servers behaviour (validation messages, JSON, form focus, detail layout) | High | Tasks 1, 6, 7 first, behaviour-free; servers Rust / vitest / e2e unchanged as the guard; a needed test change stops for a decision |
-| CI e2e passes 5 min per job with six more routes | High | Task 5 before any route; slowest job recorded per task; 4 jobs × eighths as the next step |
-| Unicode domain rules differ between core and form | Med | One case table (Unicode, `xn--`, trailing dot, 63/64 labels, 253/254 names, IPv4) in both test suites |
-| Duplicate domain race returns a 500 | Med | Unique-violation mapping tested with a pre-inserted row bypassing the pre-check |
-| Optional provider in `CatalogPicker` breaks the required pickers | Med | "No provider" only behind an explicit prop; servers and domain pickers covered by their existing e2e |
-| Long domain names (253 chars, labels of 63) overflow at 320 px | Med | Seeded long values on new / detail / edit in the matrix; wrap with `overflow-wrap: anywhere` |
-| Dialect differences in `0006_services` (BOOLEAN, UNIQUE) | Low | Two hand-written migrations; PG paths compile; PG run deferred to cluster deployment (known gap) |
-| N+1 queries on the lists | Low | `attach` batch loading; query-count test per type |
+| Generalising the servers list changes servers behaviour (stored prefs, URL, Tab order, widths, Reset keeping short hostnames) | High | Tasks 3–6 behaviour-free behind unedited servers vitest + `servers-list.spec.ts` + matrix; servers modules keep exports, key and stored shape; a needed test change stops for a decision |
+| CI e2e passes 5 min per job with two more list suites | High | Slowest job recorded per task; Task E at ≈ 4.5 min; no check narrowed |
+| Generic TypeScript over column-id tuples forces casts or widens servers types | Med | Factories generic over the `as const` column table; `pnpm typecheck` on every task; servers type exports unchanged |
+| Parallel e2e writers move the stat totals under the stat-row checks | Med | Same poll pattern as servers (read API and page until they agree); value checks on mocked stats |
+| `/api/{type}/stats` captured by the `{id}` route | Med | Literal route registered; test that `stats` returns stats, not `404` / `422` |
+| Long domain names (253 chars) and labels (63) overflow at 320 px or in the table | Med | Seeded long values; cells truncate, cards `wrap-anywhere`; matrix every-column pass |
+| Owner misses the Part 1 name tooltip (spec decision 20) | Low | Recorded as a lead default the owner may override; a tooltip would go into all three lists at once |
+| Three persisted stores collide or rehydrate each other's data | Low | One key per type; prefs test per key; garbage → defaults per type |
 
 ## Open Questions
 
-- None blocking.
+- None blocking. Lead defaults 16–24 in the spec are the owner's to override.
