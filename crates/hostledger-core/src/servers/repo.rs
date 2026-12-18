@@ -9,12 +9,16 @@ use sqlx::{AnyConnection, AssertSqlSafe, Row};
 
 use super::model::{Disk, MEDIA, NETWORK_TYPES, ServerInput, VIRT};
 use crate::attach::{self, IpTable, LabelTable, Named, params};
-use crate::db::{Db, DbBool};
+pub use crate::common::Status;
+use crate::common::{
+    LABEL_REFS, Ref, check_refs, date_at, fk_violation, flag_at, known, original, price, text_at,
+};
+use crate::db::Db;
 use crate::http::AppError;
-use crate::pricing::dates::{format_date, parse_date};
+use crate::pricing::dates::format_date;
 use crate::pricing::{
-    AnyQuery, FieldErrors, INITIAL_PRICE_COLUMNS, InitialPrice, OriginalPrice, PRICE_COLUMNS,
-    Price, Term, assignments, bind_initial, bind_price,
+    AnyQuery, INITIAL_PRICE_COLUMNS, InitialPrice, PRICE_COLUMNS, Price, Term, assignments,
+    bind_initial, bind_price,
 };
 
 pub const LABELS: LabelTable = LabelTable {
@@ -39,13 +43,6 @@ pub struct Server {
     pub labels: Vec<Named>,
     pub created_at: i64,
     pub updated_at: i64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Status {
-    All,
-    Active,
-    Inactive,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -137,7 +134,7 @@ fn bind_row<'q>(q: AnyQuery<'q>, s: &ServerInput) -> AnyQuery<'q> {
 
 pub async fn create(db: &Db, input: &ServerInput) -> Result<Server, AppError> {
     let mut tx = db.pool.begin().await?;
-    check_catalogs(&mut tx, input).await?;
+    check_refs(&mut tx, &catalog_refs(input)).await?;
     let cols = written_columns();
     let sql = format!(
         "INSERT INTO servers ({}, created_at) VALUES ({}) RETURNING id",
@@ -161,7 +158,7 @@ pub async fn create(db: &Db, input: &ServerInput) -> Result<Server, AppError> {
 /// Full replacement of the row and its disks, labels and IPs; `created_at` is kept.
 pub async fn update(db: &Db, id: i64, input: &ServerInput) -> Result<Server, AppError> {
     let mut tx = db.pool.begin().await?;
-    check_catalogs(&mut tx, input).await?;
+    check_refs(&mut tx, &catalog_refs(input)).await?;
     let cols = written_columns();
     let sql = format!(
         "UPDATE servers SET {} WHERE id = ${}",
@@ -191,11 +188,7 @@ pub async fn get(db: &Db, id: i64) -> Result<Option<Server>, sqlx::Error> {
 /// One page ordered by lower-case hostname, then id. A fixed number of statements whatever the
 /// page size: count, page, then labels, IPs and disks for the whole page.
 pub async fn list(db: &Db, status: Status, limit: i64, offset: i64) -> Result<Page, sqlx::Error> {
-    let active = match status {
-        Status::All => None,
-        Status::Active => Some(true),
-        Status::Inactive => Some(false),
-    };
+    let active = status.active();
     let (filter, next) = match active {
         None => ("", 1),
         Some(_) => (" WHERE s.active = $1", 2),
@@ -257,92 +250,34 @@ pub async fn delete(db: &Db, id: i64) -> Result<bool, sqlx::Error> {
     Ok(done.rows_affected() > 0)
 }
 
-/// A reference checked before its write: the column, its request field and the message.
-struct Ref {
-    column: &'static str,
-    key: &'static str,
-    msg: &'static str,
-}
-
-/// The server row's catalog references, as [`check_catalogs`] reports them.
+/// The server row's catalog references, as [`check_refs`] reports them.
 const ROW_REFS: [Ref; 3] = [
     Ref {
+        table: "providers",
         column: "provider_id",
         key: "provider_id",
         msg: "unknown provider",
     },
     Ref {
+        table: "locations",
         column: "location_id",
         key: "location_id",
         msg: "unknown location",
     },
     Ref {
+        table: "os",
         column: "os_id",
         key: "os_id",
         msg: "unknown OS",
     },
 ];
 
-/// The label rows' reference, as `attach::replace_labels` reports it.
-const LABEL_REFS: [Ref; 1] = [Ref {
-    column: "label_id",
-    key: "labels",
-    msg: "unknown label",
-}];
-
-async fn check_catalogs(conn: &mut AnyConnection, s: &ServerInput) -> Result<(), AppError> {
-    let row = sqlx::query(
-        "SELECT (SELECT COUNT(*) FROM providers WHERE id = $1) AS provider_id, \
-         (SELECT COUNT(*) FROM locations WHERE id = $2) AS location_id, \
-         (SELECT COUNT(*) FROM os WHERE id = $3) AS os_id",
-    )
-    .bind(s.provider_id)
-    .bind(s.location_id)
-    .bind(s.os_id)
-    .fetch_one(&mut *conn)
-    .await?;
-    let mut errs = FieldErrors::new();
-    for r in &ROW_REFS {
-        if row.try_get::<i64, _>(r.column)? == 0 {
-            errs.insert(r.key.to_owned(), r.msg.to_owned());
-        }
-    }
-    if errs.is_empty() {
-        Ok(())
-    } else {
-        Err(AppError::Validation(errs))
-    }
-}
-
-/// A foreign key that fails although its pre-check passed (an entry deleted by a concurrent
-/// request: the check takes no lock) becomes the pre-check's `422`, not a `500`. PostgreSQL names
-/// the constraint (`servers_os_id_fkey`), so only that field is reported; SQLite doesn't, so every
-/// reference of the step is. Any other error is returned unchanged.
-fn fk_violation(e: AppError, refs: &[Ref]) -> AppError {
-    let constraint = match &e {
-        AppError::Internal(any) => match any
-            .downcast_ref::<sqlx::Error>()
-            .and_then(sqlx::Error::as_database_error)
-        {
-            Some(db) if db.is_foreign_key_violation() => db.constraint().map(str::to_owned),
-            _ => return e,
-        },
-        _ => return e,
-    };
-    let named: Vec<&Ref> = refs
-        .iter()
-        .filter(|r| constraint.as_deref().is_some_and(|c| c.contains(r.column)))
-        .collect();
-    let hit = if named.is_empty() {
-        refs.iter().collect()
-    } else {
-        named
-    };
-    AppError::Validation(
-        hit.into_iter()
-            .map(|r| (r.key.to_owned(), r.msg.to_owned()))
-            .collect(),
-    )
+fn catalog_refs(s: &ServerInput) -> [(&'static Ref, i64); 3] {
+    [
+        (&ROW_REFS[0], s.provider_id),
+        (&ROW_REFS[1], s.location_id),
+        (&ROW_REFS[2], s.os_id),
+    ]
 }
 
 /// Disks first, then labels (which may still fail on an unknown id), then IPs.
@@ -419,61 +354,10 @@ async fn load_disks(
     Ok(out)
 }
 
-/// A stored value the code no longer knows: only a hand-edited database gets here.
-fn bad(column: &str) -> sqlx::Error {
-    sqlx::Error::ColumnDecode {
-        index: column.to_owned(),
-        source: "unexpected stored value".into(),
-    }
-}
-
-fn known(values: &[&'static str], v: &str, column: &str) -> Result<&'static str, sqlx::Error> {
-    values
-        .iter()
-        .copied()
-        .find(|x| *x == v)
-        .ok_or_else(|| bad(column))
-}
-
-fn text_at(row: &AnyRow, c: &str) -> Result<Option<String>, sqlx::Error> {
-    row.try_get(c)
-}
-
-fn flag_at(row: &AnyRow, c: &str) -> Result<bool, sqlx::Error> {
-    row.try_get::<DbBool, _>(c).map(|b| b.0)
-}
-
-fn term_at(row: &AnyRow, c: &str) -> Result<Option<Term>, sqlx::Error> {
-    text_at(row, c)?
-        .map(|s| Term::parse(&s).ok_or_else(|| bad(c)))
-        .transpose()
-}
-
-fn date_at(row: &AnyRow, c: &str) -> Result<Option<time::Date>, sqlx::Error> {
-    text_at(row, c)?
-        .map(|s| parse_date(&s).ok_or_else(|| bad(c)))
-        .transpose()
-}
-
-/// The current price from a row holding its columns.
-fn price(row: &AnyRow) -> Result<Price, sqlx::Error> {
-    Ok(Price {
-        price_cents: row.try_get("price_cents")?,
-        currency: row.try_get("currency")?,
-        term: term_at(row, "term")?.ok_or_else(|| bad("term"))?,
-        next_due_date: date_at(row, "next_due_date")?,
-        due_day: row
-            .try_get::<Option<i64>, _>("due_day")?
-            .and_then(|d| u8::try_from(d).ok()),
-        auto_renew: flag_at(row, "auto_renew")?,
-    })
-}
-
 /// The row without its children (`labels`, `ips`, `disks` empty).
 fn server(row: &AnyRow) -> Result<Server, sqlx::Error> {
     let text = |c: &str| text_at(row, c);
     let flag = |c: &str| flag_at(row, c);
-    let term = |c: &str| term_at(row, c);
     let date = |c: &str| date_at(row, c);
     let named = |id: &str, name: &str| -> Result<Named, sqlx::Error> {
         Ok(Named {
@@ -487,18 +371,7 @@ fn server(row: &AnyRow) -> Result<Server, sqlx::Error> {
         .transpose()?;
 
     let price = price(row)?;
-    let original = match (
-        row.try_get::<Option<i64>, _>("original_price_cents")?,
-        text("original_currency")?,
-        term("original_term")?,
-    ) {
-        (Some(price_cents), Some(currency), Some(term)) => Some(OriginalPrice {
-            price_cents,
-            currency,
-            term,
-        }),
-        _ => None,
-    };
+    let original = original(row)?;
     let initial = match (
         row.try_get::<Option<i64>, _>("initial_price_cents")?,
         text("initial_currency")?,

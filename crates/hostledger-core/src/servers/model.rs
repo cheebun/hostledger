@@ -2,12 +2,13 @@
 //! [`ServerInput`] (SPEC-servers "Validation"). Pure: catalog and label ids are checked against
 //! the database by the repository.
 
-use std::net::IpAddr;
-
 use serde::Deserialize;
 use time::Date;
 
-use crate::pricing::dates::parse_date;
+pub use crate::common::{MAX_IPS, MAX_LABELS, NOTES_MAX_CHARS, TEXT_MAX_CHARS};
+use crate::common::{
+    fail_none, ips, labels, merge, notes, original_input, owned_since, price_input, short_text,
+};
 use crate::pricing::{FieldErrors, InitialPrice, OriginalPrice, Price};
 
 /// Stored and wire values; the dashboard shows them as KVM, OpenVZ, Dedicated, …
@@ -24,15 +25,11 @@ pub const NETWORK_TYPES: [&str; 5] = ["ipv4", "ipv6", "dual", "ipv4_nat", "ipv4_
 pub const MEDIA: [&str; 3] = ["ssd", "hdd", "nvme"];
 
 pub const HOSTNAME_MAX_CHARS: usize = 255;
-pub const TEXT_MAX_CHARS: usize = 128;
-pub const NOTES_MAX_CHARS: usize = 10_000;
 pub const CPU_CORES_MAX: i64 = 4096;
 /// 2⁴⁰ MB: the ceiling for RAM, disk and bandwidth sizes.
 pub const SIZE_MB_MAX: i64 = 1 << 40;
 pub const PORT_SPEED_MAX: i64 = 1_000_000;
 pub const MAX_DISKS: usize = 32;
-pub const MAX_LABELS: usize = 64;
-pub const MAX_IPS: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -149,10 +146,7 @@ impl ServerRequest {
         };
         let plan = short_text(&mut fail, "plan", self.plan);
         let cpu_model = short_text(&mut fail, "cpu_model", self.cpu_model);
-        let notes = self.notes.unwrap_or_default();
-        if notes.chars().count() > NOTES_MAX_CHARS {
-            fail("notes", "must be at most 10000 characters");
-        }
+        let notes = notes(&mut fail, self.notes);
 
         let mut required =
             |key: &str, v: Option<i64>| v.or_else(|| fail_none(&mut fail, key, "required"));
@@ -204,83 +198,24 @@ impl ServerRequest {
             }
         }
 
-        let mut labels: Vec<i64> = Vec::with_capacity(self.labels.len().min(MAX_LABELS));
-        for id in self.labels {
-            if !labels.contains(&id) {
-                labels.push(id);
-            }
-        }
-        if labels.len() > MAX_LABELS {
-            fail("labels", "at most 64 labels");
-        }
+        let labels = labels(&mut fail, self.labels);
+        let ips = ips(&mut fail, &self.ips);
+        let owned_since = owned_since(&mut fail, self.owned_since.as_deref());
 
-        let mut ips: Vec<String> = Vec::with_capacity(self.ips.len().min(MAX_IPS));
-        if self.ips.len() > MAX_IPS {
-            fail("ips", "at most 256 addresses");
-        } else {
-            for (n, raw) in self.ips.iter().enumerate() {
-                match raw.parse::<IpAddr>() {
-                    Err(_) => fail(&format!("ips.{n}"), "must be an IPv4 or IPv6 address"),
-                    Ok(ip) => {
-                        let ip = ip.to_string();
-                        if ips.contains(&ip) {
-                            fail(&format!("ips.{n}"), "duplicate");
-                        } else {
-                            ips.push(ip);
-                        }
-                    }
-                }
-            }
-        }
-
-        let owned_since = match self.owned_since.as_deref() {
-            None => None,
-            Some(s) => parse_date(s).or_else(|| {
-                fail_none(
-                    &mut fail,
-                    "owned_since",
-                    "must be a date written YYYY-MM-DD",
-                )
-            }),
-        };
-
-        let price = match (
+        let price = price_input(
+            &mut errs,
             self.price_cents,
             self.currency.as_deref(),
             self.term.as_deref(),
-        ) {
-            (Some(cents), Some(currency), Some(term)) => {
-                let p = Price::new(
-                    cents,
-                    currency,
-                    term,
-                    self.next_due_date.as_deref(),
-                    self.auto_renew.unwrap_or(false),
-                );
-                merge(&mut errs, p)
-            }
-            (cents, currency, term) => {
-                for (key, missing) in [
-                    ("price_cents", cents.is_none()),
-                    ("currency", currency.is_none()),
-                    ("term", term.is_none()),
-                ] {
-                    if missing {
-                        errs.insert(key.to_owned(), "required".to_owned());
-                    }
-                }
-                None
-            }
-        };
-        let original = merge(
+            self.next_due_date.as_deref(),
+            self.auto_renew,
+        );
+        let original = original_input(
             &mut errs,
-            OriginalPrice::from_parts(
-                self.original_price_cents,
-                self.original_currency.as_deref(),
-                self.original_term.as_deref(),
-            ),
-        )
-        .flatten();
+            self.original_price_cents,
+            self.original_currency.as_deref(),
+            self.original_term.as_deref(),
+        );
         let initial = match mode {
             Mode::Create => {
                 if self.initial_price_cents.is_some() || self.initial_currency.is_some() {
@@ -345,21 +280,6 @@ impl ServerRequest {
     }
 }
 
-/// Records the error and yields `None`, so a match arm can fail in one expression.
-fn fail_none<T>(fail: &mut impl FnMut(&str, &str), key: &str, msg: &str) -> Option<T> {
-    fail(key, msg);
-    None
-}
-
-/// Trimmed, ≤ [`TEXT_MAX_CHARS`]; empty → `None`.
-fn short_text(fail: &mut impl FnMut(&str, &str), key: &str, v: Option<String>) -> Option<String> {
-    let v = v.as_deref().map(str::trim).filter(|s| !s.is_empty())?;
-    if v.chars().count() > TEXT_MAX_CHARS {
-        return fail_none(fail, key, "must be at most 128 characters");
-    }
-    Some(v.to_owned())
-}
-
 /// The matching `&'static` value; on no match the error is recorded and the first value returned
 /// as a placeholder (validation fails anyway).
 fn one_of(
@@ -384,11 +304,6 @@ fn in_range(fail: &mut impl FnMut(&str, &str), key: &str, v: Option<i64>, max: i
         }
         v => v,
     }
-}
-
-/// `Ok` value, or `None` with the errors merged in.
-fn merge<T>(errs: &mut FieldErrors, r: Result<T, FieldErrors>) -> Option<T> {
-    r.map_err(|e| errs.extend(e)).ok()
 }
 
 #[cfg(test)]
