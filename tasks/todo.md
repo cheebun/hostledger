@@ -268,11 +268,16 @@ values and no provider; the matrix adds `/services/new`, `/services/<id>`, `/ser
 ---
 
 ## Checkpoint B
-- [ ] ego-browser QA subagent at 1440 / 1024 / 768 / 390 / 320, light + dark: domains and services lists, create,
-      edit, detail, delete; servers form / detail / list smoke check; owner looks
+- [x] ego-browser QA subagent at 1440 / 1024 / 768 / 390 / 320, light + dark: domains and services lists, create,
+      edit, detail, delete; servers form / detail / list smoke check; owner looks — QA on abe8622 across 15 routes ×
+      5 widths × light / dark: 0 blockers, 0 majors. Fixed: picker Enter after typing (54b5c89), SimpleList column
+      widths at 768 (1791ed6). Not a bug: "saves" can differ from per-year by 1 cent, since each amount is converted
+      and rounded once (already so in 0.6.0)
 
 ---
 
 ## Checkpoint C
-- [ ] CI green with every e2e job within 5 min; Part 1 Success Criteria (1–7, 10) met; spec status → "Part 1 implemented"
+- [x] CI green with every e2e job within 5 min; Part 1 Success Criteria (1–7, 10) met; spec status → "Part 1 implemented"
+      — CI run 50346200362 green at 1791ed6, e2e 2m41s / 3m35s / 2m55s (slowest 3m35s); criteria mapped to tests in
+      the spec
 - [ ] Owner review; merge PR (rebase); release (core 0.7.0, dashboard 0.7.0 expected)
