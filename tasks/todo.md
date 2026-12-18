@@ -108,10 +108,17 @@ min 48 px; rendered widths scaled to the container width (ResizeObserver) so the
 written when a drag or key press ends. Cards below `md` unchanged. First tests in the new `e2e/servers-list.spec.ts`.
 
 **Acceptance criteria:**
-- [ ] e2e: a pointer drag widens a column; arrow keys change it by 8 / 32 px; double-click resets; min 48 px holds; each survives a reload
-- [ ] e2e: at 768 / 1024 / 1440 px the table never exceeds its container after widening every column; zero CSP violations
-- [ ] e2e (chromium + webkit): the handle is reachable by Tab and announced as a separator with its value
-- [ ] Cards below `md` look as in Part 1 (matrix green)
+- [x] e2e: a pointer drag widens a column; arrow keys change it by 8 / 32 px; double-click resets; min 48 px holds; each survives a reload
+- [x] e2e: at 768 / 1024 / 1440 px the table never exceeds its container after widening every column; zero CSP violations
+  (every column on, each at 960 px; long hostnames end in an ellipsis; axe clean at 1440)
+- [x] e2e (chromium + webkit): the handle is reachable by Tab and announced as a separator with its value
+- [x] Cards below `md` look as in Part 1 (matrix green)
+
+Done in 3ce0f17: vitest 293; typecheck, build green; full e2e 305 passed locally in 7.0 min (2 workers, loaded
+machine; 14 new in `servers-list.spec.ts`). The handles sit in a layer over the header row, before the table in tab
+order, not inside the `<th>`: there their name would join the column header's name. Handles are 24 px wide (44 px
+tall) so they do not cover the neighbouring headers. Double-click stores the default width through `setWidth`.
+
 
 **Verification:** typecheck, vitest, build, e2e (time recorded)
 **Dependencies:** Task 3
