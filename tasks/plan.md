@@ -37,7 +37,8 @@ Total · Active · Keep · Monthly · Yearly. Success Criteria 8, 9 and 10.
   props (CSSOM). The handle is a focusable `role="separator"` (`aria-orientation="vertical"`, `aria-valuenow/min/max`,
   labelled by its column): pointer capture while dragging, arrow keys ± 8 px (Shift ± 32), double-click resets; the
   store is written on pointer-up / key, not on every move. Rendered widths are
-  the stored ones scaled down to the container (ResizeObserver) so the table never exceeds it; cells truncate.
+  the stored ones scaled down to the container (ResizeObserver), never below 48 px; when they still don't fit, the
+  table scrolls inside its own frame, never the page (lead decision 2026-12-18); cells truncate.
 - **Owner decisions 2026-12-18** (spec Decisions 14–17):
   - Sortable headers: scalar columns only (hostname, provider, location, OS, plan, virtualization, CPU, RAM, disk
     total, bandwidth, port, network, price, yearly, discount, initial price, next due, owned since); Labels, IPs and
@@ -68,7 +69,7 @@ Total · Active · Keep · Monthly · Yearly. Success Criteria 8, 9 and 10.
   — CI e2e 1.4 / 3.7 min per shard (was 4.6–5.6 min unsharded), slowest dashboard job 5m39s (was 6m46s–7m38s)
 - [x] Task 3: pure list logic (`list.ts`: columns, short hostname, search, sort, URL schema) + list preferences store (M)
 - [x] Task 4: table on the column model with drag-resize (pointer + keyboard, double-click reset, clamp) persisted (M)
-- [ ] Task 5: URL state — status tabs with counts (Tabs copied in), search box, sortable headers (M)
+- [x] Task 5: URL state — status tabs with counts (Tabs copied in), search box, sortable headers (M)
 - [ ] Task 6: toolbar — column chooser (Menu checkboxes, fixed order, Reset) + short-hostnames toggle (S)
 - [ ] Task 7: stat row from `/api/servers/stats` (2 / 3 / 5 per row, "n not converted") + matrix for the dense list (S)
 
