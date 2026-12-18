@@ -17,7 +17,13 @@ pub struct DueTable {
     pub table: &'static str,
 }
 
-pub static TABLES: &[DueTable] = &[DueTable { table: "servers" }];
+pub static TABLES: &[DueTable] = &[
+    DueTable { table: "servers" },
+    DueTable { table: "domains" },
+    DueTable {
+        table: "misc_services",
+    },
+];
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct SweepCounts {
