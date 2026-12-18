@@ -104,6 +104,11 @@ export const strings = {
     resizeColumn: (column: string) => `Resize ${column}`,
     /** Name of the table's frame, which scrolls sideways when the columns don't fit. */
     tableRegion: 'Servers table',
+    /** List status tabs, by `?status=` value; each is followed by its count. */
+    statuses: { all: 'All', active: 'Active', inactive: 'Inactive' },
+    statusTabs: 'Status',
+    search: 'Search servers',
+    noMatches: 'No servers match.',
     inactive: 'Inactive',
     yes: 'Yes',
     no: 'No',
