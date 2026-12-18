@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.0](https://github.com/cheebun/hostledger/compare/core-v0.4.0...core-v0.5.0) (2026-12-18)
+
+
+### Features
+
+* **servers:** /api/servers CRUD with computed money ([28f0c85](https://github.com/cheebun/hostledger/commit/28f0c85bea45795a5b58b08c9fb4dd48044d00ec))
+* **servers:** servers migration and request validation ([08d151a](https://github.com/cheebun/hostledger/commit/08d151ab3f7f4d20ee613a625ccc2d89f3871558))
+* **servers:** transactional server repository with shared label and IP storage ([5e9821a](https://github.com/cheebun/hostledger/commit/5e9821ac2da2bcec05141870a2cb296b3e0b15c2))
+
+
+### Bug Fixes
+
+* **servers:** foreign key failing after the catalog check is a 422, not a 500 ([e86e3ef](https://github.com/cheebun/hostledger/commit/e86e3ef7e25e70fcfca0f04087eff8658b46c2df))
+
 ## [0.4.0](https://github.com/cheebun/hostledger/compare/core-v0.3.0...core-v0.4.0) (2026-12-17)
 
 

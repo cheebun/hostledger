@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.5.0](https://github.com/cheebun/hostledger/compare/dashboard-v0.4.0...dashboard-v0.5.0) (2026-12-18)
+
+
+### Features
+
+* **dashboard:** CatalogPicker and form primitives on the new-server page ([43eceff](https://github.com/cheebun/hostledger/commit/43eceff88cb0858a3d75658e73858f258c7de838))
+* **dashboard:** picker offers Create unless the exact name exists ([1c4a804](https://github.com/cheebun/hostledger/commit/1c4a804c9b400316c5f23b1a7a484b63df41e9a0))
+* **dashboard:** price form components ([cfe80f4](https://github.com/cheebun/hostledger/commit/cfe80f4dd84a2fa81c301d2eaa9d19220953beeb))
+* **dashboard:** server create and edit form ([8a457d3](https://github.com/cheebun/hostledger/commit/8a457d384772fdca9e2701d20c0f9fdd87f79c7c))
+* **dashboard:** server detail page, delete and list ([1091c43](https://github.com/cheebun/hostledger/commit/1091c43aaaf2387b95ac9e5a1e1bb7baeef23a23))
+* **dashboard:** server form logic and API client ([a04f396](https://github.com/cheebun/hostledger/commit/a04f396a2b60e70282c9b9d38688a81902315f29))
+
+
+### Bug Fixes
+
+* **dashboard:** server form keeps a typed IP and clears stale field errors ([84aa1b3](https://github.com/cheebun/hostledger/commit/84aa1b379ea6f50fd870af6130ec0e61fba5c126))
+* **dashboard:** servers Checkpoint B findings ([a51404c](https://github.com/cheebun/hostledger/commit/a51404c650cdab8b8f1e4c841b3249207696fb30))
+
 ## [0.4.0](https://github.com/cheebun/hostledger/compare/dashboard-v0.3.0...dashboard-v0.4.0) (2026-12-17)
 
 
