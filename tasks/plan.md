@@ -53,7 +53,7 @@ domains and misc, plus `GET /api/domains/stats` and `GET /api/misc/stats`.
 - [x] Task 1: shared `common` module extracted from servers (validation, catalog checks, row readers, money JSON, list params); servers tests unchanged (M)
 - [x] Task 2: migration `0006_services` + `domains::model` (name / NS rules, lower-case, suffix) + `misc::model` (M)
 - [x] Task 3: domain and misc repositories (transactional, duplicate-name mapping, batch lists) + usage and due registrations (M)
-- [ ] Task 4: `/api/domains` and `/api/misc` handlers with computed money, list params, auth / CSRF (M)
+- [x] Task 4: `/api/domains` and `/api/misc` handlers with computed money, list params, auth / CSRF (M)
 
 ### Checkpoint A
 - [ ] `make test && make lint` green; curl walk-through (create both, duplicate domain any case, 422 fields, list, edit, 409 catalog guard across types, delete) in the PR
