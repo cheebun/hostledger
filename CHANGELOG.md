@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.0](https://github.com/cheebun/hostledger/compare/core-v0.6.0...core-v0.7.0) (2026-12-18)
+
+
+### Features
+
+* **services:** /api/domains and /api/misc handlers ([325270e](https://github.com/cheebun/hostledger/commit/325270e1166e265c16d592cb2ec0944d8c228d26))
+* **services:** domain and misc repositories, usage and due-sweep registration ([6145475](https://github.com/cheebun/hostledger/commit/614547521278fd0cf13dad2881f379ecc1cafaf1))
+* **services:** migration 0006 and domain / misc validation ([fe5acf3](https://github.com/cheebun/hostledger/commit/fe5acf32c8207ceb0d205be5e81251795d82c0c8))
+
 ## [0.6.0](https://github.com/cheebun/hostledger/compare/core-v0.5.0...core-v0.6.0) (2026-12-18)
 
 
