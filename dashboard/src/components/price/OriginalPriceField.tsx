@@ -29,6 +29,9 @@ export function OriginalPriceField({ value, onChange, errors = {} }: OriginalPri
   const groupRef = useRef<HTMLFieldSetElement>(null)
   const hintId = useId()
   const errorId = useId()
+  // A message on any part means a save was tried, which leaves the group even when the refusal puts focus back
+  // into it before the blur check below runs.
+  if (!left && Object.values(errors).some(Boolean)) setLeft(true)
 
   if (!open) {
     return (

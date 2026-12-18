@@ -386,6 +386,29 @@ test.describe('the server form', () => {
     expect(posts).toEqual([])
   })
 
+  test('a location and an OS created in the picker are selected and saved with the server', async ({ page }) => {
+    const id = uid()
+    const [location, os] = [`Loc-new-${id}`, `OS-new-${id}`]
+    await openNew(page)
+    const provider = await seed(page, 'providers', `Prov-${id}`)
+    await page.reload()
+    await field(page, S.hostname).fill(`made-${id}`)
+    await pick(page, S.provider, provider.name)
+    await pick(page, S.location, location, true)
+    await expect(picker(page, S.location)).toBeFocused()
+    await pick(page, S.os, os, true)
+    await expect(picker(page, S.os)).toBeFocused()
+    await amount(page).fill('3')
+
+    await main(page).getByRole('button', { name: S.save }).click()
+    await expect(page).toHaveURL(/\/servers\/\d+$/)
+    const saved = await readServer(page, Number(new URL(page.url()).pathname.split('/').at(-1)))
+    expect(saved).toMatchObject({ hostname: `made-${id}`, location: { name: location }, os: { name: os } })
+    // Stored once each, under the names typed.
+    expect((await catalogNames(page, 'locations')).filter((n) => n === location)).toHaveLength(1)
+    expect((await catalogNames(page, 'os')).filter((n) => n === os)).toHaveLength(1)
+  })
+
   test('Remove disk moves focus to the next row, else the previous row, else Add disk', async ({ page }) => {
     await openNew(page)
     const add = main(page).getByRole('button', { name: S.addDisk })
