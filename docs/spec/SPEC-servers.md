@@ -181,8 +181,10 @@ Server JSON (request: the stored fields; response: all of them):
     (`?status=&q=&sort=&dir=`), so reload and back keep them. Filtering and sorting run in the browser on the loaded
     list.
   - Column chooser (Menu with checkboxes, fixed order, "Reset" restores the default columns and widths);
-    drag-resize on header edges (pointer, plus arrow keys on a focusable handle; double-click resets; min 48 px). Widths are clamped so the table never exceeds its
-    container; cells truncate with an ellipsis, the full value is on the detail page. Widths go in through React
+    drag-resize on header edges (pointer, plus arrow keys on a focusable handle; double-click resets; min 48 px). Columns render at their stored widths,
+    scaled down together when they don't fit the container but never below 48 px; when they still don't fit, the
+    table scrolls sideways inside its own frame (a focusable, named region), and the page never does (2026-12-18).
+    Cells truncate with an ellipsis, the full value is on the detail page. Widths go in through React
     `style` props (CSSOM, CSP unchanged).
   - Short hostnames toggle in the toolbar, starts off.
   - Choices persist per browser in `localStorage` `hostledger:servers-list` (zustand `persist`, Zod-checked; garbage
