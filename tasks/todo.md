@@ -179,11 +179,11 @@ notes); the matrix adds `/servers/<id>` and `/servers/<id>/edit`.
 ---
 
 ## Checkpoint B
-- [ ] ego-browser QA subagent at desktop and phone width (1440 / 390 / 320, light + dark): list, create, edit, detail, delete; owner looks
+- [x] ego-browser QA subagent at desktop and phone width (1440 / 390 / 320, light + dark): list, create, edit, detail, delete; owner looks (owner passed 2026-12-18)
   - QA 2026-12-18 (ego-browser, 1440/390/320, light+dark): 2 bugs + 4 minor fixed in 4f66b93
 
 ---
 
 ## Checkpoint C
-- [ ] CI green; Part 1 Success Criteria (1–7, 10) met; spec status → "Part 1 implemented"
+- [x] CI green; Part 1 Success Criteria (1–7, 10) met; spec status → "Part 1 implemented"
 - [ ] Owner review; merge PR (rebase); release (core 0.5.0, dashboard 0.5.0 expected)

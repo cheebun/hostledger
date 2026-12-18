@@ -54,10 +54,10 @@ drag-resize, short-hostnames toggle) and the stat row with `GET /api/servers/sta
 - [x] Task 8: detail page + delete, simple list, matrix with the seeded server (M)
 
 ### Checkpoint B
-- [ ] Browser QA pass (ego-browser subagent, desktop + phone, light + dark) of list, form, detail; owner looks
+- [x] Browser QA pass (ego-browser subagent, desktop + phone, light + dark) of list, form, detail; owner looks (owner passed 2026-12-18)
 
 ### Checkpoint C
-- [ ] CI green; Part 1 Success Criteria (1–7, 10) met; spec status → "Part 1 implemented"
+- [x] CI green; Part 1 Success Criteria (1–7, 10) met; spec status → "Part 1 implemented"
 - [ ] Owner review; merge PR (rebase); release (core 0.5.0, dashboard 0.5.0 expected)
 
 ## Risks and Mitigations
