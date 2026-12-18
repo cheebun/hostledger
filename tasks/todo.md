@@ -233,9 +233,12 @@ with `limit=1000`. e2e setup seeds a domain with long values; the matrix adds `/
 `/services/new`, `/services/$id/edit`; the `/services` placeholder becomes `_app.services.index.tsx`.
 
 **Acceptance criteria:**
-- [ ] vitest: mapping incl. null provider; picker "No provider" option logic
-- [ ] e2e: create with a provider created in place and a label → saved; edit to "No provider" → saved; `422` inline; 320 px no overflow
-- [ ] servers and domain picker e2e unchanged
+- [x] vitest: mapping incl. null provider; picker "No provider" option logic (`misc/form.test.ts`,
+  `catalogs/picker-none.test.ts`; vitest 365)
+- [x] e2e: create with a provider created in place and a label → saved; edit to "No provider" → saved; `422` inline; 320 px no overflow
+  (`misc.spec.ts` 5 tests × 2 browsers; keyboard in the popup, tap in the phone sheet)
+- [x] servers and domain picker e2e unchanged; CI run 50333291920 green at ffae4a9, e2e 2m41s / 2m28s / 2m37s
+  (slowest 2m41s)
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 10
