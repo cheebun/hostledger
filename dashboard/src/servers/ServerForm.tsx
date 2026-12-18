@@ -1,27 +1,26 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCanGoBack, useNavigate, useRouter } from '@tanstack/react-router'
 import { CircleAlertIcon, PlusIcon, XIcon } from 'lucide-react'
 import { ApiError } from '@/api/client'
 import { CatalogPicker } from '@/components/catalog/CatalogPicker'
-import { AutoRenewSwitch, SWITCH_CLASS } from '@/components/price/AutoRenewSwitch'
-import { OriginalPriceField } from '@/components/price/OriginalPriceField'
-import { PriceField, type PriceErrors } from '@/components/price/PriceField'
+import { SWITCH_CLASS } from '@/components/price/AutoRenewSwitch'
+import { AttachSection } from '@/components/service/AttachSection'
+import { BUTTON_CLASS, Message, Section, TextField } from '@/components/service/fields'
+import { focusFirstInvalid, unplacedErrors } from '@/components/service/form'
+import { PriceSection } from '@/components/service/PriceSection'
 import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input, type InputProps } from '@/components/ui/input'
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import { formatMoney, parseAmount } from '@/lib/money'
 import { currenciesQuery } from '@/rates/api'
 import { strings } from '@/strings'
 import { createServer, onServersChanged, serverQuery, updateServer, type ServerRequest } from './api'
 import {
   applyFlash,
-  checkIp,
   clearErrors,
   defaultValues,
   formErrors,
@@ -40,10 +39,8 @@ import { MEDIA, NETWORK_TYPES, VIRT, type Server } from './schemas'
 const S = strings.servers
 
 // 44 px targets at every width (the coss defaults are 28–36 px).
-const INPUT_CLASS = '*:data-[slot=input]:h-11 *:data-[slot=input]:leading-11'
 const TRIGGER_CLASS = 'min-h-11 w-full min-w-0 sm:min-h-11'
 const ITEM_CLASS = 'min-h-11 sm:min-h-11'
-const BUTTON_CLASS = 'h-11 sm:h-11'
 const LEGEND_CLASS = 'mb-2 font-medium text-base/4.5 sm:text-sm/4'
 
 type Item<T extends string> = { value: T; label: string }
@@ -55,9 +52,10 @@ const NETWORK_ITEMS: Item<ServerFormValues['network_type']>[] = [
 const MEDIA_ITEMS = MEDIA.map((value) => ({ value, label: S.medias[value] }))
 const UNIT_ITEMS = SIZE_UNITS.map((value) => ({ value, label: value }))
 
-/** Form paths that have a place in the form; a `422` key outside these goes into the alert. */
+/** Form paths of the server's own inputs (the shared sections place theirs); a `422` key outside both goes into the
+ * alert. */
 const PLACED =
-  /^(hostname|plan|provider|location|os|virt|cpu_cores|cpu_model|ram|bandwidth|port_speed_mbps|network_type|disks(\.\d+\.(size|media))?|(price|original)\.(amount|currency|term)|initial\.(amount|currency)|next_due_date|owned_since|labels|ips(\.\d+)?|ip_text|notes)$/
+  /^(hostname|plan|provider|location|os|virt|cpu_cores|cpu_model|ram|bandwidth|port_speed_mbps|network_type|disks(\.\d+\.(size|media))?|initial\.(amount|currency)|owned_since)$/
 
 /**
  * The create (no `server`) and edit form, saved in one request. Sections in the spec's order, two columns from `lg`.
@@ -81,12 +79,12 @@ export function ServerForm({ server }: { server?: Server }) {
   const toDetail = (id: number) => navigate({ to: '/servers/$id', params: { id: String(id) } })
 
   function show(found: FormErrors) {
-    const unplaced = Object.entries(found).filter(([key]) => !PLACED.test(key))
+    const unplaced = unplacedErrors(found, PLACED)
     flushSync(() => {
       setErrors(found)
-      setFailure(unplaced.length > 0 ? S.saveFailed(unplaced.map(([k, m]) => `${k} ${m}`).join(', ')) : '')
+      setFailure(unplaced ? S.saveFailed(unplaced) : '')
     })
-    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+    focusFirstInvalid(formRef.current)
   }
 
   const save = useMutation({
@@ -119,15 +117,6 @@ export function ServerForm({ server }: { server?: Server }) {
     else if (server) void toDetail(server.id)
     else void navigate({ to: '/servers' })
   }
-
-  const priceErrors = (prefix: string): PriceErrors => ({
-    amount: errors[`${prefix}.amount`],
-    currency: errors[`${prefix}.currency`],
-    term: errors[`${prefix}.term`],
-  })
-  const ipErrors = Object.entries(errors)
-    .filter(([key]) => /^ips(\.\d+)?$/.test(key))
-    .map(([key, message]) => (key === 'ips' ? message : `${values.ips[Number(key.slice(4))] ?? key}: ${message}`))
 
   return (
     <form ref={formRef} onSubmit={submit} noValidate className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
@@ -206,25 +195,7 @@ export function ServerForm({ server }: { server?: Server }) {
         </div>
       </Section>
 
-      <Section title={S.sections.price}>
-        <PriceField value={values.price} onChange={(price) => set({ price })} errors={priceErrors('price')} />
-        <AutoRenewSwitch
-          term={values.price.term}
-          checked={values.auto_renew}
-          onCheckedChange={(auto_renew) => set({ auto_renew })}
-        />
-        <TextField
-          label={S.nextDue}
-          type="date"
-          value={values.next_due_date}
-          onChange={(next_due_date) => set({ next_due_date })}
-          error={errors.next_due_date}
-        />
-        <OriginalPriceField
-          value={values.original}
-          onChange={(original) => set({ original })}
-          errors={priceErrors('original')}
-        />
+      <PriceSection values={values} errors={errors} set={set} dueLabel={S.nextDue}>
         {server && (
           <InitialPrice
             value={values.initial}
@@ -232,7 +203,7 @@ export function ServerForm({ server }: { server?: Server }) {
             errors={{ amount: errors['initial.amount'], currency: errors['initial.currency'] }}
           />
         )}
-      </Section>
+      </PriceSection>
 
       <Section title={S.sections.status}>
         <Flag label={S.active} checked={values.active} onChange={(active) => set({ active })} />
@@ -260,28 +231,12 @@ export function ServerForm({ server }: { server?: Server }) {
         <Flag label={S.showPublic} checked={values.show_public} onChange={(show_public) => set({ show_public })} />
       </Section>
 
-      <Section title={S.sections.more}>
-        <CatalogPicker
-          kind="labels"
-          label={S.labels}
-          multiple
-          value={values.labels}
-          onChange={(labels) => set({ labels })}
-          error={errors.labels}
-        />
-        <Ips
-          ips={values.ips}
-          text={values.ip_text}
-          onChange={set}
-          onInvalid={(ip_text) => setErrors((e) => ({ ...e, ip_text }))}
-          error={[errors.ip_text, ...ipErrors].filter(Boolean).join(' ') || undefined}
-        />
-        <Field invalid={errors.notes !== undefined} className="w-full min-w-0">
-          <FieldLabel>{S.notes}</FieldLabel>
-          <Textarea value={values.notes} onChange={(e) => set({ notes: e.target.value })} />
-          <Message error={errors.notes} />
-        </Field>
-      </Section>
+      <AttachSection
+        values={values}
+        errors={errors}
+        set={set}
+        onIpInvalid={(ip_text) => setErrors((e) => ({ ...e, ip_text }))}
+      />
 
       <div className="flex flex-col gap-4 lg:col-span-2">
         {failure && (
@@ -300,46 +255,6 @@ export function ServerForm({ server }: { server?: Server }) {
         </div>
       </div>
     </form>
-  )
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId()
-  return (
-    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-4">
-      <h2 id={id} className="font-semibold text-lg">
-        {title}
-      </h2>
-      {children}
-    </section>
-  )
-}
-
-function Message({ error }: { error: string | undefined }) {
-  return error === undefined ? null : <FieldError match>{error}</FieldError>
-}
-
-type TextFieldProps = Omit<InputProps, 'value' | 'onChange'> & {
-  label: string
-  value: string
-  onChange: (value: string) => void
-  error?: string
-}
-
-function TextField({ label, value, onChange, error, ...input }: TextFieldProps) {
-  return (
-    <Field invalid={error !== undefined} className="w-full min-w-0">
-      <FieldLabel>{label}</FieldLabel>
-      <Input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        autoComplete="off"
-        spellCheck={false}
-        className={INPUT_CLASS}
-        {...input}
-      />
-      <Message error={error} />
-    </Field>
   )
 }
 
@@ -507,79 +422,6 @@ function Flag({
       </FieldLabel>
       {hint && <FieldDescription>{hint}</FieldDescription>}
     </Field>
-  )
-}
-
-/** An input with Add (or Enter): each address is checked and canonicalised, then shown as a removable chip. */
-function Ips({
-  ips,
-  text,
-  onChange,
-  onInvalid,
-  error,
-}: {
-  ips: string[]
-  text: string
-  onChange: (patch: Partial<Pick<ServerFormValues, 'ips' | 'ip_text'>>) => void
-  onInvalid: (message: string) => void
-  error?: string
-}) {
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  function add() {
-    const checked = checkIp(text, ips)
-    if (!checked.ok) return onInvalid(checked.error)
-    onChange({ ips: [...ips, checked.ip], ip_text: '' })
-    inputRef.current?.focus()
-  }
-
-  return (
-    <div className="flex w-full min-w-0 flex-col gap-3">
-      <Field invalid={error !== undefined} className="w-full min-w-0">
-        <FieldLabel>{S.ipInput}</FieldLabel>
-        <div className="flex w-full gap-2">
-          <Input
-            ref={inputRef}
-            value={text}
-            onChange={(e) => onChange({ ip_text: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter') return
-              e.preventDefault()
-              add()
-            }}
-            autoComplete="off"
-            spellCheck={false}
-            className={INPUT_CLASS}
-          />
-          <Button variant="outline" className={`${BUTTON_CLASS} shrink-0`} onClick={add}>
-            <PlusIcon aria-hidden />
-            {S.addIp}
-          </Button>
-        </div>
-        <Message error={error} />
-      </Field>
-      {ips.length > 0 && (
-        <ul aria-label={S.ips} className="flex min-w-0 flex-wrap gap-2">
-          {ips.map((ip) => (
-            <li key={ip} className="inline-flex min-w-0 max-w-full items-center rounded-lg border ps-3">
-              <span className="min-w-0 wrap-anywhere font-mono text-sm">{ip}</span>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-11 shrink-0 sm:size-11"
-                aria-label={S.removeIp(ip)}
-                onClick={() => {
-                  onChange({ ips: ips.filter((x) => x !== ip) })
-                  inputRef.current?.focus()
-                }}
-              >
-                <XIcon aria-hidden />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   )
 }
 
