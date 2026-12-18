@@ -29,7 +29,7 @@ export function PriceSection({
   }
 
   return (
-    <Section title={strings.servers.sections.price}>
+    <Section title={strings.service.sections.price}>
       <PriceField value={values.price} onChange={(price) => set({ price })} errors={priceErrors('price')} />
       <AutoRenewSwitch
         term={values.price.term}

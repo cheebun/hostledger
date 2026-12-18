@@ -9,7 +9,7 @@ import { strings } from '@/strings'
 import { BUTTON_CLASS, INPUT_CLASS, Message, Section } from './fields'
 import { checkIp, type AttachValues, type FormErrors } from './form'
 
-const S = strings.servers
+const S = strings.service
 
 /** The Labels / IPs / Notes section. `onIpInvalid` shows why an address typed into the IP input was not added. */
 export function AttachSection({
