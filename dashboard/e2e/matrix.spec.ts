@@ -4,7 +4,7 @@ import { nav } from '../src/nav'
 import { COLUMN_IDS } from '../src/servers/list'
 import { LIST_PREFS_KEY } from '../src/servers/listPrefs'
 import { strings } from '../src/strings'
-import { SEEDED_SERVER } from './admin'
+import { SEEDED_DOMAIN, SEEDED_SERVER } from './admin'
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -20,6 +20,25 @@ test.describe.configure({ mode: 'parallel' })
 /** Stands for the id (in a path) or the hostname (as a heading) of the server auth.setup.ts seeds; titles are
  * fixed before setup runs, so tests look it up when they open the page. */
 const SEEDED = '<seeded>'
+/** The same for the domain auth.setup.ts seeds: its id in a path, its name as a heading. */
+const SEEDED_DOMAIN_MARK = '<seeded domain>'
+/** Each marker, the file its seed is in, and the seed's heading. */
+const SEEDS = [
+  {
+    mark: SEEDED,
+    file: SEEDED_SERVER,
+    heading(seed: Record<string, string>) {
+      return seed.hostname
+    },
+  },
+  {
+    mark: SEEDED_DOMAIN_MARK,
+    file: SEEDED_DOMAIN,
+    heading(seed: Record<string, string>) {
+      return seed.name
+    },
+  },
+]
 
 /** Every nav entry, the sub-pages below, and a 300-character unknown path; a new nav entry joins automatically. */
 const routes = [
@@ -27,6 +46,9 @@ const routes = [
   { path: '/servers/new', heading: strings.servers.new },
   { path: `/servers/${SEEDED}`, heading: SEEDED },
   { path: `/servers/${SEEDED}/edit`, heading: strings.servers.edit },
+  { path: '/domains/new', heading: strings.domains.new },
+  { path: `/domains/${SEEDED_DOMAIN_MARK}`, heading: SEEDED_DOMAIN_MARK },
+  { path: `/domains/${SEEDED_DOMAIN_MARK}/edit`, heading: strings.domains.edit },
   { path: `/${'a'.repeat(299)}`, heading: strings.notFound.title },
 ]
 const WIDTHS = [320, 360, 390, 768, 1024, 1440]
@@ -39,11 +61,10 @@ type Route = { path: string; heading: string }
 const routeName = (path: string) => (path.length > 40 ? `${path.slice(0, 12)}… (${path.length} chars)` : path)
 
 async function openRoute(page: Page, route: Route) {
-  const seeded = route.path.includes(SEEDED)
-    ? (JSON.parse(readFileSync(SEEDED_SERVER, 'utf8')) as { id: number; hostname: string })
-    : undefined
-  await page.goto(route.path.replace(SEEDED, String(seeded?.id)))
-  const heading = route.heading === SEEDED ? seeded!.hostname : route.heading
+  const seed = SEEDS.find(({ mark }) => route.path.includes(mark))
+  const seeded = seed && (JSON.parse(readFileSync(seed.file, 'utf8')) as Record<string, string>)
+  await page.goto(seed ? route.path.replace(seed.mark, String(seeded!.id)) : route.path)
+  const heading = seed && route.heading === seed.mark ? seed.heading(seeded!) : route.heading
   await expect(page.locator('main#main').getByRole('heading', { level: 1, name: heading, exact: true })).toBeVisible()
 }
 

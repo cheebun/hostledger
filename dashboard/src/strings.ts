@@ -4,7 +4,13 @@ import type { Accent, Mode } from '@/stores/preferences'
 
 /** Words of the parts every service type shares (`components/service`). */
 const service = {
+  name: 'Name',
+  editAction: 'Edit',
   delete: 'Delete',
+  retry: 'Retry',
+  /** The badges list, and the badge of an item that is not active. */
+  flags: 'Flags',
+  inactive: 'Inactive',
   yes: 'Yes',
   no: 'No',
   /** A price with its term, e.g. "$12.50 · Monthly". */
@@ -134,13 +140,10 @@ export const strings = {
     ...service,
     new: 'New server',
     edit: 'Edit server',
-    editAction: 'Edit',
     deleteTitle: (hostname: string) => `Delete ${hostname}?`,
     deleteBody: 'Its disks, labels, IP addresses and notes go with it. This cannot be undone.',
     deleteFailed: (reason: string) => `Could not delete the server: ${reason}.`,
     loadFailed: 'Could not load the servers.',
-    retry: 'Retry',
-    flags: 'Flags',
     /** List column headers, by column id (`servers/list.ts`). */
     columns: {
       hostname: 'Hostname',
@@ -180,7 +183,6 @@ export const strings = {
     statusTabs: 'Status',
     search: 'Search servers',
     noMatches: 'No servers match.',
-    inactive: 'Inactive',
     due: (date: string) => `Due ${date}`,
     /** The stat row above the list; money in the display currency. */
     stats: {
@@ -283,6 +285,8 @@ export const strings = {
     nameservers: 'Nameservers',
     /** The due date: a domain's expiry. */
     expires: 'Expires',
+    /** The expiry on a list card. */
+    expiresOn: (date: string) => `Expires ${date}`,
     saveFailed: (reason: string) => `Could not save the domain: ${reason}.`,
     deleteTitle: (name: string) => `Delete ${name}?`,
     deleteBody: 'Its labels, IP addresses and notes go with it. This cannot be undone.',

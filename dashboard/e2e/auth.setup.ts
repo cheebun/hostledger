@@ -1,6 +1,14 @@
 import { writeFileSync } from 'node:fs'
 import { expect, request as playwrightRequest, test as setup } from '@playwright/test'
-import { ADMIN_EMAIL, ADMIN_PASSWORD, AUTH_STATE, SEEDED_LIST, SEEDED_LIST_SERVERS, SEEDED_SERVER } from './admin'
+import {
+  ADMIN_EMAIL,
+  ADMIN_PASSWORD,
+  AUTH_STATE,
+  SEEDED_DOMAIN,
+  SEEDED_LIST,
+  SEEDED_LIST_SERVERS,
+  SEEDED_SERVER,
+} from './admin'
 
 // Login attempt 1 of the run's budget (see auth.spec.ts).
 setup('sign in once and save the session', async ({ request, baseURL }) => {
@@ -78,6 +86,37 @@ setup('seed a server with long values for the matrix', async ({ baseURL }) => {
   })
   expect(res.status(), await res.text()).toBe(200)
   writeFileSync(SEEDED_SERVER, JSON.stringify({ id: server.id, hostname: LONGEST_HOSTNAME }))
+  await api.dispose()
+})
+
+setup('seed a domain with long values for the matrix', async ({ baseURL }) => {
+  const { api, post } = await signedInApi(baseURL!)
+  // 64 characters each, the catalog maximum, unbroken; other letters than the server's entries.
+  const [registrar, label] = await Promise.all([
+    post('/api/catalogs/providers', { name: 'R'.repeat(64) }),
+    post('/api/catalogs/labels', { name: 'm'.repeat(64) }),
+  ])
+  const domain = await post('/api/domains', {
+    name: LONGEST_HOSTNAME,
+    registrar_id: registrar.id,
+    ns1: LONGEST_HOSTNAME,
+    ns2: `ns2.${'n'.repeat(63)}.example`,
+    ns3: 'ns3.example.net',
+    price_cents: 123_456_789,
+    currency: 'USD',
+    term: 'triennial',
+    next_due_date: '2027-12-31',
+    auto_renew: true,
+    original_price_cents: 987_654_321,
+    original_currency: 'USD',
+    original_term: 'triennial',
+    active: false,
+    owned_since: '2020-02-29',
+    labels: [label.id],
+    ips: ['2001:db8:1234:5678:9abc:def0:1234:5678', 'fe80:1:2:3:4:5:6:7', '203.0.113.200'],
+    notes: `${'n'.repeat(2000)}\n${'word '.repeat(300)}\nlast line`,
+  })
+  writeFileSync(SEEDED_DOMAIN, JSON.stringify({ id: domain.id, name: LONGEST_HOSTNAME }))
   await api.dispose()
 })
 
