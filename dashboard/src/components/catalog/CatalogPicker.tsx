@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronsUpDownIcon, PlusIcon } from 'lucide-react'
 import { ApiError } from '@/api/client'
 import { CATALOGS_KEY, createEntry, listQuery } from '@/catalogs/api'
-import { isCreate, pickerItems, type CatalogRef, type PickerItem } from '@/catalogs/picker'
+import { isCreate, isNone, noneItem, pickerItems, type CatalogRef, type PickerItem } from '@/catalogs/picker'
 import { Button } from '@/components/ui/button'
 import {
   Combobox,
@@ -20,10 +20,11 @@ import { strings } from '@/strings'
 
 const P = strings.picker
 
-/** `error`: a message shown under the picker; the button is marked invalid and described by it. */
+/** `error`: a message shown under the picker; the button is marked invalid and described by it. `none` (single mode
+ * only, opt-in): the label of a first option that sets the value to `null`, shown as the choice while it is `null`. */
 export type CatalogPickerProps = { kind: CatalogKind; label: string; error?: string } & (
-  | { multiple?: false; value: CatalogRef | null; onChange: (value: CatalogRef | null) => void }
-  | { multiple: true; value: CatalogRef[]; onChange: (value: CatalogRef[]) => void }
+  | { multiple?: false; value: CatalogRef | null; onChange: (value: CatalogRef | null) => void; none?: string }
+  | { multiple: true; value: CatalogRef[]; onChange: (value: CatalogRef[]) => void; none?: never }
 )
 
 // Tailwind's `md`: a popup below the field from here up, a full-height sheet below it.
@@ -52,7 +53,7 @@ const ref = ({ id, name }: CatalogRef): CatalogRef => ({ id, name })
  * because Base UI hides the rest of the page from assistive tech while a popup of an outside input is open.
  */
 export function CatalogPicker(props: CatalogPickerProps) {
-  const { kind, label, error, multiple = false } = props
+  const { kind, label, error, multiple = false, none } = props
   const desktop = useDesktop()
   const queryClient = useQueryClient()
   const list = useQuery(listQuery(kind))
@@ -91,11 +92,11 @@ export function CatalogPicker(props: CatalogPickerProps) {
     const toCreate = next.find(isCreate)
     setNotice('')
     if (toCreate) create.mutate(toCreate.name)
-    else commit(next.map(ref))
+    else commit(next.filter((e) => !isNone(e)).map(ref))
     if (!multiple) setOpen(false)
   }
 
-  const items = pickerItems(list.data ?? [], query)
+  const items = pickerItems(list.data ?? [], query, none)
   const status = notice || (list.isError ? P.loadFailed : '')
 
   const options = (
@@ -123,7 +124,7 @@ export function CatalogPicker(props: CatalogPickerProps) {
       items={items}
       filteredItems={items}
       multiple={multiple}
-      value={multiple ? selected : (selected[0] ?? null)}
+      value={multiple ? selected : (selected[0] ?? (none === undefined ? null : noneItem(none)))}
       onValueChange={change}
       onInputValueChange={setQuery}
       itemToStringLabel={(item) => item.name}
@@ -139,7 +140,7 @@ export function CatalogPicker(props: CatalogPickerProps) {
   const summary = (
     <>
       <span id={valueId} className="min-w-0 wrap-anywhere">
-        {selected.length > 0 ? selected.map((e) => e.name).join(', ') : multiple ? P.none : P.choose}
+        {selected.length > 0 ? selected.map((e) => e.name).join(', ') : multiple ? P.none : (none ?? P.choose)}
       </span>
       <ChevronsUpDownIcon aria-hidden />
     </>
