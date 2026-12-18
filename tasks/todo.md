@@ -172,7 +172,8 @@ as props. No visible change.
 `registrar_id`, `ns1..3`).
 
 **Acceptance criteria:**
-- [ ] vitest for each helper; the domain-name case table matches Task 2's cases one for one
+- [x] vitest for each helper; the domain-name case table matches Task 2's cases one for one: 12 good + 17 bad,
+  no disagreement; vitest 304 → 347; CI run 50321617201 green at beedbb2, e2e 2m16s / 2m46s / 1m43s
 
 **Verification:** typecheck, vitest
 **Dependencies:** Task 7
