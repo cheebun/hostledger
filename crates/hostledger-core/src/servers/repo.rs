@@ -55,6 +55,17 @@ pub struct Page {
     pub total: i64,
 }
 
+/// `GET /api/servers/stats` before conversion: the counts, and the price of every active
+/// recurring server for the caller to convert.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stats {
+    pub total: i64,
+    pub active: i64,
+    /// Active servers marked keep.
+    pub keep: i64,
+    pub recurring: Vec<Price>,
+}
+
 /// Columns besides the price ones, in the bind order of [`bind_row`].
 const COLUMNS: [&str; 20] = [
     "hostname",
@@ -204,6 +215,37 @@ pub async fn list(db: &Db, status: Status, limit: i64, offset: i64) -> Result<Pa
     let total = count.fetch_one(&mut *conn).await?;
     let items = load(&mut conn, page.bind(limit).bind(offset)).await?;
     Ok(Page { items, total })
+}
+
+/// Two statements whatever the server count: the counts, then the active recurring prices.
+pub async fn stats(db: &Db) -> Result<Stats, sqlx::Error> {
+    let mut conn = db.pool.acquire().await?;
+    let counts = sqlx::query(
+        "SELECT COUNT(*) AS total, \
+         COALESCE(SUM(CASE WHEN active = $1 THEN 1 ELSE 0 END), 0) AS active, \
+         COALESCE(SUM(CASE WHEN active = $1 AND keep = $1 THEN 1 ELSE 0 END), 0) AS keep \
+         FROM servers",
+    )
+    .bind(true)
+    .fetch_one(&mut *conn)
+    .await?;
+    let recurring = sqlx::query(
+        "SELECT price_cents, currency, term, next_due_date, due_day, auto_renew \
+         FROM servers WHERE active = $1 AND term <> $2",
+    )
+    .bind(true)
+    .bind(Term::OneTime.as_str())
+    .fetch_all(&mut *conn)
+    .await?
+    .iter()
+    .map(price)
+    .collect::<Result<_, _>>()?;
+    Ok(Stats {
+        total: counts.try_get("total")?,
+        active: counts.try_get("active")?,
+        keep: counts.try_get("keep")?,
+        recurring,
+    })
 }
 
 /// `false` when there was no such server. Disks, labels and IPs go with it (`ON DELETE CASCADE`).
@@ -393,20 +435,46 @@ fn known(values: &[&'static str], v: &str, column: &str) -> Result<&'static str,
         .ok_or_else(|| bad(column))
 }
 
+fn text_at(row: &AnyRow, c: &str) -> Result<Option<String>, sqlx::Error> {
+    row.try_get(c)
+}
+
+fn flag_at(row: &AnyRow, c: &str) -> Result<bool, sqlx::Error> {
+    row.try_get::<DbBool, _>(c).map(|b| b.0)
+}
+
+fn term_at(row: &AnyRow, c: &str) -> Result<Option<Term>, sqlx::Error> {
+    text_at(row, c)?
+        .map(|s| Term::parse(&s).ok_or_else(|| bad(c)))
+        .transpose()
+}
+
+fn date_at(row: &AnyRow, c: &str) -> Result<Option<time::Date>, sqlx::Error> {
+    text_at(row, c)?
+        .map(|s| parse_date(&s).ok_or_else(|| bad(c)))
+        .transpose()
+}
+
+/// The current price from a row holding its columns.
+fn price(row: &AnyRow) -> Result<Price, sqlx::Error> {
+    Ok(Price {
+        price_cents: row.try_get("price_cents")?,
+        currency: row.try_get("currency")?,
+        term: term_at(row, "term")?.ok_or_else(|| bad("term"))?,
+        next_due_date: date_at(row, "next_due_date")?,
+        due_day: row
+            .try_get::<Option<i64>, _>("due_day")?
+            .and_then(|d| u8::try_from(d).ok()),
+        auto_renew: flag_at(row, "auto_renew")?,
+    })
+}
+
 /// The row without its children (`labels`, `ips`, `disks` empty).
 fn server(row: &AnyRow) -> Result<Server, sqlx::Error> {
-    let text = |c: &str| row.try_get::<Option<String>, _>(c);
-    let flag = |c: &str| row.try_get::<DbBool, _>(c).map(|b| b.0);
-    let term = |c: &str| -> Result<Option<Term>, sqlx::Error> {
-        text(c)?
-            .map(|s| Term::parse(&s).ok_or_else(|| bad(c)))
-            .transpose()
-    };
-    let date = |c: &str| -> Result<Option<time::Date>, sqlx::Error> {
-        text(c)?
-            .map(|s| parse_date(&s).ok_or_else(|| bad(c)))
-            .transpose()
-    };
+    let text = |c: &str| text_at(row, c);
+    let flag = |c: &str| flag_at(row, c);
+    let term = |c: &str| term_at(row, c);
+    let date = |c: &str| date_at(row, c);
     let named = |id: &str, name: &str| -> Result<Named, sqlx::Error> {
         Ok(Named {
             id: row.try_get(id)?,
@@ -418,16 +486,7 @@ fn server(row: &AnyRow) -> Result<Server, sqlx::Error> {
         .map(|v| known(&NETWORK_TYPES, &v, "network_type"))
         .transpose()?;
 
-    let price = Price {
-        price_cents: row.try_get("price_cents")?,
-        currency: row.try_get("currency")?,
-        term: term("term")?.ok_or_else(|| bad("term"))?,
-        next_due_date: date("next_due_date")?,
-        due_day: row
-            .try_get::<Option<i64>, _>("due_day")?
-            .and_then(|d| u8::try_from(d).ok()),
-        auto_renew: flag("auto_renew")?,
-    };
+    let price = price(row)?;
     let original = match (
         row.try_get::<Option<i64>, _>("original_price_cents")?,
         text("original_currency")?,

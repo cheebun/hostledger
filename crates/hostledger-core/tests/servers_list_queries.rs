@@ -1,7 +1,7 @@
 //! servers Task 2: the list loads children in batches, so the number of SQL statements does not
-//! grow with the page size. Its own test binary: sqlx logs every statement as a `sqlx::query`
-//! event (on SQLite from its worker thread), counted here by a process-wide subscriber that no
-//! other test shares.
+//! grow with the page size; Part 2 Task 1: `stats` runs two statements whatever the server count.
+//! Its own test binary: sqlx logs every statement as a `sqlx::query` event (on SQLite from its
+//! worker thread), counted here by a process-wide subscriber that no other test shares.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -50,10 +50,22 @@ async fn statements(db: &Db, limit: i64) -> Result<usize, Box<dyn std::error::Er
     Ok(STATEMENTS.load(Ordering::SeqCst) - before)
 }
 
+/// Statements run by `stats` over `servers` active monthly servers.
+async fn stats_statements(db: &Db, servers: i64) -> Result<usize, Box<dyn std::error::Error>> {
+    let before = STATEMENTS.load(Ordering::SeqCst);
+    let stats = repo::stats(db).await?;
+    assert_eq!(
+        (stats.total, stats.recurring.len() as i64),
+        (servers, servers)
+    );
+    Ok(STATEMENTS.load(Ordering::SeqCst) - before)
+}
+
 async fn scenario(db: &Db) -> TestResult {
     db.migrate().await?;
     sqlx::query("DELETE FROM servers").execute(&db.pool).await?;
     let mut ids = Vec::new();
+    let mut stats_with_one = 0;
     for (kind, name) in [
         (Kind::Providers, "p"),
         (Kind::Locations, "l"),
@@ -79,7 +91,12 @@ async fn scenario(db: &Db) -> TestResult {
         }))?;
         let input = req.validate(Mode::Create).map_err(|e| format!("{e:?}"))?;
         repo::create(db, &input).await?;
+        if n == 0 {
+            stats_with_one = stats_statements(db, 1).await?;
+        }
     }
+    // Counts, then the active recurring prices.
+    assert_eq!((stats_with_one, stats_statements(db, 20).await?), (2, 2));
 
     let one = statements(db, 1).await?;
     let twenty = statements(db, 20).await?;

@@ -1,4 +1,4 @@
-//! `/api/servers` and `/api/servers/{id}` (SPEC-servers "HTTP API"). Auth and CSRF are enforced
+//! `/api/servers`, `/api/servers/stats` and `/api/servers/{id}` (SPEC-servers "HTTP API"). Auth and CSRF are enforced
 //! by `auth::principal::guard`.
 
 use std::collections::HashMap;
@@ -26,6 +26,8 @@ const MAX_LIMIT: i64 = 1000;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/servers", get(list).post(create))
+        // A static segment, so it wins over `{id}`.
+        .route("/api/servers/stats", get(stats))
         .route("/api/servers/{id}", get(read).put(update).delete(remove))
 }
 
@@ -88,6 +90,34 @@ async fn list(
     let rates = rates::load(&app.db).await?;
     let items: Vec<Value> = page.items.iter().map(|s| server_json(s, &rates)).collect();
     Ok(Json(json!({ "items": items, "total": page.total })).into_response())
+}
+
+/// Counts, and the active recurring servers' monthly / yearly sums in [`DISPLAY_CURRENCY`];
+/// those a missing rate leaves out are counted in `not_converted`.
+async fn stats(State(app): State<AppState>) -> Result<Response, AppError> {
+    let stats = repo::stats(&app.db).await?;
+    let rates = rates::load(&app.db).await?;
+    let (mut monthly, mut yearly, mut not_converted) = (0i128, 0i128, 0i64);
+    for price in &stats.recurring {
+        match annualize_in(price, DISPLAY_CURRENCY, &rates) {
+            Some((m, y)) => {
+                monthly += i128::from(m);
+                yearly += i128::from(y);
+            }
+            None => not_converted += 1,
+        }
+    }
+    let cents = |v: i128| i64::try_from(v).map_err(|e| AppError::Internal(e.into()));
+    Ok(Json(json!({
+        "total": stats.total,
+        "active": stats.active,
+        "keep": stats.keep,
+        "monthly_cents": cents(monthly)?,
+        "yearly_cents": cents(yearly)?,
+        "currency": DISPLAY_CURRENCY,
+        "not_converted": not_converted,
+    }))
+    .into_response())
 }
 
 async fn read(
