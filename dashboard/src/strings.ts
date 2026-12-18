@@ -303,6 +303,24 @@ export const strings = {
       } as Record<string, string>,
     },
   },
+  /** Misc services: the UI calls one a "service". */
+  misc: {
+    new: 'New service',
+    edit: 'Edit service',
+    sections: { service: 'Service', status: 'Status' },
+    provider: 'Provider',
+    /** The provider picker's option (and its summary) for a service without a provider. */
+    noProvider: 'No provider',
+    nextDue: 'Next due date',
+    saveFailed: (reason: string) => `Could not save the service: ${reason}.`,
+    errors: {
+      required: { name: 'Enter a name.' },
+      /** The core's `422` messages for misc services, where the words differ from `service.errors.core`. */
+      core: {
+        'unknown provider': 'This provider no longer exists. Choose another one.',
+      } as Record<string, string>,
+    },
+  },
   price: {
     amount: 'Price',
     currency: 'Currency',
