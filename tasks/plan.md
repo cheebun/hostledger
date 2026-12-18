@@ -1,112 +1,92 @@
-# Implementation Plan: servers — Part 2
+# Implementation Plan: services — Part 1
 
-Source spec: [docs/spec/SPEC-servers.md](../docs/spec/SPEC-servers.md) (approved 2026-12-17) · Plan: owner approved 2026-12-18
-Previous plans (foundation, deploy, frontend-shell, auth, catalogs + pricing, servers Part 1 — complete; servers
-Part 1 merged as PR #11 (937cea8) and released as 0.5.0 (2c89de9), which closes its last Checkpoint C box): see git
-history of this file.
+Source spec: [docs/spec/SPEC-services.md](../docs/spec/SPEC-services.md) (approved 2026-12-18)
+Previous plans (foundation, deploy, frontend-shell, auth, catalogs + pricing, servers Part 1 and Part 2 — complete;
+servers Part 2 merged as PR #13 (c4e1db8) and released as 0.6.0 (89575d2), which closes its last Checkpoint C box):
+see git history of this file.
 
 ## Overview
 
-Part 2 of `servers` (→ core 0.6.0, dashboard 0.6.0): `GET /api/servers/stats` in the core; in the dashboard the dense
-list — status tabs with counts, search, sort by column header, column chooser, drag-resize, short-hostnames toggle
-(off by default) — with tab / search / sort in the URL and list choices persisted per browser, and the stat row
-Total · Active · Keep · Monthly · Yearly. Success Criteria 8, 9 and 10.
+Part 1 of `services` (→ core 0.7.0, dashboard 0.7.0): migration `0006_services` (domains, misc services and their
+label / IP tables), validation, repositories on the shared `attach` storage, `/api/domains` and `/api/misc` CRUD with
+computed money, catalog usage and due-sweep registrations; in the dashboard the form sections and detail cards
+generalised out of servers, the domain and misc create/edit forms, detail pages with delete, and one shared simple
+list.
+
+**Next plan (not tasked here): Part 2 (→ 0.8.0)** — the servers dense list and stat row made generic and used by
+domains and misc, plus `GET /api/domains/stats` and `GET /api/misc/stats`.
 
 ## Architecture Decisions
 
-- **One branch `servers-part2`, one draft PR**, rebase-merged. Tasks run **sequentially**: they share
-  `strings.ts`, `ServerList.tsx`, the list route and `e2e/servers-list.spec.ts` (AGENTS.md "Parallel Work").
-- **Core first, then dashboard.** Task 1 is core-only; Tasks 2–7 are dashboard-only; no task and no commit mixes
-  `crates/` and `dashboard/` (AGENTS.md "Releases"). The CI workflow change in Task 2 is a root-level path, so it is its
-  own `ci(ci):` commit, never folded into a `dashboard` commit. Ticks in `tasks/` go in separate `docs(tasks):`
-  commits after each dashboard task (core task: ticks may ride in a `docs(tasks):` commit too).
-- **Stats are one endpoint, computed in Rust**: counts in SQL (`total`, `active`, `keep` = active ∧ keep); monthly /
-  yearly sums over active recurring servers through the same `pricing` conversion the list uses, with one rates
-  load; `not_converted` counts the active recurring servers a missing rate leaves out. `/api/servers/stats` is a
-  static route, so it wins over `/api/servers/{id}`; a test pins that.
-- **The list is computed in the browser** from the one `limit=1000` request (spec: no server-side search or sort).
-  Pure functions in `src/servers/list.ts` — column table, `shortHostname`, search match, sort comparator, URL search
-  schema — tested with vitest; components only wire them.
-- **URL state through TanStack Router `validateSearch`** with a Zod schema whose fields `.catch()` to defaults
-  (`status=active`, empty `q`, no sort); defaults are left out of the URL. Tab and sort changes push a history entry,
-  search typing replaces it, so Back steps through tabs and sorts, not keystrokes.
-- **List preferences**: `src/servers/listPrefs.ts`, a zustand `persist` store under `hostledger:servers-list` with
-  the same guarded storage as `stores/preferences.ts`; Zod-checked on load (unknown columns dropped, widths clamped to
-  ≥ 48 px, garbage → defaults). Holds visible columns, widths and the short-hostnames flag.
-- **Drag-resize under the strict CSP**: `table-layout: fixed` with a `<colgroup>`; widths only through React `style`
-  props (CSSOM). The handle is a focusable `role="separator"` (`aria-orientation="vertical"`, `aria-valuenow/min/max`,
-  labelled by its column): pointer capture while dragging, arrow keys ± 8 px (Shift ± 32), double-click resets; the
-  store is written on pointer-up / key, not on every move. Rendered widths are
-  the stored ones scaled down to the container (ResizeObserver), never below 48 px; when they still don't fit, the
-  table scrolls inside its own frame, never the page (lead decision 2026-12-18); cells truncate.
-- **Owner decisions 2026-12-18** (spec Decisions 14–17):
-  - Sortable headers: scalar columns only (hostname, provider, location, OS, plan, virtualization, CPU, RAM, disk
-    total, bandwidth, port, network, price, yearly, discount, initial price, next due, owned since); Labels, IPs and
-    flags do not sort.
-  - Tab counts follow the search (each tab counts the rows it would show for the current search).
-  - Column chooser Reset restores the default columns and widths; short hostnames untouched.
-  - e2e budget: two parallel CI shards, doubled setup minutes accepted; no check narrowed (Task 2).
-- **Risky UI first**: drag-resize and the persisted store (Task 3), then URL state (Task 4), before the chooser,
-  toggle and stat row build on them.
-- **No new dependencies.** Tabs is copied in from coss ui with the `shadcn` CLI (needs only `@base-ui/react`, already
-  installed) and checked for inline `<style>`; Menu, Switch, zustand, Zod and ResizeObserver are already there.
-- **e2e budget (5 min on CI; today 3.9 min locally, 5.7 min on CI — already over)**: Task 2 brings CI back under
-  budget before Part 2 adds tests, without dropping a check: (1) Playwright sharding across two CI jobs with blob
-  reports merged into one HTML report; (2) Part 2 list tests read one shared, read-only dataset that `auth.setup.ts`
-  seeds once under a run tag (tests narrow to it with `?q=<tag>`), instead of seeding per test; (3) every later
-  dashboard task records local and CI e2e time in its ticks, and stops for a decision if CI passes 5 min.
+- **One branch `services`, one draft PR**, rebase-merged. Tasks run **sequentially**: they share `Cargo.toml`,
+  `src/lib.rs`, `src/http/mod.rs`, the migration sequence, `strings.ts`, the e2e setup and the matrix
+  (AGENTS.md "Parallel Work").
+- **Core first, then dashboard.** Tasks 1–4 core-only, 6–12 dashboard-only, Task 5 CI-only; no task and no commit
+  mixes `crates/` and `dashboard/` (AGENTS.md "Releases"). One commit per task, ticks inside it. `tasks/` and `docs/`
+  changes go in their own `docs:` commits.
+- **Generalise first, behind the servers tests.** Task 1 (core) and Tasks 6–7 (dashboard) move the code servers keeps
+  privately into shared modules before any domain or misc code exists. They change no behaviour: the existing servers
+  Rust tests, vitest and e2e run unchanged (only import paths may move) and are the guard. A refactor that needs a
+  servers test changed stops for a decision.
+- **Shared core module** (`src/common.rs`): text / notes / labels / IPs / owned-since validation, catalog-id checks
+  before the foreign key and FK-violation mapping, row readers (`price`, flags, dates), the price + computed-money
+  JSON fields, list parameters and id parsing. `attach` already takes table descriptors; the new types add theirs.
+- **Per-type modules, same shape as servers**: `src/domains/{model,repo,handlers}.rs`, `src/misc/{…}`;
+  dashboard `src/domains/`, `src/misc/` (schemas, api, form) and shared `src/components/service/`.
+- **Domain names** are validated, lower-cased and given a `suffix` in `domains::model`; the dashboard repeats the
+  check from the same test cases (a shared case table in both test suites), so the form and the core agree.
+- **Duplicate domain name**: checked before the insert; a unique violation from a concurrent insert maps to the same
+  `422 fields.name`, never a 500.
+- **e2e budget (spec decision 15)**: CI runs the e2e as 4 quarters in 2 jobs (2m57s and 3m41s at 89575d2, 5 min per
+  job). Part 1 adds six matrix routes plus flows, about +35 %, which would push the second job past 5 min. Task 5,
+  before any new route, moves to **3 jobs × 2 sixths** (1/6 + 6/6, 2/6 + 5/6, 3/6 + 4/6, so each job runs one
+  chromium and one webkit sixth); no check is narrowed. Every later dashboard task records the slowest job's e2e step;
+  past ≈ 4.5 min it goes to 4 jobs × 2 eighths before the next task.
+- **No new dependencies.** No new coss ui component is expected; if one is needed, it is copied with the `shadcn`
+  CLI and checked for `<style>`, and any added package stops the task.
+- **e2e data**: the setup seeds one domain (253-char name, long NS names, IPv6, long notes) and one misc service
+  (long name, no provider) through the API; the matrix adds their new / detail / edit routes.
 
 ## Task List
 
 ### Phase 1: Core
-- [x] Task 1: `GET /api/servers/stats` — counts, keep = active ∧ keep, monthly / yearly sums, not_converted (M)
+- [ ] Task 1: shared `common` module extracted from servers (validation, catalog checks, row readers, money JSON, list params); servers tests unchanged (M)
+- [ ] Task 2: migration `0006_services` + `domains::model` (name / NS rules, lower-case, suffix) + `misc::model` (M)
+- [ ] Task 3: domain and misc repositories (transactional, duplicate-name mapping, batch lists) + usage and due registrations (M)
+- [ ] Task 4: `/api/domains` and `/api/misc` handlers with computed money, list params, auth / CSRF (M)
 
 ### Checkpoint A
-- [x] `make test && make lint` green; curl `GET /api/servers/stats` (empty DB, then mixed servers incl. inactive, keep off, `one_time`, a missing rate) recorded in the PR
+- [ ] `make test && make lint` green; curl walk-through (create both, duplicate domain any case, 422 fields, list, edit, 409 catalog guard across types, delete) in the PR
 
 ### Phase 2: Dashboard
-- [x] Task 2: e2e budget — CI sharding (2 jobs, merged report) + shared seeded list dataset in setup; times recorded (S)
-  — CI e2e 1.4 / 3.7 min per shard (was 4.6–5.6 min unsharded), slowest dashboard job 5m39s (was 6m46s–7m38s)
-- [x] Task 3: pure list logic (`list.ts`: columns, short hostname, search, sort, URL schema) + list preferences store (M)
-- [x] Task 4: table on the column model with drag-resize (pointer + keyboard, double-click reset, clamp) persisted (M)
-- [x] Task 5: URL state — status tabs with counts (Tabs copied in), search box, sortable headers (M)
-- [x] Task 6: toolbar — column chooser (Menu checkboxes, fixed order, Reset) + short-hostnames toggle (S)
-- [x] Task 7: stat row from `/api/servers/stats` (2 / 3 / 5 per row, "n not converted") + matrix for the dense list (S)
+- [ ] Task 5: e2e budget — CI from 2 jobs × 2 quarters to 3 jobs × 2 sixths; times recorded (S)
+- [ ] Task 6: shared form parts extracted from the server form (Price section, Labels / IPs / Notes section, 422 mapping); servers vitest + e2e unchanged (M)
+- [ ] Task 7: shared detail parts extracted from the server detail page (Price / Labels / IPs / Notes cards, delete confirm) (S)
+- [ ] Task 8: domains form logic and API client: schemas, defaults (Annual), request mapping, name / NS check (S)
+- [ ] Task 9: domain form — create and edit routes, "Expires", 422 incl. duplicate name (M)
+- [ ] Task 10: domain detail + delete, shared simple list, matrix with the seeded domain (M)
+- [ ] Task 11: misc logic, API client and form — "No provider" picker option, create and edit routes (M)
+- [ ] Task 12: misc detail + delete, list, matrix with the seeded misc service (M)
 
 ### Checkpoint B
-- [x] Browser QA pass (ego-browser subagent at 1440 / 390 / 320, light + dark) of the list: tabs, search, sort, chooser, resize (pointer and keyboard), short hostnames, stat row, cards below `md`; owner looks
-  — passed 2026-12-18, owner delegated (QA at 1440 / 1024 / 768 / 390 / 320, light + dark; 1 bug + 2 minor fixed in 4a689eb)
+- [ ] Browser QA pass (ego-browser subagent at 1440 / 1024 / 768 / 390 / 320, light + dark) of both lists, forms, detail pages and delete, plus a servers smoke check; owner looks
 
 ### Checkpoint C
-- [x] CI green within the 5 min e2e budget; Success Criteria 8, 9, 10 met; spec status → "Part 2 implemented"
-  — CI run 50276076233 (70dc2f9): e2e steps 2m57s (quarters 1/4 + 4/4) and 3m41s (2/4 + 3/4)
-- [ ] Owner review; merge PR (rebase); release (core 0.6.0, dashboard 0.6.0 expected)
+- [ ] CI green with every e2e job within 5 min; Part 1 Success Criteria (1–7, 10) met; spec status → "Part 1 implemented"
+- [ ] Owner review; merge PR (rebase); release (core 0.7.0, dashboard 0.7.0 expected)
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Drag-resize breaks the strict CSP or keyboard access (inline style attributes, pointer-only handle) | High | Task 4 early; React `style` props only; `securitypolicyviolation` fails every e2e load; separator role with arrow keys, tested by keyboard in both browsers |
-| Widths overflow the container at 768–1024 px, or the handle steals clicks from the sort header | High | Rendered widths scaled to the container (ResizeObserver); matrix checks no overflow at every width; handle sits outside the header button; e2e clicks both |
-| URL state: back / reload lose tab, search or sort; garbage params crash the route | Med | `validateSearch` with `.catch()` defaults; vitest on the schema; e2e reload and Back for each |
-| Persisted preferences corrupt or from an older shape | Med | Zod on load, per-field fallbacks, unknown columns dropped; vitest with garbage values |
-| Default tab Active hides inactive rows that Part 1 e2e expects on `/servers` | Med | Task 5 updates those tests to open `?status=all` or the Inactive tab |
-| Stat values in e2e race with parallel tests writing servers | Med | e2e compares the row against `GET /api/servers/stats` read in the same poll, plus one mocked response for exact formatting; Keep = active ∧ keep is proven in Rust |
-| e2e over the 5 min CI budget (already 5.7 min) | High | Task 2 before any new test; options and costs below |
-| The two shards split by browser (1/2 chromium, 2/2 webkit), so webkit is the long pole (3.7 vs 1.4 min after Task 2); each new e2e test costs its webkit time against the budget | Med | Later tasks record the webkit shard's e2e step time; past ≈ 4.5 min, rebalance before reaching for the reserve options. Done before Task 6 (webkit shard 4m02s): `fullyParallel` does not change the split (shards are cut in project order), so each job runs two quarters, 1/4 + 4/4 and 2/4 + 3/4 |
-
-**e2e budget options** (none drops a check):
-
-| Option | Saves | Cost |
-|---|---|---|
-| Sharding `--shard=1/2` over two CI jobs, blob reports + `merge-reports` | CI wall time ≈ setup + suite / 2 (≈ 5.7 → ≈ 3.5–4 min) | Second runner pays setup again (install, SPA build, cargo build, browsers ≈ 2–3 min of runner time); a merge job; more workflow YAML |
-| Shared read-only seeded dataset for list tests (setup seeds once, tests filter by run tag) | ≈ 1–2 s per list test (API seeding + reload) | Tests depend on setup data; rule: list tests never write servers |
-| One page load per route for both colour schemes in the matrix (switch `emulateMedia` in place) | One navigation + auth per route × browser (≈ 14 routes × 2 browsers) | Larger tests; a failure names the route, not the mode, until the step title is read |
-| Overflow at six widths in light only, dark checked at the axe widths — colour scheme changes colours, not layout | ≈ 40 % of the widths × modes time | Would miss a dark-only layout change (none today); needs owner agreement as it narrows a check |
-| `workers: 4` on CI (ubuntu-latest has 4 vCPU; default is 2) | ≈ 30 % | WebKit timeouts under CPU contention (seen locally at high load); retries mask real flakes |
-
-Chosen (owner, 2026-12-18): sharding + shared dataset in Task 2. In reserve: one page load per route and `workers: 4`;
-the light-only overflow option is out (it narrows a check).
+| Generalising servers code changes servers behaviour (validation messages, JSON, form focus, detail layout) | High | Tasks 1, 6, 7 first, behaviour-free; servers Rust / vitest / e2e unchanged as the guard; a needed test change stops for a decision |
+| CI e2e passes 5 min per job with six more routes | High | Task 5 before any route; slowest job recorded per task; 4 jobs × eighths as the next step |
+| Unicode domain rules differ between core and form | Med | One case table (Unicode, `xn--`, trailing dot, 63/64 labels, 253/254 names, IPv4) in both test suites |
+| Duplicate domain race returns a 500 | Med | Unique-violation mapping tested with a pre-inserted row bypassing the pre-check |
+| Optional provider in `CatalogPicker` breaks the required pickers | Med | "No provider" only behind an explicit prop; servers and domain pickers covered by their existing e2e |
+| Long domain names (253 chars, labels of 63) overflow at 320 px | Med | Seeded long values on new / detail / edit in the matrix; wrap with `overflow-wrap: anywhere` |
+| Dialect differences in `0006_services` (BOOLEAN, UNIQUE) | Low | Two hand-written migrations; PG paths compile; PG run deferred to cluster deployment (known gap) |
+| N+1 queries on the lists | Low | `attach` batch loading; query-count test per type |
 
 ## Open Questions
 
