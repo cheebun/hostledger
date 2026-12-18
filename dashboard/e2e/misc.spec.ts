@@ -262,8 +262,10 @@ test.describe('the service form', () => {
 
     await main(page).getByRole('button', { name: SV.save }).click()
     await expect(page).toHaveURL(new RegExp(`/services/${misc.id}$`))
-    expect(await readMisc(page, misc.id)).toMatchObject({ provider: null })
+    // The detail page has rendered (its route chunk loaded) before the next navigation, or WebKit aborts the import.
+    await expect(main(page).getByRole('heading', { level: 1, name: misc.name })).toBeVisible()
     await page.waitForLoadState('networkidle')
+    expect(await readMisc(page, misc.id)).toMatchObject({ provider: null })
 
     await openNew(page)
     await main(page).getByRole('button', { name: SV.save }).click()
