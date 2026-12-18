@@ -112,8 +112,11 @@ objects, computed money from the shared helper, one rates load per request). Wir
 all three. typecheck / vitest stay on job 1. Comment updated. Commit `ci(ci): …` on its own.
 
 **Acceptance criteria:**
-- [ ] CI green; per-job e2e step time recorded before (2m57s / 3m41s at 89575d2) and after
-- [ ] The merged HTML report contains every test once (count equals a local full run)
+- [x] CI green; per-job e2e step time recorded before (2m57s / 3m41s at 89575d2) and after (2m01s / 2m37s / 1m48s at
+  57e77f4, CI run 50314688586)
+- [x] The merged HTML report contains every test once (count equals a local full run): the merge only runs on a
+  failure, so checked per shard instead: CI ran 61 / 61 / 64 / 58 / 60 / 60 tests in sixths 1–6, equal to local
+  `playwright test --list --shard=k/6`; the sum 364 = 349 listed locally + the 3 setup tests repeated in 5 more sixths
 
 **Verification:** CI run on the PR
 **Dependencies:** Checkpoint A
