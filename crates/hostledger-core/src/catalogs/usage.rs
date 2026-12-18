@@ -33,4 +33,24 @@ pub static REFS: &[Usage] = &[
         table: "server_labels",
         column: "label_id",
     },
+    Usage {
+        kind: Kind::Providers,
+        table: "domains",
+        column: "registrar_id",
+    },
+    Usage {
+        kind: Kind::Providers,
+        table: "misc_services",
+        column: "provider_id",
+    },
+    Usage {
+        kind: Kind::Labels,
+        table: "domain_labels",
+        column: "label_id",
+    },
+    Usage {
+        kind: Kind::Labels,
+        table: "misc_labels",
+        column: "label_id",
+    },
 ];
