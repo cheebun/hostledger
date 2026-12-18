@@ -27,29 +27,34 @@ export function parsePrefs(value: unknown): Prefs {
   return PrefsSchema.parse(value)
 }
 
-// localStorage can be missing (prerender), disabled (throws on access), full, or hold garbage: none of it may throw.
-const storage: PersistStorage<Prefs> = {
-  getItem: (name) => {
-    try {
-      return JSON.parse(window.localStorage.getItem(name) ?? 'null')
-    } catch {
-      return null
-    }
-  },
-  setItem: (name, value) => {
-    try {
-      window.localStorage.setItem(name, JSON.stringify(value))
-    } catch {
-      // Not persisted; the choice still applies for this page view.
-    }
-  },
-  removeItem: (name) => {
-    try {
-      window.localStorage.removeItem(name)
-    } catch {
-      // Nothing to remove.
-    }
-  },
+/**
+ * localStorage for zustand `persist`. It can be missing (prerender), disabled (throws on access), full, or hold
+ * garbage: none of it may throw. What it returns is unchecked; each store validates it in `merge`.
+ */
+export function guardedStorage<T>(): PersistStorage<T> {
+  return {
+    getItem(name) {
+      try {
+        return JSON.parse(window.localStorage.getItem(name) ?? 'null')
+      } catch {
+        return null
+      }
+    },
+    setItem(name, value) {
+      try {
+        window.localStorage.setItem(name, JSON.stringify(value))
+      } catch {
+        // Not persisted; the choice still applies for this page view.
+      }
+    },
+    removeItem(name) {
+      try {
+        window.localStorage.removeItem(name)
+      } catch {
+        // Nothing to remove.
+      }
+    },
+  }
 }
 
 type PreferencesState = Prefs & {
@@ -66,7 +71,7 @@ export const usePreferences = create<PreferencesState>()(
     }),
     {
       name: STORAGE_KEY,
-      storage,
+      storage: guardedStorage<Prefs>(),
       version: 0,
       partialize: ({ mode, accent }) => ({ mode, accent }),
       // Any stored version is accepted as-is; merge validates it (without this zustand logs a console error).
