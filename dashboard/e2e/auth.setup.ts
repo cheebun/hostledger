@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { expect, request as playwrightRequest, test as setup } from '@playwright/test'
-import { ADMIN_EMAIL, ADMIN_PASSWORD, AUTH_STATE, SEEDED_SERVER } from './admin'
+import { ADMIN_EMAIL, ADMIN_PASSWORD, AUTH_STATE, SEEDED_LIST, SEEDED_LIST_SERVERS, SEEDED_SERVER } from './admin'
 
 // Login attempt 1 of the run's budget (see auth.spec.ts).
 setup('sign in once and save the session', async ({ request, baseURL }) => {
@@ -16,15 +16,21 @@ setup('sign in once and save the session', async ({ request, baseURL }) => {
 /** 253 characters, the longest DNS name: four labels of 63, 63, 63 and 61. */
 const LONGEST_HOSTNAME = ['a', 'b', 'c'].map((c) => c.repeat(63)).join('.') + `.${'d'.repeat(61)}`
 
-setup('seed a server with long values for the matrix', async ({ baseURL }) => {
+/** An API client on the saved session, with the write headers and a `post` that expects `201`. */
+async function signedInApi(baseURL: string) {
   const api = await playwrightRequest.newContext({ baseURL, storageState: AUTH_STATE })
   const session = await (await api.get('/api/auth/session')).json()
-  const headers = { 'X-CSRF-Token': session.csrf_token, Origin: baseURL! }
+  const headers = { 'X-CSRF-Token': session.csrf_token, Origin: baseURL }
   const post = async (path: string, data: object) => {
     const res = await api.post(path, { data, headers })
     expect(res.status(), await res.text()).toBe(201)
     return (await res.json()) as { id: number }
   }
+  return { api, headers, post }
+}
+
+setup('seed a server with long values for the matrix', async ({ baseURL }) => {
+  const { api, headers, post } = await signedInApi(baseURL!)
   // 64 characters each, the catalog maximum, unbroken.
   const entry = (kind: string, c: string) => post(`/api/catalogs/${kind}`, { name: c.repeat(64) })
   const [provider, location, os, label] = await Promise.all([
@@ -72,5 +78,46 @@ setup('seed a server with long values for the matrix', async ({ baseURL }) => {
   })
   expect(res.status(), await res.text()).toBe(200)
   writeFileSync(SEEDED_SERVER, JSON.stringify({ id: server.id, hostname: LONGEST_HOSTNAME }))
+  await api.dispose()
+})
+
+setup('seed the read-only list dataset', async ({ baseURL }) => {
+  const { api, post } = await signedInApi(baseURL!)
+  const tag = `run${Date.now().toString(36)}`
+  const catalog = (kind: string, name: string) => post(`/api/catalogs/${kind}`, { name: `${name} ${tag}` })
+  const [location, os, ...providers] = await Promise.all([
+    catalog('locations', 'List location'),
+    catalog('os', 'List OS'),
+    ...['A', 'B', 'C'].map((p) => catalog('providers', `List ${p}`)),
+  ])
+  const providerId = { A: providers[0].id, B: providers[1].id, C: providers[2].id }
+  const ids: number[] = []
+  // One at a time, so ids follow the table order.
+  for (const { name, suffix, provider, ...rest } of SEEDED_LIST_SERVERS) {
+    const body = { ...rest, hostname: `${name}-${tag}${suffix}`, provider_id: providerId[provider] }
+    ids.push((await post('/api/servers', { ...body, location_id: location.id, os_id: os.id })).id)
+  }
+
+  // Asserted once here, so list tests can rely on it.
+  const res = await api.get('/api/servers?status=all&limit=1000')
+  expect(res.status()).toBe(200)
+  const seen = ((await res.json()).items as Record<string, unknown>[])
+    .filter((s) => String(s.hostname).includes(tag))
+    .map(({ id, hostname, active, keep, promo, flash, currency, term, monthly_cents }) =>
+      ({ id, hostname, active, keep, promo, flash, currency, term, converted: monthly_cents != null }))
+  expect(seen.sort((a, b) => Number(a.id) - Number(b.id))).toEqual(
+    SEEDED_LIST_SERVERS.map((s, i) => ({
+      id: ids[i],
+      hostname: `${s.name}-${tag}${s.suffix}`,
+      active: s.active,
+      keep: s.keep,
+      promo: s.promo,
+      flash: s.flash,
+      currency: s.currency,
+      term: s.term,
+      converted: s.currency === 'USD' && s.term !== 'one_time',
+    })),
+  )
+  writeFileSync(SEEDED_LIST, JSON.stringify({ tag, ids }))
   await api.dispose()
 })
