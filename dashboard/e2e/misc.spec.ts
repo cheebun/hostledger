@@ -208,6 +208,56 @@ test.describe('the service form', () => {
     expect(await readMisc(page, misc.id)).toMatchObject({ name: misc.name, provider: null })
   })
 
+  /** The provider names in the catalog. */
+  async function providerNames(page: Page): Promise<string[]> {
+    const res = await page.request.get('/api/catalogs/providers')
+    return ((await res.json()) as { name: string }[]).map((e) => e.name)
+  }
+
+  /** Types `query` into the provider picker, in the popup or (below md) the sheet, checks the options, presses Enter
+   * and expects `chosen` to be the choice. */
+  async function typeAndEnter(page: Page, query: string, expected: string[], chosen: string) {
+    const desktop = (page.viewportSize()?.width ?? 0) >= 768
+    const trigger = main(page).getByRole(desktop ? 'combobox' : 'button', { name: new RegExp(`^${M.provider}\\b`) })
+    await trigger.click()
+    const box = desktop ? search(page, M.provider) : page.getByRole('dialog', { name: M.provider }).getByRole('combobox')
+    await expect(box).toBeFocused()
+    await page.keyboard.type(query)
+    await expect(options(page)).toHaveText(expected)
+    await page.keyboard.press('Enter')
+    await expect(trigger).toContainText(chosen)
+    await expect(box).toBeHidden()
+  }
+
+  test('Enter after typing a new name creates and selects it, in the popup and in the phone sheet', async ({ page }) => {
+    const id = uid()
+    const [inPopup, inSheet] = [`QA Reg ${id}`, `QA Sheet ${id}`]
+    await openNew(page)
+    await typeAndEnter(page, inPopup, [P.create(inPopup)], inPopup)
+    await expect.poll(() => providerNames(page)).toContain(inPopup)
+
+    await page.setViewportSize({ width: 390, height: 800 })
+    await typeAndEnter(page, inSheet, [P.create(inSheet)], inSheet)
+    await expect.poll(() => providerNames(page)).toContain(inSheet)
+  })
+
+  test('Enter after typing part of a name selects the existing entry, in the popup and in the phone sheet', async ({
+    page,
+  }) => {
+    const id = uid()
+    await page.goto('/services')
+    await page.waitForLoadState('networkidle')
+    const [a, b] = [await seed(page, 'providers', `Hetzner-${id}`), await seed(page, 'providers', `Vultr-${id}`)]
+    await openNew(page)
+    await typeAndEnter(page, `etzner-${id}`, [a.name, P.create(`etzner-${id}`)], a.name)
+
+    await page.setViewportSize({ width: 390, height: 800 })
+    await typeAndEnter(page, `ultr-${id}`, [b.name, P.create(`ultr-${id}`)], b.name)
+    const names = await providerNames(page)
+    expect(names).not.toContain(`etzner-${id}`)
+    expect(names).not.toContain(`ultr-${id}`)
+  })
+
   test.describe('a name over 255 characters', () => {
     test.use({ allowedConsoleErrors: [{ text: failedResource('422'), path: '/api/misc' }] })
 

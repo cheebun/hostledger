@@ -132,6 +132,8 @@ export function CatalogPicker(props: CatalogPickerProps) {
       open={open}
       onOpenChange={setOpen}
       inline={inline}
+      // Typing highlights the first option, so Enter picks it (an entry, or Create when it is the only one).
+      autoHighlight
     >
       {children}
     </Combobox>
