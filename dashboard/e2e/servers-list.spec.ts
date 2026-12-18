@@ -5,7 +5,7 @@ import { COLUMNS, isSortable, MAX_WIDTH, MIN_WIDTH } from '../src/servers/list'
 import { LIST_PREFS_KEY } from '../src/servers/listPrefs'
 import { strings } from '../src/strings'
 import { SEEDED_LIST, SEEDED_LIST_SERVERS, SEEDED_SERVER } from './admin'
-import { expect, expectNoHorizontalOverflow, expectNoSeriousAxeViolations, settled, test } from './fixtures'
+import { expect, expectNoHorizontalOverflow, expectNoSeriousAxeViolations, failedResource, settled, test } from './fixtures'
 
 // Tests only read the shared list; column widths live in each test's own localStorage.
 test.describe.configure({ mode: 'parallel' })
@@ -200,6 +200,40 @@ test(`768px, every column on, one at ${MIN_WIDTH} px: no column renders narrower
   await expectNoSeriousAxeViolations(page)
 })
 
+test(`768px, every column on, Flags at ${MIN_WIDTH} px: badges end in an ellipsis or wrap out of sight, never past their cell`, async ({
+  page,
+}) => {
+  await allColumns(page, { flags: MIN_WIDTH })
+  await page.setViewportSize({ width: 768, height: 900 })
+  await page.goto('/servers?status=all')
+  await page.waitForLoadState('networkidle')
+  const lists = main(page).getByRole('table').getByRole('list', { name: S.flags })
+  await expect(lists.first()).toBeVisible()
+  const badges = await lists.evaluateAll((uls) =>
+    uls.flatMap((ul) => {
+      const cell = ul.closest('td')!.getBoundingClientRect()
+      const clip = ul.getBoundingClientRect()
+      return [...ul.querySelectorAll('li')].map((li) => {
+        const box = li.getBoundingClientRect()
+        return {
+          text: li.textContent,
+          // A badge wrapped below the list's one-line box is out of sight, not clipped.
+          shown: box.top < clip.bottom,
+          cut: li.scrollWidth > li.clientWidth,
+          ellipsis: getComputedStyle(li).textOverflow === 'ellipsis',
+          pastCell: Math.round(Math.max(box.right - cell.right, cell.left - box.left, box.bottom - cell.bottom, cell.top - box.top)),
+        }
+      })
+    }),
+  )
+  const shown = badges.filter((b) => b.shown)
+  expect(shown.filter((b) => b.pastCell > 0), 'shown badges past their cell (px)').toEqual([])
+  expect(shown.filter((b) => b.cut && !b.ellipsis), 'cut without an ellipsis').toEqual([])
+  expect(shown.some((b) => b.cut), 'at 48 px some badge is cut').toBe(true)
+  // The full flags stay in the DOM text, so screen readers get them all.
+  for (const text of [S.inactive, S.promo, S.flash, S.keep]) expect(badges.map((b) => b.text)).toContain(text)
+})
+
 test('at 1440 px the default columns fit: the frame does not scroll and is not a Tab stop', async ({ page }) => {
   await openList(page)
   const frame = tableFrame(page)
@@ -379,6 +413,12 @@ test('garbage parameters show the defaults', async ({ page }) => {
   await expect(tab(page, 'active', 4)).toHaveAttribute('aria-selected', 'true')
   await expect(main(page).locator('th[aria-sort]')).toHaveCount(0)
   await expect(tableHosts(page, tag)).toHaveText([host.alpha, host.bravo, host.charlie, host.delta])
+})
+
+test('a direction without a valid sort column is dropped from the URL', async ({ page }) => {
+  await open(page, '?status=ALL&sort=labels&dir=desc')
+  await expect.poll(() => new URL(page.url()).search).toBe('')
+  await expect(main(page).locator('th[aria-sort]')).toHaveCount(0)
 })
 
 // --- Column chooser and short hostnames (Task 6) ---------------------------------------------------------------------
@@ -732,4 +772,18 @@ test('the stat row sits above the toolbar with 2 per row on phones, 3 from md an
     expect(rowBottom, `${width}px: above the tabs`).toBeLessThanOrEqual(tabs.y)
     await expectNoHorizontalOverflow(page)
   }
+})
+
+test.describe('a failed stats request', () => {
+  test.use({ allowedConsoleErrors: [{ text: failedResource('500'), path: '/api/servers/stats' }] })
+
+  test('when GET /api/servers/stats fails, an inline alert takes the stat row\'s place', async ({ page }) => {
+    await page.route('/api/servers/stats', (route) => route.fulfill({ status: 500, json: { error: 'internal server error' } }))
+    await openList(page)
+    const region = main(page).getByRole('region', { name: T.label })
+    // Retries on 5xx take ~3 s before the query gives up.
+    await expect(region.getByRole('alert')).toHaveText(T.loadFailed, { timeout: 15_000 })
+    await expect(stats(page)).toHaveCount(0)
+    await expectNoSeriousAxeViolations(page)
+  })
 })

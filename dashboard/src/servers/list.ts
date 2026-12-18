@@ -132,13 +132,15 @@ export function tabCounts(servers: readonly Server[], q: string): Record<Status,
 }
 
 /**
- * `?status=&q=&sort=&dir=` of `/servers`; each field falls back to its default on anything invalid. `.default()` makes
- * each one optional for links and navigation.
+ * `?status=&q=&sort=&dir=` of `/servers`; each field falls back to its default on anything invalid, and `dir` without a
+ * valid `sort` does too, so it leaves the URL. `.default()` makes each one optional for links and navigation.
  */
-export const ListSearch = z.object({
-  status: z.enum(STATUSES).default('active').catch('active'),
-  q: z.union([z.string(), z.number(), z.boolean()]).transform(String).default('').catch(''),
-  sort: z.enum(Object.keys(SORT_KEYS) as [SortableColumnId, ...SortableColumnId[]]).optional().catch(undefined),
-  dir: z.enum(['asc', 'desc']).default('asc').catch('asc'),
-})
+export const ListSearch = z
+  .object({
+    status: z.enum(STATUSES).default('active').catch('active'),
+    q: z.union([z.string(), z.number(), z.boolean()]).transform(String).default('').catch(''),
+    sort: z.enum(Object.keys(SORT_KEYS) as [SortableColumnId, ...SortableColumnId[]]).optional().catch(undefined),
+    dir: z.enum(['asc', 'desc']).default('asc').catch('asc'),
+  })
+  .transform((search) => (search.sort ? search : { ...search, dir: 'asc' as const }))
 export type ListSearch = z.infer<typeof ListSearch>

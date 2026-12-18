@@ -127,6 +127,7 @@ export const strings = {
     stats: {
       /** Name of the row's region. */
       label: 'Server totals',
+      loadFailed: 'Could not load the server totals.',
       total: 'Total',
       active: 'Active',
       keep: 'Keep',

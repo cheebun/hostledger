@@ -253,6 +253,12 @@ describe('ListSearch', () => {
     expect(ListSearch.parse({ sort: 'flags', dir: 1 })).toEqual(defaults)
   })
 
+  it('drops the direction when there is no valid sort column', () => {
+    expect(ListSearch.parse({ dir: 'desc' })).toEqual(defaults)
+    expect(ListSearch.parse({ status: 'all', sort: 'labels', dir: 'desc' })).toEqual({ ...defaults, status: 'all' })
+    expect(ListSearch.parse({ sort: 'price', dir: 'desc' })).toEqual({ ...defaults, sort: 'price', dir: 'desc' })
+  })
+
   it('reads a numeric or boolean query (the router parses `?q=203` and `?q=true` as such) as text', () => {
     expect(ListSearch.parse({ q: 203 }).q).toBe('203')
     expect(ListSearch.parse({ q: true }).q).toBe('true')
