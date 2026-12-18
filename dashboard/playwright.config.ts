@@ -10,7 +10,8 @@ export default defineConfig({
   testDir: './e2e',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  // CI runs shards; the workflow merges their blob reports into one HTML report.
+  reporter: process.env.CI ? [['list'], ['blob']] : 'list',
   use: { baseURL, trace: 'retain-on-failure' },
   projects: [
     // Signs in once; both browsers start every test with that session.
