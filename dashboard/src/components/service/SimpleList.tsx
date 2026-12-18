@@ -27,6 +27,9 @@ export function InactiveBadge() {
   return <span className="w-fit rounded-sm border px-1.5 py-0.5 font-medium text-foreground text-xs">{S.inactive}</span>
 }
 
+// The table's column widths: name, provider, price, due date, flags.
+const COLUMNS = ['max-w-0', 'w-1/5 max-w-0', 'w-px', 'w-px', 'w-px']
+
 type Props<T extends ListItem> = {
   list: UseQueryResult<{ items: T[] }>
   /** The detail route every row links to. */
@@ -67,11 +70,13 @@ export function SimpleList<T extends ListItem>({ list, to, provider, due, loadFa
 
   return (
     <>
-      <table className="hidden w-full table-fixed text-sm md:table">
+      {/* Auto layout: price, due date and flags take their text's width (`w-px` + no wrap), the provider a fifth,
+          and the name the rest; `max-w-0` lets those two cut their text instead of widening the table. */}
+      <table className="hidden w-full text-sm md:table">
         <thead>
           <tr className="border-b text-muted-foreground">
             {[S.name, provider.label, strings.price.amount, due.label, S.flags].map((label, i) => (
-              <th key={label} scope="col" className={`h-11 truncate px-2 text-start align-middle font-medium ${i === 0 ? 'w-1/3' : ''}`}>
+              <th key={label} scope="col" className={`h-11 truncate px-2 text-start align-middle font-medium ${COLUMNS[i]}`}>
                 {label}
               </th>
             ))}
@@ -80,12 +85,16 @@ export function SimpleList<T extends ListItem>({ list, to, provider, due, loadFa
         <tbody>
           {items.map((item) => (
             <tr key={item.id} className={item.active ? 'border-b' : 'border-b text-muted-foreground'}>
-              <td className="truncate p-2 align-middle">
-                <Link {...detail(item)} className="block truncate font-medium leading-11 underline-offset-4 hover:underline">
+              <td className="max-w-0 truncate p-2 align-middle">
+                <Link
+                  {...detail(item)}
+                  title={item.name}
+                  className="block truncate font-medium leading-11 underline-offset-4 hover:underline"
+                >
                   {item.name}
                 </Link>
               </td>
-              <td className="truncate p-2 align-middle">{provider.of(item)}</td>
+              <td className="max-w-0 truncate p-2 align-middle">{provider.of(item)}</td>
               <td className="truncate p-2 align-middle">{priceText(item.price_cents, item.currency, item.term)}</td>
               <td className="truncate p-2 align-middle">{item.next_due_date ?? S.notSet}</td>
               <td className="truncate p-2 align-middle">{!item.active && <InactiveBadge />}</td>

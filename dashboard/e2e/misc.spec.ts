@@ -474,6 +474,28 @@ test.describe('the service detail page and list', () => {
     await page.waitForLoadState('networkidle')
   })
 
+  test('at 768 px price and next due show in full; a cut name has its full text as a title', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 900 })
+    await openList(page)
+    const misc = await seedMisc(page, {
+      name: `${'n'.repeat(120)}-${uid()}`,
+      price_cents: 123456,
+      term: 'semiannual',
+      next_due_date: '2027-08-09',
+    })
+    await page.reload()
+    await page.waitForLoadState('networkidle')
+    const link = page.getByRole('link', { name: misc.name, exact: true })
+    const cells = main(page).getByRole('row').filter({ has: link }).getByRole('cell')
+    await expect(cells.nth(2)).toHaveText(SV.priceTerm('€1,234.56', PR.terms.semiannual))
+    await expect(cells.nth(3)).toHaveText('2027-08-09')
+    for (const i of [2, 3]) {
+      expect(await cells.nth(i).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+    await expect(link).toHaveAttribute('title', misc.name)
+    await expectNoHorizontalOverflow(page)
+  })
+
   test('below md the list shows cards that link to the detail page', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 })
     await openList(page)
