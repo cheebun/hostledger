@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.7.0](https://github.com/cheebun/hostledger/compare/dashboard-v0.6.0...dashboard-v0.7.0) (2026-12-18)
+
+
+### Features
+
+* **dashboard:** domain detail page, shared simple list and price text; domain routes in the matrix ([b0df648](https://github.com/cheebun/hostledger/commit/b0df64856f35d8597e610e25255ffcca6716f4db))
+* **dashboard:** domain form with create and edit routes ([30cbca6](https://github.com/cheebun/hostledger/commit/30cbca635fddb559e730a8c830b37931324e271c))
+* **dashboard:** domains schema, API client and form logic; shared service words ([8807942](https://github.com/cheebun/hostledger/commit/8807942b53d75fd7295b640fe15cad28ead39713))
+* **dashboard:** misc detail page with delete and the services list; seeded misc service in the matrix ([2a3ae0e](https://github.com/cheebun/hostledger/commit/2a3ae0e1abb8e829a2ef612466dc2ca4e1d895f2))
+* **dashboard:** misc service form with create and edit routes; opt-in "No provider" picker option ([71bac61](https://github.com/cheebun/hostledger/commit/71bac61fce670b0760283586700b915fd6d0994d))
+
+
+### Bug Fixes
+
+* **dashboard:** picker Enter after typing picks the first option, creating a new name in place ([f83de28](https://github.com/cheebun/hostledger/commit/f83de2810e9e8d4ebd572975203fd59735ec5f26))
+* **dashboard:** service lists show price and due date in full from md; cut names carry a title ([6808516](https://github.com/cheebun/hostledger/commit/68085169dc842ab401bf84ec6fc07794941bbef1))
+
 ## [0.6.0](https://github.com/cheebun/hostledger/compare/dashboard-v0.5.0...dashboard-v0.6.0) (2026-12-18)
 
 
