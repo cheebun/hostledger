@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/cheebun/hostledger/compare/core-v0.5.0...core-v0.6.0) (2026-12-18)
+
+
+### Features
+
+* **servers:** GET /api/servers/stats ([8311d29](https://github.com/cheebun/hostledger/commit/8311d29479f6b50278d642ead0481d6831b4022d))
+
 ## [0.5.0](https://github.com/cheebun/hostledger/compare/core-v0.4.0...core-v0.5.0) (2026-12-18)
 
 
