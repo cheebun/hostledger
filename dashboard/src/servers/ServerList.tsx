@@ -14,8 +14,9 @@ const S = strings.servers
 /** "$12.50 · Monthly": the native price with its term. */
 export const priceText = (s: Server) => S.priceTerm(formatMoney(s.price_cents, s.currency), strings.price.terms[s.term])
 
-/** Inactive, Promo, Flash and Keep as badges, in that order; nothing when none is set. `inline` keeps them on one
- * line, cut off with an ellipsis (table cells). */
+/** Inactive, Promo, Flash and Keep as badges, in that order; nothing when none is set. `inline` keeps them to one
+ * line (table cells): badges that don't fit wrap onto lines the list's one-badge height hides, and a lone badge wider
+ * than the cell ends in an ellipsis; all of them stay in the DOM text. */
 export function ServerFlags({ server, inline = false }: { server: Server; inline?: boolean }) {
   const flags = [
     [!server.active, S.inactive],
@@ -26,12 +27,10 @@ export function ServerFlags({ server, inline = false }: { server: Server; inline
   const set = flags.filter(([on]) => on).map(([, label]) => label)
   if (set.length === 0) return null
   return (
-    <ul aria-label={S.flags} className={inline ? 'truncate' : 'flex flex-wrap gap-1.5'}>
+    // h-5.5 is one badge: text-xs line (16 px) + py-0.5 + border.
+    <ul aria-label={S.flags} className={cn('flex flex-wrap gap-x-1.5', inline ? 'h-5.5 overflow-hidden' : 'gap-y-1.5')}>
       {set.map((label) => (
-        <li
-          key={label}
-          className={cn('rounded-sm border px-1.5 py-0.5 font-medium text-foreground text-xs', inline && 'me-1.5 inline-block')}
-        >
+        <li key={label} className={cn('rounded-sm border px-1.5 py-0.5 font-medium text-foreground text-xs', inline && 'min-w-0 truncate')}>
           {label}
         </li>
       ))}

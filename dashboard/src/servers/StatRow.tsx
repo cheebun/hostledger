@@ -1,14 +1,27 @@
 import { useQuery } from '@tanstack/react-query'
+import { CircleAlertIcon } from 'lucide-react'
+import { Alert, AlertTitle } from '@/components/ui/alert'
 import { formatMoney } from '@/lib/money'
 import { strings } from '@/strings'
 import { serverStatsQuery } from './api'
 
 const T = strings.servers.stats
 
-/** Total · Active · Keep · Monthly · Yearly from `GET /api/servers/stats`; nothing until they load. */
+/** Total · Active · Keep · Monthly · Yearly from `GET /api/servers/stats`; nothing while they load, an alert in their
+ * place when they fail. */
 export function StatRow() {
-  const { data } = useQuery(serverStatsQuery)
-  if (!data) return null
+  const { data, isError } = useQuery(serverStatsQuery)
+  if (!data) {
+    if (!isError) return null
+    return (
+      <section aria-label={T.label}>
+        <Alert variant="error">
+          <CircleAlertIcon aria-hidden />
+          <AlertTitle>{T.loadFailed}</AlertTitle>
+        </Alert>
+      </section>
+    )
+  }
   const note = data.not_converted > 0 ? T.notConverted(data.not_converted) : undefined
   const stats: [label: string, value: string, note?: string][] = [
     [T.total, String(data.total)],
