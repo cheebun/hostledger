@@ -13,11 +13,11 @@ use serde_json::{Value, json};
 
 use super::model::{Mode, ServerRequest};
 use super::repo::{self, Server};
-use crate::common::{DISPLAY_CURRENCY, id, list_params, price_json};
+use crate::common::{id, list_params, price_json, stats_json};
 use crate::http::error::parse_body;
 use crate::http::{AppError, AppState};
 use crate::pricing::dates::format_date;
-use crate::pricing::{Rates, annualize_in, initial_change, rates};
+use crate::pricing::{Rates, initial_change, rates};
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -45,32 +45,13 @@ async fn list(
     Ok(Json(json!({ "items": items, "total": page.total })).into_response())
 }
 
-/// Counts, and the active recurring servers' monthly / yearly sums in [`DISPLAY_CURRENCY`];
-/// those a missing rate leaves out are counted in `not_converted`.
+/// Counts (with keep), and the active recurring servers' sums ([`stats_json`]).
 async fn stats(State(app): State<AppState>) -> Result<Response, AppError> {
     let stats = repo::stats(&app.db).await?;
     let rates = rates::load(&app.db).await?;
-    let (mut monthly, mut yearly, mut not_converted) = (0i128, 0i128, 0i64);
-    for price in &stats.recurring {
-        match annualize_in(price, DISPLAY_CURRENCY, &rates) {
-            Some((m, y)) => {
-                monthly += i128::from(m);
-                yearly += i128::from(y);
-            }
-            None => not_converted += 1,
-        }
-    }
-    let cents = |v: i128| i64::try_from(v).map_err(|e| AppError::Internal(e.into()));
-    Ok(Json(json!({
-        "total": stats.total,
-        "active": stats.active,
-        "keep": stats.keep,
-        "monthly_cents": cents(monthly)?,
-        "yearly_cents": cents(yearly)?,
-        "currency": DISPLAY_CURRENCY,
-        "not_converted": not_converted,
-    }))
-    .into_response())
+    let mut body = stats_json(stats.total, stats.active, &stats.recurring, &rates)?;
+    body.insert("keep".into(), stats.keep.into());
+    Ok(Json(body).into_response())
 }
 
 async fn read(

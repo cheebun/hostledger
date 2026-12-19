@@ -10,7 +10,7 @@ use sqlx::any::AnyRow;
 use sqlx::{AnyConnection, AssertSqlSafe, Row};
 use time::Date;
 
-use crate::db::DbBool;
+use crate::db::{Db, DbBool};
 use crate::http::AppError;
 use crate::pricing::dates::{format_date, parse_date};
 use crate::pricing::{
@@ -230,6 +230,50 @@ pub fn fk_violation(e: AppError, refs: &[Ref]) -> AppError {
     )
 }
 
+/// Counts and the active recurring prices of a service table, for its `/stats`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stats {
+    pub total: i64,
+    pub active: i64,
+    pub recurring: Vec<Price>,
+}
+
+/// [`Stats`] of `table` (spliced into SQL, so a compile-time constant): two statements whatever
+/// the row count.
+pub async fn stats(db: &Db, table: &'static str) -> Result<Stats, sqlx::Error> {
+    let mut conn = db.pool.acquire().await?;
+    let counts = sqlx::query(AssertSqlSafe(format!(
+        "SELECT COUNT(*) AS total, \
+         COALESCE(SUM(CASE WHEN active = $1 THEN 1 ELSE 0 END), 0) AS active FROM {table}"
+    )))
+    .bind(true)
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(Stats {
+        total: counts.try_get("total")?,
+        active: counts.try_get("active")?,
+        recurring: recurring_prices(&mut conn, table).await?,
+    })
+}
+
+/// The price of every active, not `one_time` row of `table` (a compile-time constant).
+pub async fn recurring_prices(
+    conn: &mut AnyConnection,
+    table: &'static str,
+) -> Result<Vec<Price>, sqlx::Error> {
+    sqlx::query(AssertSqlSafe(format!(
+        "SELECT price_cents, currency, term, next_due_date, due_day, auto_renew \
+         FROM {table} WHERE active = $1 AND term <> $2"
+    )))
+    .bind(true)
+    .bind(Term::OneTime.as_str())
+    .fetch_all(&mut *conn)
+    .await?
+    .iter()
+    .map(price)
+    .collect()
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
     All,
@@ -410,6 +454,36 @@ pub fn price_json(
     }
 }
 
+/// A `/stats` body without type-specific counts: `total`, `active`, and the recurring prices'
+/// monthly / yearly sums in [`DISPLAY_CURRENCY`]; those a missing rate leaves out are counted in
+/// `not_converted`. `one_time` prices are skipped. A sum past `i64` is an internal error.
+pub fn stats_json(
+    total: i64,
+    active: i64,
+    recurring: &[Price],
+    rates: &Rates,
+) -> Result<Map<String, Value>, AppError> {
+    let (mut monthly, mut yearly, mut not_converted) = (0i128, 0i128, 0i64);
+    for price in recurring.iter().filter(|p| p.term.months().is_some()) {
+        match annualize_in(price, DISPLAY_CURRENCY, rates) {
+            Some((m, y)) => {
+                monthly += i128::from(m);
+                yearly += i128::from(y);
+            }
+            None => not_converted += 1,
+        }
+    }
+    let cents = |v: i128| i64::try_from(v).map_err(|e| AppError::Internal(e.into()));
+    let mut m = Map::new();
+    m.insert("total".into(), total.into());
+    m.insert("active".into(), active.into());
+    m.insert("monthly_cents".into(), cents(monthly)?.into());
+    m.insert("yearly_cents".into(), cents(yearly)?.into());
+    m.insert("currency".into(), DISPLAY_CURRENCY.into());
+    m.insert("not_converted".into(), not_converted.into());
+    Ok(m)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -585,6 +659,57 @@ mod tests {
             }
             other => panic!("expected a validation error, got {other:?}"),
         }
+    }
+
+    fn monthly(cents: i64, currency: &str, term: Term) -> Price {
+        Price {
+            price_cents: cents,
+            currency: currency.to_owned(),
+            term,
+            next_due_date: None,
+            due_day: None,
+            auto_renew: false,
+        }
+    }
+
+    #[test]
+    fn stats_of_no_prices_are_zero() -> Result<(), AppError> {
+        let m = stats_json(0, 0, &[], &Rates::default())?;
+        assert_eq!(
+            Value::Object(m),
+            json!({"total": 0, "active": 0, "monthly_cents": 0, "yearly_cents": 0,
+                   "currency": DISPLAY_CURRENCY, "not_converted": 0})
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn stats_sum_converted_prices_and_count_missing_rates() -> Result<(), AppError> {
+        let rates = Rates::from([("EUR".to_owned(), 9_200_000_000)]);
+        let prices = [
+            // 9.20 EUR a month = 10.00 USD.
+            monthly(920, "EUR", Term::Monthly),
+            monthly(3000, "USD", Term::Quarterly),
+            monthly(1200, "USD", Term::Annual),
+            // No CHF rate.
+            monthly(1000, "CHF", Term::Monthly),
+            // Never money and never "not converted", even if a caller passes one.
+            monthly(4000, "USD", Term::OneTime),
+        ];
+        let m = stats_json(7, 5, &prices, &rates)?;
+        assert_eq!(
+            Value::Object(m),
+            json!({"total": 7, "active": 5, "monthly_cents": 2100, "yearly_cents": 25_200,
+                   "currency": DISPLAY_CURRENCY, "not_converted": 1})
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn stats_sums_past_i64_are_an_internal_error() {
+        let big = monthly(i64::MAX / 12, "USD", Term::Monthly);
+        let r = stats_json(2, 2, &[big.clone(), big], &Rates::default());
+        assert!(matches!(r, Err(AppError::Internal(_))), "{r:?}");
     }
 
     #[test]
