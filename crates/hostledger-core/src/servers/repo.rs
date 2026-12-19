@@ -11,14 +11,15 @@ use super::model::{Disk, MEDIA, NETWORK_TYPES, ServerInput, VIRT};
 use crate::attach::{self, IpTable, LabelTable, Named, params};
 pub use crate::common::Status;
 use crate::common::{
-    LABEL_REFS, Ref, check_refs, date_at, fk_violation, flag_at, known, original, price, text_at,
+    LABEL_REFS, Ref, check_refs, date_at, fk_violation, flag_at, known, original, price,
+    recurring_prices, text_at,
 };
 use crate::db::Db;
 use crate::http::AppError;
 use crate::pricing::dates::format_date;
 use crate::pricing::{
-    AnyQuery, INITIAL_PRICE_COLUMNS, InitialPrice, PRICE_COLUMNS, Price, Term, assignments,
-    bind_initial, bind_price,
+    AnyQuery, INITIAL_PRICE_COLUMNS, InitialPrice, PRICE_COLUMNS, Price, assignments, bind_initial,
+    bind_price,
 };
 
 pub const LABELS: LabelTable = LabelTable {
@@ -222,22 +223,11 @@ pub async fn stats(db: &Db) -> Result<Stats, sqlx::Error> {
     .bind(true)
     .fetch_one(&mut *conn)
     .await?;
-    let recurring = sqlx::query(
-        "SELECT price_cents, currency, term, next_due_date, due_day, auto_renew \
-         FROM servers WHERE active = $1 AND term <> $2",
-    )
-    .bind(true)
-    .bind(Term::OneTime.as_str())
-    .fetch_all(&mut *conn)
-    .await?
-    .iter()
-    .map(price)
-    .collect::<Result<_, _>>()?;
     Ok(Stats {
         total: counts.try_get("total")?,
         active: counts.try_get("active")?,
         keep: counts.try_get("keep")?,
-        recurring,
+        recurring: recurring_prices(&mut conn, "servers").await?,
     })
 }
 
