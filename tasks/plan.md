@@ -67,7 +67,7 @@ Criteria 8, 9 and 10 (Part 2 half).
 - [x] `make test && make lint` green; curl walk-through (both stats empty, seeded, missing rate, signed out) in the PR
 
 ### Phase 2: Dashboard — generalise servers
-- [ ] Task 3: generic list logic and prefs factory in `components/list/`; servers `list.ts` / `listPrefs.ts` as instances (M)
+- [x] Task 3: generic list logic and prefs factory in `components/list/`; servers `list.ts` / `listPrefs.ts` as instances (M)
 - [ ] Task 4: generic `DenseList` table + cards; `ServerList` as an instance (M)
 - [ ] Task 5: generic `ColumnChooser` and `StatRow`; servers toolbar and stat row as instances (S)
 - [ ] Task 6: generic `FilteredList` page body; `/servers` uses it; domain and misc read-only list datasets seeded (M)

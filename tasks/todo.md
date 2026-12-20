@@ -68,8 +68,8 @@ alone; Zod-checked, garbage → defaults). `servers/list.ts` and `servers/listPr
 export kept; short hostnames stays servers-only.
 
 **Acceptance criteria:**
-- [ ] `servers/list.test.ts` and `servers/listPrefs.test.ts` pass unedited
-- [ ] New `components/list/{list,listPrefs}.test.ts` cover the factories with a small test column table: comparator
+- [x] `servers/list.test.ts` and `servers/listPrefs.test.ts` pass unedited
+- [x] New `components/list/{list,listPrefs}.test.ts` cover the factories with a small test column table: comparator
       ties and nulls, search, tab counts, schema fallbacks, prefs garbage → defaults, extra field survives Reset
 
 **Verification:** typecheck, vitest, build, e2e (servers-list unchanged)
