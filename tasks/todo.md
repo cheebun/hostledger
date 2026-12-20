@@ -88,9 +88,9 @@ below `md` through a render prop. Columns, cells, prefs store, row link and mute
 `ServerList.tsx` keeps `ServerFlags`, `HostnameText` and its cells and renders through it.
 
 **Acceptance criteria:**
-- [ ] `servers-list.spec.ts` (resize, keyboard, frame scroll, every column at each width, cards) and the matrix pass
+- [x] `servers-list.spec.ts` (resize, keyboard, frame scroll, every column at each width, cards) and the matrix pass
       unedited; vitest unchanged
-- [ ] CSP unchanged: widths still go through React `style` props
+- [x] CSP unchanged: widths still go through React `style` props
 
 **Verification:** typecheck, vitest, build, e2e; slowest CI e2e step recorded
 **Dependencies:** Task 3
