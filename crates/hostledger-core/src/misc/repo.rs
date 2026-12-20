@@ -7,6 +7,7 @@ use sqlx::{AnyConnection, AssertSqlSafe, Row};
 
 use super::model::MiscInput;
 use crate::attach::{self, IpTable, LabelTable, Named, params};
+use crate::common;
 use crate::common::{
     LABEL_REFS, Ref, Status, check_refs, date_at, fk_violation, flag_at, original, price, text_at,
 };
@@ -155,6 +156,11 @@ pub async fn list(db: &Db, status: Status, limit: i64, offset: i64) -> Result<Pa
     let total = count.fetch_one(&mut *conn).await?;
     let items = load(&mut conn, page.bind(limit).bind(offset)).await?;
     Ok(Page { items, total })
+}
+
+/// `GET /api/misc/stats` before conversion ([`common::stats`]).
+pub async fn stats(db: &Db) -> Result<common::Stats, sqlx::Error> {
+    common::stats(db, "misc_services").await
 }
 
 /// `false` when there was no such service. Labels and IPs go with it (`ON DELETE CASCADE`).

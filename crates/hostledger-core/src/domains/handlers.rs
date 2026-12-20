@@ -1,4 +1,4 @@
-//! `/api/domains` and `/api/domains/{id}` (SPEC-services "HTTP API"). Auth and CSRF are enforced by
+//! `/api/domains`, `/api/domains/stats` and `/api/domains/{id}` (SPEC-services "HTTP API"). Auth and CSRF are enforced by
 //! `auth::principal::guard`.
 
 use std::collections::HashMap;
@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::model::{DomainInput, DomainRequest, suffix};
 use super::repo::{self, Domain};
-use crate::common::{id, list_params, price_json};
+use crate::common::{id, list_params, price_json, stats_json};
 use crate::http::error::parse_body;
 use crate::http::{AppError, AppState};
 use crate::pricing::dates::format_date;
@@ -22,6 +22,8 @@ use crate::pricing::{Rates, rates};
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/domains", get(list).post(create))
+        // A static segment, so it wins over `{id}`.
+        .route("/api/domains/stats", get(stats))
         .route("/api/domains/{id}", get(read).put(update).delete(remove))
 }
 
@@ -41,6 +43,19 @@ async fn list(
     let rates = rates::load(&app.db).await?;
     let items: Vec<Value> = page.items.iter().map(|d| domain_json(d, &rates)).collect();
     Ok(Json(json!({ "items": items, "total": page.total })).into_response())
+}
+
+/// Counts, and the active recurring domains' sums ([`stats_json`]).
+async fn stats(State(app): State<AppState>) -> Result<Response, AppError> {
+    let stats = repo::stats(&app.db).await?;
+    let rates = rates::load(&app.db).await?;
+    Ok(Json(stats_json(
+        stats.total,
+        stats.active,
+        &stats.recurring,
+        &rates,
+    )?)
+    .into_response())
 }
 
 async fn read(
