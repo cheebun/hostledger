@@ -73,7 +73,7 @@ Criteria 8, 9 and 10 (Part 2 half).
 - [x] Task 6: generic `FilteredList` page body; `/servers` uses it; domain and misc read-only list datasets seeded (M)
 
 ### Phase 3: Domains
-- [ ] Task 7: domains list config (columns, sort keys incl. suffix, search fields, URL schema, prefs key) + stats query (S)
+- [x] Task 7: domains list config (columns, sort keys incl. suffix, search fields, URL schema, prefs key) + stats query (S)
 - [ ] Task 8: `/domains` dense list + stat row via shared `ServiceList`; list e2e for domains (M)
 
 ### Phase 4: Misc
