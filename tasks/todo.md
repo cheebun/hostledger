@@ -144,9 +144,9 @@ under `hostledger:domains-list` (`{visible, widths}`). `components/service/stats
 Keep and its four entries. `domains/api.ts`: `domainStatsQuery` keyed under `DOMAINS_KEY`.
 
 **Acceptance criteria:**
-- [ ] vitest: every sort key incl. suffix ties and nulls last; search over each field and not over notes; tab counts;
+- [x] vitest: every sort key incl. suffix ties and nulls last; search over each field and not over notes; tab counts;
       URL fallbacks; prefs key, garbage → defaults, `name` always on; stats schema parse
-- [ ] `domains/api.test.ts`: the stats query reads `/api/domains/stats` and refuses a fractional count (as servers);
+- [x] `domains/api.test.ts`: the stats query reads `/api/domains/stats` and refuses a fractional count (as servers);
       its key sits under `DOMAINS_KEY`, so the existing write invalidation refetches it
 
 **Verification:** typecheck, vitest
