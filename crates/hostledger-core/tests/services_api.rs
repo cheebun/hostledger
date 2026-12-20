@@ -807,3 +807,128 @@ async fn auth_bearer_and_csrf() -> TestResult {
     })
     .await
 }
+
+#[tokio::test]
+async fn stats_of_an_empty_inventory_are_zero() -> TestResult {
+    with_db("stats-empty", |db| async move {
+        let c = Client::new(&db).await?;
+        for base in [DOMAINS, MISC] {
+            let res = c.get(&format!("{base}/stats")).await?;
+            assert_eq!(res.status, StatusCode::OK, "{base}: {}", res.body);
+            assert_eq!(
+                res.json()?,
+                json!({"total": 0, "active": 0, "monthly_cents": 0, "yearly_cents": 0,
+                       "currency": "USD", "not_converted": 0}),
+                "{base}"
+            );
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn stats_count_and_sum_active_recurring_services() -> TestResult {
+    with_db("stats-mixed", |db| async move {
+        let c = Client::new(&db).await?;
+        let k = cats(&c).await?;
+        for base in [DOMAINS, MISC] {
+            let body = |name: &str, extra: Value| {
+                if base == DOMAINS {
+                    domain(&k, &format!("{name}.example"), extra)
+                } else {
+                    misc(name, extra)
+                }
+            };
+            for (name, extra) in [
+                // 9.20 EUR a month = 10.00 USD.
+                (
+                    "eur",
+                    json!({"price_cents": 920, "currency": "EUR", "term": "monthly"}),
+                ),
+                (
+                    "quarterly",
+                    json!({"price_cents": 3000, "term": "quarterly"}),
+                ),
+                (
+                    "semiannual",
+                    json!({"price_cents": 600, "term": "semiannual"}),
+                ),
+                ("annual", json!({"price_cents": 1200, "term": "annual"})),
+                ("biennial", json!({"price_cents": 2400, "term": "biennial"})),
+                (
+                    "triennial",
+                    json!({"price_cents": 3600, "term": "triennial"}),
+                ),
+                // Counted as a service, never as money or as not converted.
+                ("lifetime", json!({"price_cents": 4000, "term": "one_time"})),
+                // No CHF rate.
+                (
+                    "chf",
+                    json!({"price_cents": 1000, "currency": "CHF", "term": "monthly"}),
+                ),
+                // Inactive: in the total only.
+                (
+                    "off",
+                    json!({"price_cents": 500, "term": "monthly", "active": false}),
+                ),
+                (
+                    "off-chf",
+                    json!({"price_cents": 500, "currency": "CHF", "active": false}),
+                ),
+            ] {
+                c.create(base, body(name, extra)).await?;
+            }
+            // Monthly: 1000 + 1000 + 100 × 4; yearly: 12 000 + 12 000 + 1200 × 4.
+            let stats = c.get(&format!("{base}/stats")).await?.json()?;
+            assert_eq!(
+                stats,
+                json!({"total": 10, "active": 8, "monthly_cents": 2400, "yearly_cents": 28_800,
+                       "currency": "USD", "not_converted": 1}),
+                "{base}"
+            );
+
+            // The sums are the list's per-item amounts added up.
+            let list = c.get(&format!("{base}?status=active")).await?.json()?;
+            let sum = |key: &str| -> i64 {
+                list["items"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|s| s[key].as_i64())
+                    .sum()
+            };
+            assert_eq!(
+                (sum("monthly_cents"), sum("yearly_cents")),
+                (2400, 28_800),
+                "{base}"
+            );
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn stats_is_not_an_id_and_needs_auth() -> TestResult {
+    with_db("stats-auth", |db| async move {
+        let c = Client::new(&db).await?;
+        let owner = users::owner(&db).await?.ok_or("no owner")?.id;
+        let token = tokens::create(&db, owner, "ci")
+            .await?
+            .ok_or("no token")?
+            .token;
+        for base in [DOMAINS, MISC] {
+            let path = format!("{base}/stats");
+            let res = send(&c.app, Method::GET, &path, As::Nobody, None).await?;
+            assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{path}: {}", res.body);
+            for who in [As::Session(&c.sess, false), As::Bearer(&token)] {
+                let res = send(&c.app, Method::GET, &path, who, None).await?;
+                assert_eq!(res.status, StatusCode::OK, "{path}: {}", res.body);
+                assert_eq!(res.json()?["total"], 0, "{path}: {}", res.body);
+            }
+        }
+        Ok(())
+    })
+    .await
+}
