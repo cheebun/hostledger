@@ -126,8 +126,8 @@ datasets (one tag; covering the cases listed in the plan's "e2e data"), asserted
 them as tables like `SEEDED_LIST_SERVERS`.
 
 **Acceptance criteria:**
-- [ ] servers tabs / search / sort / reload / Back / garbage-parameter / Tab-order e2e pass unedited
-- [ ] Setup asserts both datasets as stored (active, currency, term, converted, provider / registrar, labels)
+- [x] servers tabs / search / sort / reload / Back / garbage-parameter / Tab-order e2e pass unedited
+- [x] Setup asserts both datasets as stored (active, currency, term, converted, provider / registrar, labels)
 
 **Verification:** typecheck, vitest, build, e2e; slowest CI e2e step recorded
 **Dependencies:** Task 5
