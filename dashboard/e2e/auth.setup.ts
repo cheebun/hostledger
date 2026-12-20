@@ -6,9 +6,12 @@ import {
   AUTH_STATE,
   SEEDED_DOMAIN,
   SEEDED_LIST,
+  SEEDED_LIST_DOMAINS,
+  SEEDED_LIST_MISC,
   SEEDED_LIST_SERVERS,
   SEEDED_MISC,
   SEEDED_SERVER,
+  SEEDED_SERVICE_LIST,
 } from './admin'
 
 // Login attempt 1 of the run's budget (see auth.spec.ts).
@@ -193,5 +196,104 @@ setup('seed the read-only list dataset', async ({ baseURL }) => {
     })),
   )
   writeFileSync(SEEDED_LIST, JSON.stringify({ tag, ids }))
+  await api.dispose()
+})
+
+type SeededDomain = (typeof SEEDED_LIST_DOMAINS)[number]
+type SeededMisc = (typeof SEEDED_LIST_MISC)[number]
+
+setup('seed the read-only domain and misc list datasets', async ({ baseURL }) => {
+  const { api, post } = await signedInApi(baseURL!)
+  // Another prefix than the servers' tag, so the two never collide.
+  const tag = `svc${Date.now().toString(36)}`
+  const longLabel = `label-${tag}-`.padEnd(63, 'l')
+  const [label, ...providers] = await Promise.all([
+    post('/api/catalogs/labels', { name: longLabel }),
+    ...['A', 'B', 'C'].map((p) => post('/api/catalogs/providers', { name: `List ${p} ${tag}` })),
+  ])
+  const providerId = { A: providers[0].id, B: providers[1].id, C: providers[2].id }
+  function labelsOf(name: string) {
+    return name === 'foxtrot' ? [label.id] : []
+  }
+  function domainName(d: SeededDomain) {
+    return `${d.name}-${tag}.${d.suffix}`
+  }
+  function nameservers(d: SeededDomain) {
+    return d.nameservers.map((ns) => `${ns}-${tag}.example`)
+  }
+  function miscName(m: SeededMisc) {
+    return `${m.name}-${tag}${m.suffix}`
+  }
+
+  // One at a time, so ids follow the table order.
+  const domains: number[] = []
+  for (const d of SEEDED_LIST_DOMAINS) {
+    const [ns1 = null, ns2 = null] = nameservers(d)
+    const { active, auto_renew, price_cents, currency, term } = d
+    const body = { active, auto_renew, price_cents, currency, term, name: domainName(d), ns1, ns2, ns3: null }
+    const registrar_id = providerId[d.registrar]
+    domains.push((await post('/api/domains', { ...body, registrar_id, labels: labelsOf(d.name) })).id)
+  }
+  const misc: number[] = []
+  for (const m of SEEDED_LIST_MISC) {
+    const { name, suffix, provider, ...rest } = m
+    const body = { ...rest, name: miscName(m), provider_id: provider && providerId[provider] }
+    misc.push((await post('/api/misc', { ...body, labels: labelsOf(name) })).id)
+  }
+
+  // Asserted once here, so list tests can rely on them.
+  async function stored(path: string) {
+    const res = await api.get(`${path}?status=all&limit=1000`)
+    expect(res.status()).toBe(200)
+    return ((await res.json()).items as Record<string, unknown>[])
+      .filter((r) => String(r.name).includes(tag))
+      .sort((a, b) => Number(a.id) - Number(b.id))
+  }
+  function common({ id, name, active, auto_renew, currency, term, monthly_cents, labels }: Record<string, unknown>) {
+    return {
+      id, name, active, auto_renew, currency, term, converted: monthly_cents != null,
+      labels: (labels as { name: string }[]).map((l) => l.name),
+    }
+  }
+  function expected(s: SeededDomain | SeededMisc, id: number, name: string) {
+    return {
+      id,
+      name,
+      active: s.active,
+      auto_renew: s.auto_renew,
+      currency: s.currency,
+      term: s.term,
+      converted: s.currency === 'USD' && s.term !== 'one_time',
+      labels: s.name === 'foxtrot' ? [longLabel] : [],
+    }
+  }
+
+  expect(
+    (await stored('/api/domains')).map((d) => ({
+      ...common(d),
+      suffix: d.suffix,
+      registrar: (d.registrar as { name: string }).name,
+      nameservers: [d.ns1, d.ns2, d.ns3].filter((ns) => ns !== null),
+    })),
+  ).toEqual(
+    SEEDED_LIST_DOMAINS.map((d, i) => ({
+      ...expected(d, domains[i], domainName(d)),
+      suffix: d.suffix,
+      registrar: `List ${d.registrar} ${tag}`,
+      nameservers: nameservers(d),
+    })),
+  )
+  expect(
+    (await stored('/api/misc')).map((m) => ({
+      ...common(m),
+      provider: (m.provider as { name: string } | null)?.name ?? null,
+    })),
+  ).toEqual(
+    SEEDED_LIST_MISC.map((m, i) => ({
+      ...expected(m, misc[i], miscName(m)),
+      provider: m.provider && `List ${m.provider} ${tag}`,
+    })),
+  )
+  writeFileSync(SEEDED_SERVICE_LIST, JSON.stringify({ tag, domains, misc }))
   await api.dispose()
 })
