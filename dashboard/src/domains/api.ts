@@ -2,6 +2,7 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { notFound } from '@tanstack/react-router'
 import { ApiError, apiFetch } from '@/api/client'
 import { CATALOGS_KEY } from '@/catalogs/api'
+import { ServiceStats } from '@/components/service/stats'
 import type { Term } from '@/lib/money'
 import { z } from '@/lib/zod'
 import { Domain, DomainList } from './schemas'
@@ -36,6 +37,12 @@ export type DomainRequest = {
 export const domainsQuery = queryOptions({
   queryKey: [...DOMAINS_KEY, 'list'],
   queryFn: ({ signal }) => apiFetch('/api/domains?limit=1000', DomainList, { signal }),
+})
+
+/** Under `DOMAINS_KEY`, so `onDomainsChanged` refreshes it with the list. */
+export const domainStatsQuery = queryOptions({
+  queryKey: [...DOMAINS_KEY, 'stats'],
+  queryFn: ({ signal }) => apiFetch('/api/domains/stats', ServiceStats, { signal }),
 })
 
 export function domainQuery(id: number) {

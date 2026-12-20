@@ -33,6 +33,15 @@ const service = {
   save: 'Save',
   cancel: 'Cancel',
   sections: { price: 'Price', more: 'Labels, IPs and notes' },
+  /** The domains and misc stat rows; money in the display currency (`components/service/stats.ts`). */
+  stats: {
+    total: 'Total',
+    active: 'Active',
+    monthly: 'Monthly',
+    yearly: 'Yearly',
+    /** Under Monthly and Yearly: active recurring items a missing rate leaves out of the sums. */
+    notConverted: (n: number) => `${n} not converted`,
+  },
   errors: {
     count: (max: number) => `Enter a whole number from 1 to ${max.toLocaleString('en-US')}.`,
     ip: 'Enter an IPv4 or IPv6 address, without a prefix or port.',
@@ -292,6 +301,28 @@ export const strings = {
     deleteBody: 'Its labels, IP addresses and notes go with it. This cannot be undone.',
     deleteFailed: (reason: string) => `Could not delete the domain: ${reason}.`,
     loadFailed: 'Could not load the domains.',
+    /** List column headers, by column id (`domains/list.ts`). */
+    columns: {
+      name: 'Domain',
+      registrar: 'Registrar',
+      price: 'Price',
+      expires: 'Expires',
+      labels: 'Labels',
+      flags: 'Flags',
+      suffix: 'Suffix',
+      nameservers: 'Nameservers',
+      ips: 'IPs',
+      yearly: 'Yearly',
+      discount: 'Discount',
+      owned_since: 'Owned since',
+    },
+    /** The stat row above the list. */
+    stats: {
+      ...service.stats,
+      /** Name of the row's region. */
+      label: 'Domain totals',
+      loadFailed: 'Could not load the domain totals.',
+    },
     errors: {
       name: 'Enter a domain name like example.com, without a scheme, path or wildcard.',
       required: { name: 'Enter a domain name.', registrar: 'Choose a registrar.' },
