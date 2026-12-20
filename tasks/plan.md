@@ -60,8 +60,8 @@ Criteria 8, 9 and 10 (Part 2 half).
 ## Task List
 
 ### Phase 1: Core
-- [ ] Task 1: shared stats in `common` (active-recurring prices by table, convert-and-sum); servers tests unchanged (S)
-- [ ] Task 2: `GET /api/domains/stats` and `GET /api/misc/stats` (repo + handler + tests) (M)
+- [x] Task 1: shared stats in `common` (active-recurring prices by table, convert-and-sum); servers tests unchanged (S)
+- [x] Task 2: `GET /api/domains/stats` and `GET /api/misc/stats` (repo + handler + tests) (M)
 
 ### Checkpoint A
 - [ ] `make test && make lint` green; curl walk-through (both stats empty, seeded, missing rate, signed out) in the PR

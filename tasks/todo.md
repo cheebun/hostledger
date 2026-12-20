@@ -20,9 +20,9 @@ convert-and-sum loop (monthly / yearly in `DISPLAY_CURRENCY`, `not_converted`, `
 `AppError::Internal`). Servers keeps its counts query (with Keep) and calls the shared code. No behaviour change.
 
 **Acceptance criteria:**
-- [ ] Every existing servers test passes without edits (`stats_of_an_empty_inventory_are_zero`,
+- [x] Every existing servers test passes without edits (`stats_of_an_empty_inventory_are_zero`,
       `stats_count_and_sum_active_recurring_servers`, …)
-- [ ] Unit tests next to the moved code: sums with a missing rate, `one_time` excluded, empty input → zeros
+- [x] Unit tests next to the moved code: sums with a missing rate, `one_time` excluded, empty input → zeros
 
 **Verification:** `make test && make lint`
 **Dependencies:** None
@@ -38,10 +38,10 @@ whatever the row count) and `GET /api/domains/stats`, `GET /api/misc/stats` retu
 "monthly_cents","yearly_cents","currency","not_converted"}` (no `keep`). Literal routes next to `/{id}`.
 
 **Acceptance criteria:**
-- [ ] Empty inventory → zeros for both types
-- [ ] Mixed rows (active / inactive, `one_time`, a currency without a rate, each term) → counts and sums as computed by
+- [x] Empty inventory → zeros for both types
+- [x] Mixed rows (active / inactive, `one_time`, a currency without a rate, each term) → counts and sums as computed by
       hand; `not_converted` counts only active recurring rows without a rate
-- [ ] `stats` is not read as an id (no `404` / `422`); signed out `401`; Bearer allowed
+- [x] `stats` is not read as an id (no `404` / `422`); signed out `401`; Bearer allowed
 - [ ] PG paths compile; curl walk-through for Checkpoint A recorded
 
 **Verification:** `make test && make lint`; curl against `make run`
