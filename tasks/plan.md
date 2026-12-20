@@ -64,7 +64,7 @@ Criteria 8, 9 and 10 (Part 2 half).
 - [x] Task 2: `GET /api/domains/stats` and `GET /api/misc/stats` (repo + handler + tests) (M)
 
 ### Checkpoint A
-- [ ] `make test && make lint` green; curl walk-through (both stats empty, seeded, missing rate, signed out) in the PR
+- [x] `make test && make lint` green; curl walk-through (both stats empty, seeded, missing rate, signed out) in the PR
 
 ### Phase 2: Dashboard — generalise servers
 - [ ] Task 3: generic list logic and prefs factory in `components/list/`; servers `list.ts` / `listPrefs.ts` as instances (M)
