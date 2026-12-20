@@ -107,7 +107,7 @@ classes; nothing while loading, inline alert on failure, the not-converted note)
 `StatRow.tsx` become instances; `ShortHostnamesSwitch` stays in servers.
 
 **Acceptance criteria:**
-- [ ] servers chooser, Reset, stat-row values, note, layout (2 / 3 / 5) and failed-stats e2e pass unedited
+- [x] servers chooser, Reset, stat-row values, note, layout (2 / 3 / 5) and failed-stats e2e pass unedited
 
 **Verification:** typecheck, vitest, build, e2e; slowest CI e2e step recorded
 **Dependencies:** Task 4
