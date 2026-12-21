@@ -3,9 +3,10 @@ import type { Page } from '@playwright/test'
 import { MAX_WIDTH, MIN_WIDTH, type ListColumn } from '../src/components/list/list'
 import { priceText } from '../src/components/service/price'
 import * as domainList from '../src/domains/list'
+import * as miscList from '../src/misc/list'
 import { formatMoney } from '../src/lib/money'
 import { strings } from '../src/strings'
-import { SEEDED_LIST_DOMAINS, SEEDED_SERVICE_LIST } from './admin'
+import { SEEDED_LIST_DOMAINS, SEEDED_LIST_MISC, SEEDED_SERVICE_LIST } from './admin'
 import { expect, expectNoHorizontalOverflow, expectNoSeriousAxeViolations, failedResource, settled, test } from './fixtures'
 
 // Tests only read the shared datasets; column widths live in each test's own localStorage.
@@ -18,7 +19,7 @@ const T = SV.stats
 type Seed = 'alpha' | 'bravo' | 'charlie' | 'delta' | 'echo' | 'foxtrot'
 const SEEDS: Seed[] = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot']
 
-/** What the shared checks need of one type's list page; Task 10 adds the misc entry. */
+/** What the shared checks need of one type's list page. */
 type Entry = {
   path: string
   /** The type's list strings. */
@@ -46,8 +47,8 @@ type Entry = {
   searches(tag: string): [q: string, rows: Seed[]][]
   /** Sorts with their expected orders under All (asc, desc); the first is the price. */
   sorts: { id: string; asc: Seed[]; desc: Seed[] }[]
-  /** One row's text in every column, in the fixed column order (all columns on). */
-  row(tag: string): { seed: Seed; cells: string[] }
+  /** Rows' text in every column, in the fixed column order (all columns on); the first carries the long values. */
+  rows(tag: string): { seed: Seed; cells: string[] }[]
   /** The words each card shows (decision 22), in order, for a seeded row. */
   card(seed: Seed, tag: string): string[]
   /** The card's words for a due date. */
@@ -89,9 +90,9 @@ const DOMAINS: Entry = {
     // co.uk, com, com (tie by name), f…, net, org.
     { id: 'suffix', asc: ['delta', 'bravo', 'echo', 'foxtrot', 'charlie', 'alpha'], desc: ['alpha', 'charlie', 'foxtrot', 'bravo', 'echo', 'delta'] },
   ],
-  row(tag) {
+  rows(tag) {
     const f = SEEDED_LIST_DOMAINS[5]
-    return {
+    return [{
       seed: 'foxtrot',
       // name, registrar, price, expires, labels, flags, suffix, nameservers, ips, yearly, discount, owned since
       cells: [
@@ -108,7 +109,7 @@ const DOMAINS: Entry = {
         '',
         '',
       ],
-    }
+    }]
   },
   card(seed, tag) {
     const d = SEEDED_LIST_DOMAINS[SEEDS.indexOf(seed)]
@@ -135,7 +136,78 @@ const DOMAINS: Entry = {
   },
 }
 
-const ENTRIES = [DOMAINS]
+const M = strings.misc
+
+const MISC: Entry = {
+  path: '/services',
+  S: M,
+  columns: miscList.COLUMNS,
+  isSortable(id) {
+    return miscList.isSortable(id as miscList.ColumnId)
+  },
+  prefsKey: miscList.LIST_PREFS_KEY,
+  statsPath: '/api/misc/stats',
+  names(tag) {
+    return Object.fromEntries(SEEDED_LIST_MISC.map((m) => [m.name, `${m.name}-${tag}${m.suffix}`])) as Record<Seed, string>
+  },
+  narrow(tag) {
+    // Provider "List A <tag>": charlie (active) and foxtrot (inactive).
+    return { q: `List A ${tag}`, active: 'charlie', inactive: 'foxtrot' }
+  },
+  searches(tag) {
+    return [
+      [`LABEL-${tag}`, ['foxtrot']],
+      [`List B ${tag}`, ['alpha']],
+    ]
+  },
+  sorts: [
+    // Monthly: foxtrot 2.00, bravo 4.00, alpha 5.00, echo 7.00; one_time (charlie), no rate (delta) last.
+    { id: 'price', asc: ['foxtrot', 'bravo', 'alpha', 'echo', 'charlie', 'delta'], desc: ['echo', 'alpha', 'bravo', 'foxtrot', 'charlie', 'delta'] },
+    // A (charlie, foxtrot), B, C; no provider (bravo, echo) last both ways.
+    { id: 'provider', asc: ['charlie', 'foxtrot', 'alpha', 'delta', 'bravo', 'echo'], desc: ['delta', 'alpha', 'charlie', 'foxtrot', 'bravo', 'echo'] },
+  ],
+  rows(tag) {
+    const [, b, , , , f] = SEEDED_LIST_MISC
+    // name, provider, price, next due, labels, flags, ips, yearly, discount, owned since
+    return [
+      {
+        seed: 'foxtrot',
+        cells: [
+          `${f.name}-${tag}${f.suffix}`,
+          `List A ${tag}`,
+          priceText(f.price_cents, f.currency, f.term),
+          SV.notSet,
+          `label-${tag}-`.padEnd(63, 'l'),
+          SV.inactive,
+          '',
+          formatMoney(f.price_cents * 2, 'USD'),
+          '',
+          '',
+        ],
+      },
+      {
+        seed: 'bravo',
+        cells: [`${b.name}-${tag}`, M.none, priceText(b.price_cents, b.currency, b.term), SV.notSet, '', '', '', formatMoney(b.price_cents, 'USD'), '', ''],
+      },
+    ]
+  },
+  card(seed, tag) {
+    const m = SEEDED_LIST_MISC[SEEDS.indexOf(seed)]
+    const flags = [!m.active && SV.inactive, m.auto_renew && strings.price.autoRenew].filter((f) => f !== false)
+    const provider = m.provider ? `List ${m.provider} ${tag}` : M.none
+    return [`${m.name}-${tag}${m.suffix}`, provider, priceText(m.price_cents, m.currency, m.term), ...flags]
+  },
+  dueOn: M.nextDueOn,
+  async create(page, id, due) {
+    // No provider, so the row and the card show "None".
+    const data = { name: `own-${id}`, price_cents: 1200, currency: 'USD', term: 'annual', next_due_date: due, active: false }
+    const res = await page.request.post('/api/misc', { data, headers: await writeHeaders(page) })
+    expect(res.status(), await res.text()).toBe(201)
+    return res.json()
+  },
+}
+
+const ENTRIES = [DOMAINS, MISC]
 
 function main(page: Page) {
   return page.locator('main#main')
@@ -395,13 +467,14 @@ for (const L of ENTRIES) {
 
     test('with every column on, each cell shows its value', async ({ page }) => {
       const { tag } = seeded()
-      const { seed, cells } = L.row(tag)
       await allColumns(page, Object.fromEntries(COLUMNS.map((c) => [c.id, c.width])))
       await open(page, `?q=${tag}&status=all`)
       await expect(headers(page)).toHaveText(COLUMNS.map((c) => c.label))
-      const name = L.names(tag)[seed]
-      const row = main(page).getByRole('table').getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) })
-      await expect(row.getByRole('cell')).toHaveText(cells)
+      for (const { seed, cells } of L.rows(tag)) {
+        const name = L.names(tag)[seed]
+        const row = main(page).getByRole('table').getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) })
+        await expect(row.getByRole('cell'), seed).toHaveText(cells)
+      }
     })
 
     test('an inactive row shows under Inactive with its due date; its row link and its card below md open the detail page', async ({
@@ -442,7 +515,7 @@ for (const L of ENTRIES) {
       page,
     }) => {
       const { tag, name } = seeded()
-      const { seed, cells } = L.row(tag)
+      const [{ seed, cells }] = L.rows(tag)
       const price = COLUMNS.find((c) => c.id === 'price')!
       await page.setViewportSize({ width: 768, height: 900 })
       await open(page, `?q=${tag}&status=all`)
@@ -472,7 +545,8 @@ for (const L of ENTRIES) {
     test(`768px, every column on, the rest at ${MIN_WIDTH} px: no column renders narrower, and the frame scrolls by keyboard`, async ({
       page,
     }) => {
-      await allColumns(page, Object.fromEntries(COLUMNS.map((c, i) => [c.id, i === 0 ? c.width : MIN_WIDTH])))
+      // The first column at its widest, so the columns overflow at 768 px however many a type has.
+      await allColumns(page, Object.fromEntries(COLUMNS.map((c, i) => [c.id, i === 0 ? MAX_WIDTH : MIN_WIDTH])))
       await page.setViewportSize({ width: 768, height: 900 })
       await open(page)
       await expect(headers(page)).toHaveCount(COLUMNS.length)

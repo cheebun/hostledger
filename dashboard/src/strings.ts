@@ -354,6 +354,7 @@ export const strings = {
   },
   /** Misc services: the UI calls one a "service". */
   misc: {
+    ...serviceList,
     new: 'New service',
     edit: 'Edit service',
     sections: { service: 'Service', status: 'Status' },
@@ -383,6 +384,10 @@ export const strings = {
       discount: 'Discount',
       owned_since: 'Owned since',
     },
+    /** Name of the table's frame, which scrolls sideways when the columns don't fit. */
+    tableRegion: 'Services table',
+    search: 'Search services',
+    noMatches: 'No services match.',
     /** The stat row above the list. */
     stats: {
       ...service.stats,
