@@ -91,3 +91,4 @@ After importing the owner's existing data, every capability-map feature works on
 - Dashboard total-savings aggregate
 - VPS metrics from Prometheus on the server detail page, and the ping tool (removed 2026-12-14)
 - fail2ban integration (not requested, removed 2026-12-14)
+- DNS records, stored or looked up (removed by the owner 2026-12-21; `extras` is IP whois with an IPv4 / IPv6 badge)
