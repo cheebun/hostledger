@@ -14,6 +14,7 @@ pub mod common;
 pub mod config;
 pub mod db;
 pub mod domains;
+pub mod extras;
 pub mod http;
 pub mod misc;
 pub mod outbound;
