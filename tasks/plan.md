@@ -1,113 +1,95 @@
-# Implementation Plan: services — Part 2
+# Implementation Plan: extras — Part 1 (IP whois)
 
-Source spec: [docs/spec/SPEC-services.md](../docs/spec/SPEC-services.md) (approved 2026-12-18; Part 2 lead defaults
-16–24 added 2026-12-19)
-Previous plans (foundation, deploy, frontend-shell, auth, catalogs + pricing, servers Part 1 and Part 2, services
-Part 1 — complete; services Part 1 merged as PR #15 (1a76f8e) and released as 0.7.0 (b242f4a), which closes its last
-Checkpoint C box): see git history of this file.
+Source spec: [docs/spec/SPEC-extras.md](../docs/spec/SPEC-extras.md) (draft 2026-12-21; lead defaults 1–13, owner
+decisions pending)
+Previous plans (foundation, deploy, frontend-shell, auth, catalogs + pricing, servers Parts 1–2, services Parts 1–2 —
+complete; services Part 2 merged as PR #17 and released as 0.8.0 by release PR #18 (cc57492)): see git history of
+this file.
 
 ## Overview
 
-Part 2 of `services` (→ core 0.8.0, dashboard 0.8.0): `GET /api/domains/stats` and `GET /api/misc/stats` in the core;
-in the dashboard the servers dense list, column chooser, list preferences, URL search state and stat row made
-generic, then used by `/domains` and `/services` in place of the Part 1 `SimpleList`, which is deleted. Success
-Criteria 8, 9 and 10 (Part 2 half).
+Part 1 of `extras`: IP whois end to end. In the core, the outbound HTTP code moves out of the rates fetcher into a
+shared module, `HOSTLEDGER_WHOIS_URL` joins the config, migration `0007_ip_whois` adds one row per address, a lookup
+client talks to ipwho.is (throttle, single flight, cooldown after the source's `429`), and `GET /api/whois` /
+`POST /api/whois/lookup` serve it. In the dashboard, the IPs card shared by the three detail pages shows each
+address's whois line and a Look up / Refresh button. Success Criteria 1–6.
+
+Part 2 (DNS records) is not planned here: it waits for owner decision 1 (spec Open Questions).
 
 ## Architecture Decisions
 
-- **One branch `services-part2`, one draft PR**, rebase-merged. Tasks run **sequentially**: they share
-  `src/common.rs`, `strings.ts`, the e2e setup, `service-lists.spec.ts` and the matrix (AGENTS.md "Parallel Work").
-- **Core first, then dashboard.** Tasks 1–2 core-only, 3–12 dashboard-only, Task E CI-only; no task and no commit
-  mixes `crates/` and `dashboard/` (AGENTS.md "Releases"). One commit per task, ticks inside it. `tasks/` and `docs/`
-  changes go in their own `docs:` commits.
-- **Generalise first, behind the servers tests.** Task 1 (core) and Tasks 3–6 (dashboard) move servers code into
-  shared modules before any domain or misc list exists. They change no behaviour: `servers_*.rs`,
-  `servers/list.test.ts`, `servers/listPrefs.test.ts`, `servers-list.spec.ts` and the matrix run unedited and are the
-  guard. A refactor that needs a servers test changed stops for a decision.
-- **Servers modules keep their exports.** `servers/list.ts`, `listPrefs.ts`, `ServerList.tsx`, `ListToolbar.tsx`,
-  `StatRow.tsx` become thin instances of the generic code and still export what their tests and routes import
-  (`COLUMNS`, `compare`, `matches`, `tabCounts`, `ListSearch`, `parseListPrefs`, `useListPrefs`, `LIST_PREFS_KEY`,
-  `DEFAULT_LIST_PREFS`, `ServerFlags`, …). The servers stored shape `{visible, widths, shortHostnames}` and key stay,
-  so saved choices survive (spec decision 19).
-- **Generic list code** in `dashboard/src/components/list/`: `list.ts` (min / max width, column type, comparator from
-  a sort-key table with name-then-id ties, substring search over a field getter, status tabs and counts, the
-  `?status=&q=&sort=&dir=` schema built from the sortable ids), `listPrefs.ts` (zustand `persist` store factory: key,
-  columns, always-on column, optional extra fields that Reset leaves alone), `DenseList.tsx` (table with resize
-  handles, sortable headers, frame scroll; cards through a render prop), `ColumnChooser.tsx`, `StatRow.tsx` (query +
-  entries + grid classes), `FilteredList.tsx` (tabs, search with `useSearchText`, toolbar slot, new button, loading /
-  error / empty states).
-- **Shared service-type list parts** in `dashboard/src/components/service/`: `ServiceList.tsx` (cells common to domains
-  and misc — name link, price, due date, labels, IPs, yearly, discount, owned since — the card, and the Inactive /
-  Auto-renew flags), `stats.ts` (the stats Zod schema without Keep and its Total · Active · Monthly · Yearly entries).
-  Per type only its own columns: `domains/list.ts` + `DomainList.tsx` (registrar, suffix, nameservers),
-  `misc/list.ts` + `MiscList.tsx` (provider or "None").
-- **Core stats**: the active-recurring price query and the convert-and-sum loop move from servers into `common.rs`,
-  taking the table; domains and misc repos add `stats` (counts + prices, two statements whatever the row count),
-  handlers return the servers JSON without `keep`. `/api/{type}/stats` is a literal route next to `/api/{type}/{id}`;
-  a test proves `stats` is never read as an id.
-- **e2e data**: `auth.setup.ts` seeds read-only domain and misc list datasets (one run tag, like servers) that every
-  sort key, tab, search field and the not-converted note can tell apart: active / inactive, `one_time`, a currency
-  without a rate, auto-renew on and off, suffixes that sort differently from names, a misc service with no provider,
-  a 63-character label and long values. The list checks for both types live in one parametrised
-  `e2e/service-lists.spec.ts` (`servers-list.spec.ts` stays untouched).
-- **e2e budget (spec decision 24)**: CI runs 3 jobs × 2 sixths; the slowest e2e step was 3m35s at 1791ed6. Part 2
-  adds about 14 list checks per type × 2 types × 2 browsers plus an every-column matrix pass per type, estimated
-  +25–35 %, i.e. close to 4.5 min. Every dashboard task records the slowest job's e2e step; once it passes ≈ 4.5 min,
-  **Task E** (4 jobs × 2 eighths: 1/8 + 8/8, 2/8 + 7/8, 3/8 + 6/8, 4/8 + 5/8, so each job runs one chromium and one
-  webkit eighth) runs before the next task. No check is narrowed.
+- **One branch `extras`, one draft PR**, rebase-merged. Tasks run **sequentially**: they share `src/lib.rs`,
+  `src/http/mod.rs`, `strings.ts`, the e2e setup and the matrix (AGENTS.md "Parallel Work").
+- **Core first, then dashboard.** Tasks 1–5 core-only, 6–8 dashboard-only, Task E CI-only; no task and no commit
+  mixes `crates/` and `dashboard/` (AGENTS.md "Releases"). One commit per task, ticks inside it; `tasks/` and `docs/`
+  changes in their own `docs:` commits.
+- **Generalise first, behind the rates tests.** Task 1 moves the client builder, retry loop and capped body read from
+  `pricing/rates.rs` into `src/outbound.rs` with no behaviour change: `tests/rates.rs` and the rates unit tests run
+  unedited and are the guard. A move that needs a rates test changed stops for a decision.
+- **Storage keyed by address** (spec lead default 5): `ip_whois.address` is the canonical text `attach` already
+  stores, so no change to `attach`, the IP tables or any service repo; the attachment check is one
+  `EXISTS … UNION ALL …` over `server_ips`, `domain_ips`, `misc_ips` (constant table names).
+- **Lookup state in `AppState`**: one `Arc<extras::whois::Lookup>` holding the client (or `None` when disabled), the
+  one-per-second throttle, a `tokio::sync::Mutex` for single flight (`try_lock`, never queued) and the cooldown
+  deadline, all from an injectable clock so the tests need no sleeps. Built in `http/mod.rs` next to the rates
+  fetcher.
+- **Prune in the daily sweep job**: `due_loop` in `pricing/scheduler.rs` also calls `extras::repo::prune` after the
+  due sweep; a failed prune is logged and retried the next day.
+- **No network in tests.** Rust tests run an axum mock source on an ephemeral port (as `tests/rates.rs`); the e2e
+  core gets a Node mock source started by `e2e/start-core.mjs` on loopback (spec lead default 12). Mock addresses are
+  public (`1.1.1.1`, `2606:4700::1111`, …) so the core sends them, but only to the mock.
+- **e2e budget**: CI runs 4 jobs × 2 eighths; slowest e2e step 3m47s (run 50726825968 at cb39a3d), limit 5 min per
+  step. Part 1 adds about 6 whois flows × 2 browsers and no new matrix route (the detail routes gain looked-up IPs),
+  estimated +15–30 s on the slowest job. Every dashboard task records the slowest job's e2e step; past ≈ 4.5 min,
+  **Task E** (5 jobs × 2 tenths) runs before the next task. No check is narrowed.
 - **No new dependencies; no new coss ui component expected.** Any added package stops the task.
 
 ## Task List
 
 ### Phase 1: Core
-- [x] Task 1: shared stats in `common` (active-recurring prices by table, convert-and-sum); servers tests unchanged (S)
-- [x] Task 2: `GET /api/domains/stats` and `GET /api/misc/stats` (repo + handler + tests) (M)
+- [ ] Task 1: shared outbound client in `src/outbound.rs`; rates uses it; rates tests unedited (S)
+- [ ] Task 2: `HOSTLEDGER_WHOIS_URL` config, validator shared with the rates URL (S) — *lead default 2, owner may
+      override (open question 2)*
+- [ ] Task 3: migration `0007_ip_whois` (SQLite + PG) and `extras::repo` (M)
+- [ ] Task 4: `extras::whois` lookup client: classification, URL, parsing, retries, throttle, cooldown (M)
+- [ ] Task 5: `/api/whois` routes, `AppState` wiring, daily prune (M)
 
 ### Checkpoint A
-- [x] `make test && make lint` green; curl walk-through (both stats empty, seeded, missing rate, signed out) in the PR
+- [ ] `make test && make lint` green; curl walk-through against a mock source in the PR description
 
-### Phase 2: Dashboard — generalise servers
-- [x] Task 3: generic list logic and prefs factory in `components/list/`; servers `list.ts` / `listPrefs.ts` as instances (M)
-- [x] Task 4: generic `DenseList` table + cards; `ServerList` as an instance (M)
-- [x] Task 5: generic `ColumnChooser` and `StatRow`; servers toolbar and stat row as instances (S)
-- [x] Task 6: generic `FilteredList` page body; `/servers` uses it; domain and misc read-only list datasets seeded (M)
-
-### Phase 3: Domains
-- [x] Task 7: domains list config (columns, sort keys incl. suffix, search fields, URL schema, prefs key) + stats query (S)
-- [x] Task 8: `/domains` dense list + stat row via shared `ServiceList`; list e2e for domains (M)
-
-### Phase 4: Misc
-- [x] Task 9: misc list config (provider null last, search fields, URL schema, prefs key) + stats query (S)
-- [x] Task 10: `/services` dense list + stat row; list e2e for misc (M)
-- [x] Task 11: `SimpleList` deleted; `InactiveBadge` moves to `ServiceList`; detail pages re-pointed (S)
-- [x] Task 12: matrix every-column pass for `/domains` and `/services`, light + dark (S)
+### Phase 2: Dashboard
+- [ ] Task 6: whois Zod schemas, query + mutation, line / date formatting (S)
+- [ ] Task 7: IPs card rows with whois line and Look up / Refresh; e2e mock source; `whois.spec.ts` (M) — *button
+      shown per lead default 2*
+- [ ] Task 8: seeded looked-up IPs in the e2e setup; matrix detail routes cover them (S)
 
 ### Conditional
-- [x] Task E: CI e2e 3 jobs × sixths → 4 jobs × eighths, when the slowest job passes ≈ 4.5 min (S)
+- [ ] Task E: CI e2e 4 jobs × eighths → 5 jobs × tenths, when the slowest job passes ≈ 4.5 min (S)
 
 ### Checkpoint B
-- [x] Browser QA pass (ego-browser subagent at 1440 / 1024 / 768 / 390 / 320, light + dark) of both lists and stat
-      rows (tabs, search, sort, chooser, resize, Reset, reload, cards), plus a servers list smoke check; owner looks
+- [ ] Browser QA pass (ego-browser subagent at 1440 / 1024 / 768 / 390 / 320, light + dark) of the IPs card on the
+      three detail pages; owner looks
 
 ### Checkpoint C
-- [x] CI green with every e2e job within 5 min; Success Criteria 8, 9, 10 met and mapped to tests in the spec; spec
-      status → "implemented"
-- [x] Owner review; merge PR (rebase); release (core 0.8.0, dashboard 0.8.0 expected): PR #17 merged
-      2026-12-21; release PR #18 merged as cc57492; tags core-v0.8.0 and dashboard-v0.8.0 on cc57492
+- [ ] CI green with every e2e job within 5 min; Success Criteria 1–6 met and mapped to tests in the spec; spec status
+      → "Part 1 implemented"; `HOSTLEDGER_WHOIS_URL` row added to SPEC-foundation's Configuration table
+- [ ] Owner review; merge PR (rebase); release (core 0.9.0, dashboard 0.9.0 expected)
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Generalising the servers list changes servers behaviour (stored prefs, URL, Tab order, widths, Reset keeping short hostnames) | High | Tasks 3–6 behaviour-free behind unedited servers vitest + `servers-list.spec.ts` + matrix; servers modules keep exports, key and stored shape; a needed test change stops for a decision |
-| CI e2e passes 5 min per job with two more list suites | High | Slowest job recorded per task; Task E at ≈ 4.5 min; no check narrowed |
-| Generic TypeScript over column-id tuples forces casts or widens servers types | Med | Factories generic over the `as const` column table; `pnpm typecheck` on every task; servers type exports unchanged |
-| Parallel e2e writers move the stat totals under the stat-row checks | Med | Same poll pattern as servers (read API and page until they agree); value checks on mocked stats |
-| `/api/{type}/stats` captured by the `{id}` route | Med | Literal route registered; test that `stats` returns stats, not `404` / `422` |
-| Long domain names (253 chars) and labels (63) overflow at 320 px or in the table | Med | Seeded long values; cells truncate, cards `wrap-anywhere`; matrix every-column pass |
-| Owner misses the Part 1 name tooltip (spec decision 20) | Low | Recorded as a lead default the owner may override; a tooltip would go into all three lists at once |
-| Three persisted stores collide or rehydrate each other's data | Low | One key per type; prefs test per key; garbage → defaults per type |
+| Moving the outbound code changes the rates fetch (timeouts, retries, messages) | High | Task 1 behaviour-free behind unedited `tests/rates.rs` and rates unit tests |
+| A test or e2e run reaches ipwho.is | High | Rust tests build `Lookup` with the mock URL only; the e2e core always points at the Node mock; the mock counts requests |
+| Private or unattached addresses sent to the source | High | Classification table with a test per range; attachment check before the throttle; `422` tests prove the mock saw no request |
+| Owner reverses lead default 2 (whois off by default) | Low | Only the default in Task 2 and the card's enabled path in Task 7 change |
+| Throttle / cooldown tests flaky through real time | Med | Injectable clock in `Lookup`; no sleeps in tests |
+| Source `429` locks lookups out for up to 24 h | Med | Cooldown honours `Retry-After` capped at 24 h; `429` locally with the remaining seconds; card shows "Try again in …" |
+| Long organisation names or IPv6 overflow the card at 320 px | Med | 200-character cap; `wrap-anywhere`; matrix with seeded long values |
+| e2e mock and core start order race in CI | Low | `start-core.mjs` awaits the mock's `listening` before spawning the core |
+| e2e step passes 5 min | Med | Slowest job recorded per task; Task E at ≈ 4.5 min |
 
 ## Open Questions
 
-- None blocking. Lead defaults 16–24 in the spec are the owner's to override.
+- Owner decision 1 (what "DNS records" means) blocks Part 2 only. Open question 2 (whois on by default) is a lead
+  default the owner may override; Tasks 2 and 7 carry the mark.
