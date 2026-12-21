@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createListLogic, inTab, MAX_WIDTH, MIN_WIDTH, STATUSES } from './list'
+import { createListLogic, fitWidths, inTab, MAX_WIDTH, MIN_WIDTH, STATUSES } from './list'
 
 type Row = { id: number; name: string; vendor: string | null; cost: number | null; tags: string[]; active: boolean; notes: string }
 
@@ -130,5 +130,42 @@ describe('ListSearch', () => {
   it('accepts only sortable column ids, and drops the direction without one', () => {
     expect(ListSearch.parse({ sort: 'tags', dir: 'desc' })).toEqual(defaults)
     expect(ListSearch.parse({ dir: 'desc' })).toEqual(defaults)
+  })
+})
+
+describe('fitWidths', () => {
+  function sum(widths: number[]) {
+    return widths.reduce((a, b) => a + b, 0)
+  }
+
+  it('leaves widths that fit, or a hidden frame, unchanged', () => {
+    expect(fitWidths([200, 120, 150], 470)).toEqual([200, 120, 150])
+    expect(fitWidths([200, 120, 150], 1000)).toEqual([200, 120, 150])
+    expect(fitWidths([200, 120, 150], 0)).toEqual([200, 120, 150])
+  })
+
+  it('shrinks to fill the frame exactly, every column at least the minimum', () => {
+    const shown = fitWidths([200, 120, 150], 401)
+    expect(sum(shown)).toBe(401)
+    expect(Math.min(...shown)).toBeGreaterThanOrEqual(MIN_WIDTH)
+  })
+
+  it('pins columns at the floor and rescales the rest into the remaining space', () => {
+    // The domains defaults plus every optional column at 720 px: plain scaling puts several under 48.
+    const widths = [260, 140, 150, 120, 160, 150, 100, 220, 180, 120, 100, 120]
+    for (const room of [700, 720, 720.6]) {
+      const shown = fitWidths(widths, room)
+      expect(Math.abs(sum(shown) - room)).toBeLessThanOrEqual(1)
+      expect(Math.min(...shown)).toBe(MIN_WIDTH)
+      // Wider stays wider.
+      expect(shown[0]).toBeGreaterThan(shown[2])
+    }
+    expect(fitWidths([960, 48, 48, 48], 300)).toEqual([156, 48, 48, 48])
+  })
+
+  it('puts every column at the minimum when even that does not fit', () => {
+    const shown = fitWidths([960, 100, 100, 100, 100], 200)
+    expect(shown).toEqual(Array(5).fill(MIN_WIDTH))
+    expect(sum(shown)).toBeGreaterThan(200)
   })
 })

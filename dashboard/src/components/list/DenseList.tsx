@@ -1,7 +1,7 @@
 import { Link, type LinkProps } from '@tanstack/react-router'
 import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
-import { MAX_WIDTH, MIN_WIDTH, type ListColumn, type SortDir } from './list'
+import { fitWidths, MAX_WIDTH, MIN_WIDTH, type ListColumn, type SortDir } from './list'
 import type { ColumnPrefs } from './listPrefs'
 
 /** The part of a list's prefs store the table reads: the zustand hook from `createListPrefs`. */
@@ -184,9 +184,9 @@ type TableProps<Row extends { id: number }, Id extends string, Sortable extends 
 >
 
 /**
- * The table from `md`: the visible columns of the list preferences at their stored widths, scaled down together when
- * they add up to more than the container, but never below the minimum width; when they still don't fit, the table
- * scrolls sideways inside its frame, never the page. Cells truncate with an ellipsis.
+ * The table from `md`: the visible columns of the list preferences at their stored widths, shrunk to fit the container
+ * but never below the minimum width (see `fitWidths`); when even the minimum doesn't fit, the table scrolls sideways
+ * inside its frame, never the page. Cells truncate with an ellipsis.
  */
 function DenseTable<Row extends { id: number }, Id extends string, Sortable extends Id>({
   rows,
@@ -207,10 +207,7 @@ function DenseTable<Row extends { id: number }, Id extends string, Sortable exte
 
   const columns = allColumns.filter((c) => visible.includes(c.id))
   const stored = columns.map((c) => (preview?.id === c.id ? preview.px : (widths[c.id] ?? c.width)))
-  const total = stored.reduce((sum, px) => sum + px, 0)
-  const scale = room > 0 && total > room ? room / total : 1
-  // Rounded down, so scaled columns that keep their minimum never add up to more than the room.
-  const shown = stored.map((px) => Math.max(MIN_WIDTH, Math.floor(px * scale)))
+  const shown = fitWidths(stored, room)
   const tableWidth = shown.reduce((sum, px) => sum + px, 0)
   const scrolls = room > 0 && tableWidth > room
   const edges = shown.map((_, i) => shown.slice(0, i + 1).reduce((sum, px) => sum + px, 0))
@@ -231,7 +228,7 @@ function DenseTable<Row extends { id: number }, Id extends string, Sortable exte
           column={c}
           label={resizeLabel(c.label)}
           value={stored[i]}
-          scale={scale}
+          scale={shown[i] / stored[i]}
           left={Math.max(0, Math.min(edges[i] - HANDLE / 2, tableWidth - HANDLE))}
           onPreview={(px) => setPreview({ id: c.id, px })}
           onCommit={(px) => {

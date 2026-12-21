@@ -4,6 +4,32 @@ import { z } from '@/lib/zod'
 export const MIN_WIDTH = 48
 export const MAX_WIDTH = 960
 
+/**
+ * Rendered column widths for `room` px: unchanged when they fit; otherwise shrunk together to fill `room` exactly, with
+ * any column that would go below MIN_WIDTH pinned there and the rest rescaled into what is left. Every column at
+ * MIN_WIDTH when even that does not fit (the table then scrolls). `room <= 0` (hidden) leaves the widths unchanged.
+ */
+export function fitWidths(widths: readonly number[], room: number): number[] {
+  room = Math.floor(room)
+  const total = widths.reduce((sum, px) => sum + px, 0)
+  if (room <= 0 || total <= room) return [...widths]
+  if (widths.length * MIN_WIDTH >= room) return widths.map(() => MIN_WIDTH)
+  const pinned = widths.map(() => false)
+  let scale = 1
+  for (let changed = true; changed; ) {
+    const free = widths.reduce((sum, px, i) => (pinned[i] ? sum : sum + px), 0)
+    scale = (room - MIN_WIDTH * pinned.filter(Boolean).length) / free
+    changed = false
+    widths.forEach((px, i) => {
+      if (!pinned[i] && px * scale < MIN_WIDTH) pinned[i] = changed = true
+    })
+  }
+  const shown = widths.map((px, i) => (pinned[i] ? MIN_WIDTH : Math.floor(px * scale)))
+  // Flooring leaves fewer px than there are free columns; hand them out one each so the total is exactly `room`.
+  let left = room - shown.reduce((sum, px) => sum + px, 0)
+  return shown.map((px, i) => (!pinned[i] && left-- > 0 ? px + 1 : px))
+}
+
 /** A list column: the table's and the chooser's entry, with its default width in px. */
 export type ListColumn<Id extends string = string> = {
   readonly id: Id
