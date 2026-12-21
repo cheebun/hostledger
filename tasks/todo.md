@@ -241,7 +241,8 @@ column on (stored before the app loads), light and dark: no overflow at any widt
 stored columns took effect.
 
 **Acceptance criteria:**
-- [ ] Green on both browsers; slowest-CI-job e2e time recorded (< 5 min)
+- [x] Green on both browsers; slowest-CI-job e2e time recorded (< 5 min): 8 new tests (ce60ab5); slowest CI e2e
+      step 4m36s (shard 2/3, run 50721660411), past ≈ 4.5 min, so Task E runs next
 
 **Verification:** e2e
 **Dependencies:** Task 11
