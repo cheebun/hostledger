@@ -542,10 +542,10 @@ for (const L of ENTRIES) {
       await expectNoHorizontalOverflow(page)
     })
 
-    test(`768px, every column on, the rest at ${MIN_WIDTH} px: no column renders narrower, and the frame scrolls by keyboard`, async ({
+    test(`768px, every column on, the rest at ${MIN_WIDTH} px: no column renders narrower, and the frame scrolls by keyboard only when the columns at ${MIN_WIDTH} px don't fit`, async ({
       page,
     }) => {
-      // The first column at its widest, so the columns overflow at 768 px however many a type has.
+      // The first column at its widest: it takes the room the others leave at their minimum.
       await allColumns(page, Object.fromEntries(COLUMNS.map((c, i) => [c.id, i === 0 ? MAX_WIDTH : MIN_WIDTH])))
       await page.setViewportSize({ width: 768, height: 900 })
       await open(page)
@@ -553,8 +553,17 @@ for (const L of ENTRIES) {
       expect(await narrowestColumn(page)).toBeGreaterThanOrEqual(MIN_WIDTH)
       await expectNoHorizontalOverflow(page)
 
-      // The frame is the next Tab stop after the toolbar, which ends with "New …".
       const frame = tableFrame(page)
+      const { scrollWidth, clientWidth } = await frame.evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }))
+      if (COLUMNS.length * MIN_WIDTH <= clientWidth) {
+        // The spec's frame-scroll rule: the columns fit at their minimum, so nothing scrolls.
+        expect(scrollWidth, 'frame scrollWidth').toBeLessThanOrEqual(clientWidth + 1)
+        await expect(frame).not.toHaveAttribute('tabindex')
+        await expectNoSeriousAxeViolations(page)
+        return
+      }
+
+      // The frame is the next Tab stop after the toolbar, which ends with "New …".
       await main(page).getByRole('link', { name: S.new }).focus()
       await page.keyboard.press('Tab')
       await expect(frame).toBeFocused()
@@ -600,6 +609,21 @@ for (const L of ENTRIES) {
       expect(shown.some((b) => b.cut), `at ${MIN_WIDTH} px some badge is cut`).toBe(true)
       // The full flags stay in the DOM text, so screen readers get them all.
       for (const text of [SV.inactive, strings.price.autoRenew]) expect(badges.map((b) => b.text)).toContain(text)
+    })
+
+    test(`768px, every column on at its default width: the columns fit at ${MIN_WIDTH} px, so the frame does not scroll and is not a Tab stop`, async ({
+      page,
+    }) => {
+      await allColumns(page, Object.fromEntries(COLUMNS.map((c) => [c.id, c.width])))
+      await page.setViewportSize({ width: 768, height: 900 })
+      await open(page)
+      await expect(headers(page)).toHaveCount(COLUMNS.length)
+      const frame = tableFrame(page)
+      const { scrollWidth, clientWidth } = await frame.evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }))
+      expect(COLUMNS.length * MIN_WIDTH).toBeLessThanOrEqual(clientWidth)
+      expect(scrollWidth, 'frame scrollWidth').toBeLessThanOrEqual(clientWidth + 1)
+      expect(await narrowestColumn(page)).toBeGreaterThanOrEqual(MIN_WIDTH)
+      await expect(frame).not.toHaveAttribute('tabindex')
     })
 
     test('at 1440 px the default columns fit: the frame does not scroll and is not a Tab stop', async ({ page }) => {
