@@ -68,6 +68,8 @@ enum Reply {
     Hang,
     /// Answers `OK_BODY` once notified.
     Wait(Arc<Notify>),
+    /// `302` to this location.
+    Redirect(String),
 }
 
 #[derive(Clone)]
@@ -142,6 +144,9 @@ async fn serve_mock(State(m): State<Mock>, uri: Uri, headers: HeaderMap) -> Resp
         Some(Reply::Wait(n)) => {
             n.notified().await;
             json(200, OK_BODY.to_owned())
+        }
+        Some(Reply::Redirect(to)) => {
+            (StatusCode::FOUND, [(header::LOCATION, to)], String::new()).into_response()
         }
         None => json(500, String::new()),
     }
@@ -315,6 +320,27 @@ async fn server_errors_and_transport_errors_are_retried() -> TestResult {
     let s = e.done("9.9.9.9").await?;
     assert_eq!(s.last_error.as_deref(), Some("request timed out"));
     assert_eq!(e.mock.hits(), 10);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_redirect_is_not_followed() -> TestResult {
+    let e = env("redirect").await?;
+    // Followed, the target would answer a success.
+    let target = Mock::start().await?;
+    target.script(
+        (0..3)
+            .map(|_| Reply::Json(200, OK_BODY.to_owned()))
+            .collect(),
+    );
+    e.mock
+        .script(vec![Reply::Redirect(format!("{}1.1.1.1", target.url))]);
+    let s = e.done("1.1.1.1").await?;
+    assert_eq!(target.hits(), 0, "the redirect target got no request");
+    assert_eq!(e.mock.hits(), 1, "a 3xx is not retried");
+    assert_eq!(s.last_error.as_deref(), Some("HTTP 302"));
+    assert_eq!((&s.data, s.fetched_at), (&Data::default(), None));
+    assert_fixed(&s);
     Ok(())
 }
 

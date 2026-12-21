@@ -110,9 +110,20 @@ async fn due_loop(db: Db, tables: &'static [DueTable]) {
         }
         // A failed sweep waits for the next date too, like a successful one.
         last = Some(now.date());
-        if let Err(e) = due::sweep(&db, tables, now.date()).await {
-            tracing::error!(error = %e, "due-date sweep failed");
-        }
+        daily(&db, tables, now.date()).await;
+    }
+}
+
+/// The daily job: the due-date sweep, then the prune of whois rows no service holds any more
+/// (SPEC-extras lead default 7). Each logs its own failure; one failing does not skip the other.
+pub async fn daily(db: &Db, tables: &[DueTable], today: Date) {
+    if let Err(e) = due::sweep(db, tables, today).await {
+        tracing::error!(error = %e, "due-date sweep failed");
+    }
+    match crate::extras::repo::prune(db).await {
+        Ok(0) => {}
+        Ok(n) => tracing::info!(rows = n, "whois prune: removed rows of detached addresses"),
+        Err(e) => tracing::error!(error = %e, "whois prune failed"),
     }
 }
 
