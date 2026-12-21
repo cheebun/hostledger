@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
+import * as domainList from '../src/domains/list'
+import * as miscList from '../src/misc/list'
 import { nav } from '../src/nav'
 import { COLUMN_IDS } from '../src/servers/list'
 import { LIST_PREFS_KEY } from '../src/servers/listPrefs'
@@ -186,6 +188,28 @@ for (const colorScheme of MODES) {
     await expect(main.getByRole('columnheader')).toHaveCount(COLUMN_IDS.length)
     await expect(main.getByRole('switch', { name: strings.servers.shortHostnames })).toBeChecked()
   })
+}
+
+// The domains and services lists once more with every optional column on, as stored before the app loads.
+const SERVICE_LISTS = [
+  { route: { path: '/domains', heading: strings.nav.domains }, key: domainList.LIST_PREFS_KEY, ids: domainList.COLUMN_IDS },
+  { route: { path: '/services', heading: strings.nav.services }, key: miscList.LIST_PREFS_KEY, ids: miscList.COLUMN_IDS },
+]
+for (const { route, key, ids } of SERVICE_LISTS) {
+  for (const colorScheme of MODES) {
+    test(`${route.path}, every column on, ${colorScheme}: no overflow at any width, axe clean at ${AXE_WIDTHS.join(' and ')}px`, async ({
+      page,
+    }) => {
+      const prefs = { visible: ids, widths: {} }
+      await page.addInitScript(
+        ([k, value]) => window.localStorage.setItem(k, value),
+        [key, JSON.stringify({ state: prefs, version: 0 })],
+      )
+      await expectWidthsAndModes(page, route, colorScheme)
+      // The stored choice took effect (the viewport ends at the widest width, where the table shows).
+      await expect(page.locator('main#main').getByRole('columnheader')).toHaveCount(ids.length)
+    })
+  }
 }
 
 test(`drawer at 320px: the grouped nav scrolls inside it, Sign out is reachable, targets ≥ ${MIN_TARGET}px`, async ({
