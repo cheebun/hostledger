@@ -37,6 +37,8 @@ pub struct AppState {
     pub due_tables: &'static [crate::pricing::due::DueTable],
     /// Exchange-rate fetcher for `HOSTLEDGER_RATES_URL`; one per process.
     pub rates: Arc<crate::pricing::rates::Fetcher>,
+    /// Whois lookups for `HOSTLEDGER_WHOIS_URL`; one per process, run only on request.
+    pub whois: Arc<crate::extras::whois::Lookup>,
     /// Never held across an `.await`.
     pub(crate) throttle: Arc<Mutex<crate::auth::limiter::LoginThrottle>>,
 }
@@ -60,6 +62,7 @@ impl AppState {
             rates: Arc::new(crate::pricing::rates::Fetcher::new(
                 config.rates_url.clone(),
             )),
+            whois: Arc::new(crate::extras::whois::Lookup::new(config.whois_url.clone())),
             throttle: Arc::default(),
             config,
         })
@@ -82,6 +85,7 @@ pub fn routes() -> Router<AppState> {
         .merge(crate::servers::handlers::routes())
         .merge(crate::domains::handlers::routes())
         .merge(crate::misc::handlers::routes())
+        .merge(crate::extras::handlers::routes())
         .fallback(fallback)
         .method_not_allowed_fallback(method_not_allowed)
 }

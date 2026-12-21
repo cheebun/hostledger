@@ -15,7 +15,7 @@ spec `docs/spec/SPEC-<module-id>.md`, written in build order.
 | `pricing` | Currencies, exchange-rate fetch, term annualization, conversion, due-date rollover, **original price + discount ratio + yearly savings**, `initial_price` (servers), **auto-renew** (on: due date rolls; off: inactive once past due), rates stored in the DB ([SPEC-pricing](SPEC-pricing.md)) | `foundation` |
 | `servers` | Server CRUD, dense list (search/sort/status tabs/column prefs/drag-resize/short hostnames), detail, **plan** field, **Promo + Flash**, Keep flag + **Keep stat card** (active ∧ keep); shared Labels / Notes / IPs storage, **edited in the create/edit form**; catalog picker with create-in-place, price form components (moved from catalogs/pricing 2026-12-15) ([SPEC-servers](SPEC-servers.md)) | `catalogs`, `pricing` |
 | `services` | Domains and misc services (no seedboxes, shared or reseller hosting) — same pattern as `servers`, **Promo + Flash** where Promo exists, **Labels / Notes / IPs in the create/edit form** ([SPEC-services](SPEC-services.md)) | `servers` |
-| `extras` | IP whois (via ipwho.is), DNS records, attached to every service | `services` |
+| `extras` | IP whois (via ipwho.is) and an IPv4 / IPv6 badge on the IPs of every service; DNS records removed (owner, 2026-12-21) ([SPEC-extras](SPEC-extras.md)) | `services` |
 | `dashboard` | Monthly/yearly cost, due-soon, recently added, spec summary | `services`, `pricing` |
 | `settings` | App settings (currencies, due-soon window, theme), account/password change, token management UI, user prefs; **no** About & licensing section | `auth`, `pricing` |
 | `api` | `/api` Bearer-token JSON, **stable JSON contract** (read everything, CRUD servers, pagination) | `services`, `extras` |

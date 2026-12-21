@@ -1,271 +1,211 @@
-# Tasks: services — Part 2
+# Tasks: extras (IP whois + IPv4 / IPv6 badge)
 
-Spec: [SPEC-services](../docs/spec/SPEC-services.md) · Plan: [tasks/plan.md](plan.md)
+Spec: [SPEC-extras](../docs/spec/SPEC-extras.md) · Plan: [tasks/plan.md](plan.md)
 
 Definition of done for every task: `make test && make lint` green (clippy `-D warnings`, fmt); for dashboard tasks
 also `pnpm --dir dashboard typecheck`, `test`, `build`, `e2e`, with the full e2e time recorded (local, and the slowest
 CI job's e2e step once pushed; budget 5 min per CI job; ≈ 4.5 min triggers Task E before the next task). Tests written
-first for every behaviour. No `unwrap()`/`expect()` outside tests; integer money only; PG code paths compile; no commit
-mixes `crates/` and `dashboard/`; root-level changes (CI workflow) in their own commit; no new dependency; strings in
-`src/strings.ts`; existing servers tests unchanged (`servers_*.rs`, `servers/*.test.ts`, `servers.spec.ts`,
-`servers-list.spec.ts`, matrix servers routes).
+first for every behaviour. No `unwrap()`/`expect()` outside tests; PG code paths compile; both migration dirs in
+lockstep; no commit mixes `crates/` and `dashboard/`; root-level changes (CI workflow) in their own commit; no new
+dependency; strings in `src/strings.ts`; **no test reaches the network** (mock sources only).
 
 ---
 
-## Task 1: shared stats in `common`
+## Task 1: shared outbound client
 
-**Description:** Move the stats parts every service type needs out of `servers/{repo,handlers}.rs` into
-`src/common.rs`: the active-recurring price query for a table (`WHERE active AND term <> 'one_time'`) and the
-convert-and-sum loop (monthly / yearly in `DISPLAY_CURRENCY`, `not_converted`, `i128` sums, overflow →
-`AppError::Internal`). Servers keeps its counts query (with Keep) and calls the shared code. No behaviour change.
+**Description:** Move from `pricing/rates.rs` into `src/outbound.rs`: the client builder (ring provider install, user
+agent, total and connect timeout, no redirects; `Err` kept as a fixed message), the retry loop over a list of
+backoff waits (retry only when the attempt says so), the transport-error messages, and the capped body read
+(`content-length` check, then chunk by chunk). The cap and the waits are parameters. `rates.rs` keeps its parsing,
+storing and `Timing` and calls the shared code. No behaviour change.
 
 **Acceptance criteria:**
-- [x] Every existing servers test passes without edits (`stats_of_an_empty_inventory_are_zero`,
-      `stats_count_and_sum_active_recurring_servers`, …)
-- [x] Unit tests next to the moved code: sums with a missing rate, `one_time` excluded, empty input → zeros
+- [x] `tests/rates.rs` and the rates unit tests pass unedited
+- [x] Unit tests next to the moved code: the loop stops on success, retries only retryable failures, gives up after the
+      last wait; the body cap refuses by `content-length` and by streamed size
 
 **Verification:** `make test && make lint`
 **Dependencies:** None
-**Files:** `src/common.rs`, `src/servers/{repo,handlers}.rs`
+**Files:** `src/outbound.rs`, `src/pricing/rates.rs`, `src/lib.rs`
 **Scope:** S
 
 ---
 
-## Task 2: domain and misc stats endpoints
+## Task 2: `HOSTLEDGER_WHOIS_URL`
 
-**Description:** `domains::repo::stats` and `misc::repo::stats` (total, active, active recurring prices; two statements
-whatever the row count) and `GET /api/domains/stats`, `GET /api/misc/stats` returning `{"total","active",
-"monthly_cents","yearly_cents","currency","not_converted"}` (no `keep`). Literal routes next to `/{id}`.
+**Description:** `Config.whois_url: Option<Url>`: unset → `https://ipwho.is`; empty → `None` (disabled); otherwise
+`https`, or `http` to a loopback host. One URL validator shared with `HOSTLEDGER_RATES_URL`, each error naming its own
+variable and never echoing the value. `Debug` redacts the password and query as for the rates URL.
 
 **Acceptance criteria:**
-- [x] Empty inventory → zeros for both types
-- [x] Mixed rows (active / inactive, `one_time`, a currency without a rate, each term) → counts and sums as computed by
-      hand; `not_converted` counts only active recurring rows without a rate
-- [x] `stats` is not read as an id (no `404` / `422`); signed out `401`; Bearer allowed
-- [x] PG paths compile; curl walk-through for Checkpoint A recorded
+- [x] Unit tests: default, empty disables, https and loopback http accepted, plain http / other schemes / garbage
+      refused with the variable named, a password in the URL never in the error or `Debug`
+- [x] Existing rates URL tests pass unedited
 
-**Verification:** `make test && make lint`; curl against `make run`
+**Verification:** `make test && make lint`
 **Dependencies:** Task 1
-**Files:** `src/domains/{repo,handlers}.rs`, `src/misc/{repo,handlers}.rs`, `tests/services_api.rs`
+**Files:** `src/config.rs`
+**Scope:** S
+
+---
+
+## Task 3: migration `0007_ip_whois` and `extras::repo`
+
+**Description:** `migrations/{sqlite,postgres}/0007_ip_whois.sql` per the spec's Data section. `extras::repo`:
+`load(addresses)` (one query, any number up to 256), `is_attached(address)` (one `EXISTS` over the three IP tables),
+`store_success(address, data, now)` (upsert, clears the error), `store_failure(address, msg, now)` (upsert touching
+only `last_error*`), `prune()` (deletes rows whose address is attached nowhere; returns the count).
+
+**Acceptance criteria:**
+- [x] Schema test: the table and columns exist on a fresh SQLite database; migrations idempotent on a second start
+- [x] Repo tests: success then failure keeps the data and records the error; failure on a new address creates a row
+      with null data; success clears the error; `load` returns only stored rows, in one query; `is_attached` true for
+      an address on a server, a domain and a misc service, false otherwise; `prune` removes orphans only, incl. after a
+      service edit drops an address and after a delete
+- [x] PG paths compile
+
+**Verification:** `make test && make lint`
+**Dependencies:** Task 2
+**Files:** `migrations/sqlite/0007_ip_whois.sql`, `migrations/postgres/0007_ip_whois.sql`, `src/extras/{mod,repo}.rs`,
+`src/lib.rs`, `tests/extras_repo.rs`
+**Scope:** M
+
+---
+
+## Task 4: `extras::whois` lookup client
+
+**Description:** `is_public(IpAddr)` over the spec's range table (lead default 6; mapped IPv6 judged by the embedded
+IPv4). `request_url(base, addr)` with the `fields` query. `parse(body)` per lead default 11. `Lookup`: optional
+client (disabled when no URL), injectable clock, the one-per-second throttle, single flight by `try_lock`, the
+cooldown set by the source's `429` (`Retry-After` seconds, 1 h when missing, capped at 24 h). `lookup(db, addr)`
+returns `Throttled(retry_after)` / `Disabled` / the stored item after a success or a recorded failure (timeout 5 s,
+waits 1 s and 2 s through `outbound`).
+
+**Acceptance criteria:**
+- [x] Unit tests: every range in and out at its edges; IPv6 path in the URL; parse cases (success, reserved, other
+      failure, invalid JSON, non-object, `success` missing, overlong and control-character strings, `country_code`
+      checks, ASN 0 / negative / ≥ 2³² / string)
+- [x] Mock-source tests (`tests/extras_whois.rs`, axum on an ephemeral port, request counter): success stored; 5xx
+      then success → 2 requests; transport error retried; 4xx, malformed and oversize not retried; failure keeps the
+      old data; `429` with and without `Retry-After` starts the cooldown and the next lookup makes no request until it
+      ends (clock advanced, no sleep); second lookup inside a second → throttled, no request
+- [x] Error messages never contain the URL, the body or the address
+
+**Verification:** `make test && make lint`
+**Dependencies:** Task 3
+**Files:** `src/extras/whois.rs`, `src/extras/mod.rs`, `tests/extras_whois.rs`
+**Scope:** M
+
+---
+
+## Task 5: `/api/whois` routes, wiring, daily prune
+
+**Description:** `extras::handlers`: `GET /api/whois?addresses=` and `POST /api/whois/lookup` per the spec's HTTP API
+(validation order: address valid → public → attached → enabled → throttle). `AppState.whois` built from
+`Config.whois_url` in `http/mod.rs`; routes merged there. `due_loop` calls `extras::repo::prune` after the sweep.
+
+**Acceptance criteria:**
+- [x] API tests: `GET` with stored, never-looked-up and private addresses (one item each, request order, duplicates
+      once, canonical form); 0 or 257 addresses and an invalid one → `422 fields.addresses`; `GET` makes no upstream
+      request; `POST` success, recorded failure (`200` with old data), invalid / private / unattached → `422
+      fields.address` and no upstream request; disabled → `409` and `GET` says `enabled: false, source: null`;
+      throttled → `429` with `Retry-After`; signed out `401`; Bearer allowed; cookie `POST` without CSRF `403`
+- [x] Scheduler unit test or repo test proves the prune runs with the sweep
+- [x] curl walk-through for Checkpoint A recorded
+
+**Verification:** `make test && make lint`; curl against `make run` with a local mock source
+**Dependencies:** Task 4
+**Files:** `src/extras/handlers.rs`, `src/http/mod.rs`, `src/pricing/scheduler.rs`, `tests/extras_api.rs`
 **Scope:** M
 
 ---
 
 ## Checkpoint A
-- [x] All green; curl walk-through (both stats empty, after seeding, with a missing rate, signed out) in the PR
-      description
+- [x] All green; curl walk-through (lookup success, failure keeping data, private, unattached, throttled, source `429`
+      cooldown, disabled, signed out) against a mock source in the PR description
 
 ---
 
-## Task 3: generic list logic and prefs factory
+## Task 6: whois client in the dashboard
 
-**Description:** `dashboard/src/components/list/list.ts`: `MIN_WIDTH` / `MAX_WIDTH`, the column type (id, label,
-width, defaultVisible), a comparator built from a sort-key table (nulls last either way, ties by name with the
-numeric case-insensitive collator, then id), substring search over a fields getter, `STATUSES` / `inTab` /
-`tabCounts`, and the `?status=&q=&sort=&dir=` Zod schema built from the sortable ids. `listPrefs.ts`: a zustand
-`persist` store factory (key, columns, always-on column, optional extra fields with defaults that Reset leaves
-alone; Zod-checked, garbage → defaults). `servers/list.ts` and `servers/listPrefs.ts` become instances with every
-export kept; short hostnames stays servers-only.
+**Description:** `whois/schemas.ts` (Zod: item, list response with `enabled` / `source`, integer `asn` and times),
+`whois/api.ts` (`whoisQuery(addresses)` keyed `['whois', …addresses]`, disabled for none; `useLookup` mutation that
+writes the returned item into every cached whois list holding that address and surfaces `Retry-After` on `429`),
+`whois/format.ts` (the line `JP · Tokyo, Tokyo · AS2516 KDDI` with the fallbacks of lead default 13; the date line:
+looked up, 90-day staleness, failure newer than success; `ipVersion(address)` → `'IPv4'` / `'IPv6'` (a `:` →
+IPv6, lead default 15)).
 
 **Acceptance criteria:**
-- [x] `servers/list.test.ts` and `servers/listPrefs.test.ts` pass unedited
-- [x] New `components/list/{list,listPrefs}.test.ts` cover the factories with a small test column table: comparator
-      ties and nulls, search, tab counts, schema fallbacks, prefs garbage → defaults, extra field survives Reset
+- [x] vitest: schema accepts the spec shapes and refuses a fractional `asn` / missing `public`; query reads
+      `/api/whois?addresses=` with commas and IPv6 unencoded colons as the core expects; mutation updates the cache;
+      format cases (missing parts, ISP fallback, region equal to city, staleness at 89 / 90 days, failure older or newer
+      than success); `ipVersion` for IPv4, IPv6 and IPv4-mapped IPv6 (`::ffff:192.0.2.1` → IPv6)
 
-**Verification:** typecheck, vitest, build, e2e (servers-list unchanged)
+**Verification:** typecheck, vitest
 **Dependencies:** Checkpoint A
-**Files:** `dashboard/src/components/list/{list,list.test,listPrefs,listPrefs.test}.ts`, `dashboard/src/servers/{list,listPrefs}.ts`
-**Scope:** M
-
----
-
-## Task 4: generic dense table
-
-**Description:** `components/list/DenseList.tsx`: the resize handle (pointer capture, arrow keys 8 / 32 px,
-double-click default), sortable header cells with `aria-sort`, the table at stored widths scaled down to the room but
-never below 48 px, frame scroll as a named region (Tab stop only while it scrolls), truncating cells, and the cards
-below `md` through a render prop. Columns, cells, prefs store, row link and muted-row rule come in as props.
-`ServerList.tsx` keeps `ServerFlags`, `HostnameText` and its cells and renders through it.
-
-**Acceptance criteria:**
-- [x] `servers-list.spec.ts` (resize, keyboard, frame scroll, every column at each width, cards) and the matrix pass
-      unedited; vitest unchanged
-- [x] CSP unchanged: widths still go through React `style` props
-
-**Verification:** typecheck, vitest, build, e2e; slowest CI e2e step recorded
-**Dependencies:** Task 3
-**Files:** `dashboard/src/components/list/DenseList.tsx`, `dashboard/src/servers/ServerList.tsx`
-**Scope:** M (one large file moved, one thinned)
-
----
-
-## Task 5: generic column chooser and stat row
-
-**Description:** `components/list/ColumnChooser.tsx` (Menu with one checkbox per column, always-on column disabled,
-Reset; store and columns as props) and `components/list/StatRow.tsx` (a query, the entries it shows, the grid
-classes; nothing while loading, inline alert on failure, the not-converted note). Servers' `ListToolbar.tsx` and
-`StatRow.tsx` become instances; `ShortHostnamesSwitch` stays in servers.
-
-**Acceptance criteria:**
-- [x] servers chooser, Reset, stat-row values, note, layout (2 / 3 / 5) and failed-stats e2e pass unedited
-
-**Verification:** typecheck, vitest, build, e2e; slowest CI e2e step recorded
-**Dependencies:** Task 4
-**Files:** `dashboard/src/components/list/{ColumnChooser,StatRow}.tsx`, `dashboard/src/servers/{ListToolbar,StatRow}.tsx`
+**Files:** `dashboard/src/whois/{schemas,api,api.test,format,format.test}.ts`
 **Scope:** S
 
 ---
 
-## Task 6: generic page body + seeded datasets
+## Task 7: IPs card with version badge and whois
 
-**Description:** `components/list/FilteredList.tsx`: `useSearchText` (typing replaces the history entry, Back /
-Forward refill the box), tabs with counts, search box, a toolbar slot, the new button, the filtered and sorted rows
-from the route's search and navigate, "no matches", and the page's loading / error with Retry / empty states.
-`_app.servers.index.tsx` uses it with the servers toolbar. `auth.setup.ts` seeds the read-only domain and misc list
-datasets (one tag; covering the cases listed in the plan's "e2e data"), asserted once in setup; `admin.ts` documents
-them as tables like `SEEDED_LIST_SERVERS`.
-
-**Acceptance criteria:**
-- [x] servers tabs / search / sort / reload / Back / garbage-parameter / Tab-order e2e pass unedited
-- [x] Setup asserts both datasets as stored (active, currency, term, converted, provider / registrar, labels)
-
-**Verification:** typecheck, vitest, build, e2e; slowest CI e2e step recorded
-**Dependencies:** Task 5
-**Files:** `dashboard/src/components/list/FilteredList.tsx`, `dashboard/src/routes/_app.servers.index.tsx`, `dashboard/e2e/{admin,auth.setup}.ts`
-**Scope:** M
-
----
-
-## Task 7: domains list config + stats query
-
-**Description:** `domains/list.ts`: the columns of spec decision 16, sort keys of decision 17 (suffix by suffix then
-name; registrar by name), search over name, registrar, nameservers, labels, IPs, the URL schema, and the prefs store
-under `hostledger:domains-list` (`{visible, widths}`). `components/service/stats.ts`: the stats Zod schema without
-Keep and its four entries. `domains/api.ts`: `domainStatsQuery` keyed under `DOMAINS_KEY`.
+**Description:** `components/service/IpWhois.tsx`: one address row (the `Badge` with the text "IPv4" / "IPv6", one neutral style
+for both, before the address; address wraps; whois line or "Not looked up yet" /
+"Private address"; date line; Look up / Refresh button ≥ 44 px with the address in its accessible name while
+`enabled` and `public`; pending state; "Try again in n s" on `429`). `AttachCards` in `DetailCards.tsx` renders the
+rows and the source note. `e2e/start-core.mjs` starts a loopback Node mock source (fixed answers per address, a
+failing address, a counter endpoint) before the core and sets `HOSTLEDGER_WHOIS_URL`. `e2e/whois.spec.ts` written
+first.
 
 **Acceptance criteria:**
-- [x] vitest: every sort key incl. suffix ties and nulls last; search over each field and not over notes; tab counts;
-      URL fallbacks; prefs key, garbage → defaults, `name` always on; stats schema parse
-- [x] `domains/api.test.ts`: the stats query reads `/api/domains/stats` and refuses a fractional count (as servers);
-      its key sits under `DOMAINS_KEY`, so the existing write invalidation refetches it
+- [x] `whois.spec.ts` green on both browsers: on a server, a domain and a misc detail page, each address shows its "IPv4" /
+      "IPv6" badge as text (also with whois disabled); look up → line shown and
+      kept after a reload; the same address on two items shows one result; a failing address keeps its old line and
+      shows the failure; a private address has no button; a fast second click shows the retry hint; the source note
+      names the mock's host
+- [x] Existing detail-page e2e (`servers.spec.ts`, `domains.spec.ts`, `misc.spec.ts`) and the matrix pass unedited
+      (except the three IPs-card row assertions, matched by address since dcd0599, approved by the lead)
+- [x] Local and slowest-CI-job e2e time recorded: local (2 workers, chromium + webkit) whois + servers + domains +
+      misc + matrix 272 tests in 7.5 min; CI run 50751507549 slowest e2e step 2m59s (shard 3/4)
 
-**Verification:** typecheck, vitest
+**Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 6
-**Files:** `dashboard/src/domains/{list,list.test,api,api.test}.ts`, `dashboard/src/components/service/stats.ts`, `dashboard/src/strings.ts`
-**Scope:** S (six small files)
-
----
-
-## Task 8: `/domains` dense list and stat row
-
-**Description:** `components/service/ServiceList.tsx`: cells shared by domains and misc (name link, price, due date,
-labels, IPs, yearly, discount, owned since), the Inactive / Auto-renew flags (inline in cells, wrapping in cards) and
-the card of spec decision 22. `domains/DomainList.tsx`: registrar, suffix and nameservers cells. `/domains` uses
-`FilteredList` + the generic stat row (2 per row below `lg`, 4 from `lg`) + chooser. `e2e/service-lists.spec.ts`
-written first, parametrised by type, with the domains entry: tabs and counts under a search, search fields, sort asc
-/ desc with `aria-sort` (suffix included; Labels, IPs, Nameservers, flags not buttons), reload / Back, garbage
-parameters, chooser order / show / hide / reload, drag and keyboard resize + 48 px minimum + reload, Reset, cards
-below `md` with 44 px targets, stat-row values (poll pattern), note, layout and failed-stats alert.
-
-**Acceptance criteria:**
-- [x] The domains entry of `service-lists.spec.ts` green on both browsers; servers e2e unchanged
-- [x] Long names and labels end in an ellipsis in cells and wrap in cards; no `title` on cells (spec decision 20,
-      confirmed by the owner 2026-12-21; the three Part 1 list tests in `domains.spec.ts` replaced, see d4a0d57)
-- [x] Local and slowest-CI-job e2e time recorded: local 5.8 min (service-lists + domains + servers-list + matrix,
-      `--workers=2`, chromium + webkit); slowest CI e2e step 3m29s (shard 2/3, run 50713494490 at d4a0d57)
-
-**Verification:** typecheck, vitest, build, e2e
-**Dependencies:** Task 7
-**Files:** `dashboard/src/components/service/ServiceList.tsx`, `dashboard/src/domains/DomainList.tsx`, `dashboard/src/routes/_app.domains.index.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/service-lists.spec.ts`
+**Files:** `dashboard/src/components/service/{IpWhois,DetailCards}.tsx`, `dashboard/src/strings.ts`,
+`dashboard/e2e/{start-core.mjs,whois.spec.ts}`
 **Scope:** M
 
 ---
 
-## Task 9: misc list config + stats query
+## Task 8: matrix with looked-up IPs
 
-**Description:** `misc/list.ts`: the columns of spec decision 16, sort keys (provider by name, none last), search over
-name, provider, labels, IPs, the URL schema, prefs under `hostledger:misc-list`. `misc/api.ts`: `miscStatsQuery`
-keyed under the misc list key.
-
-**Acceptance criteria:**
-- [x] vitest and `misc/api.test.ts` as Task 7 for misc, incl. a service without a provider sorting last both ways and not matching "None"
-      unless its other fields do
-
-**Verification:** typecheck, vitest
-**Dependencies:** Task 8
-**Files:** `dashboard/src/misc/{list,list.test,api,api.test}.ts`, `dashboard/src/strings.ts`
-**Scope:** S
-
----
-
-## Task 10: `/services` dense list and stat row
-
-**Description:** `misc/MiscList.tsx` (provider cell, "None" without one) on the shared `ServiceList`; `/services` uses
-`FilteredList`, the stat row and the chooser. The misc entry joins `service-lists.spec.ts`.
+**Description:** `auth.setup.ts` looks up the seeded detail items' public IPs through the API (the mock answers with
+an IPv6 address and a 200-character organisation) and asserts them once; `admin.ts` documents them. The matrix's
+existing detail routes then render filled IPs cards at every width, light and dark.
 
 **Acceptance criteria:**
-- [x] The misc entry green on both browsers (every check listed in Task 8, plus "None" in cell and card; the three
-      Part 1 list tests in `misc.spec.ts` replaced under spec decision 20, owner 2026-12-21, see d937852)
-- [x] Local and slowest-CI-job e2e time recorded: local 8.5 min (service-lists + misc + domains + servers-list +
-      matrix, `--workers=2`, chromium + webkit); slowest CI e2e step 4m00s (shard 1/3, run 50718019400 at d937852)
-
-**Verification:** typecheck, vitest, build, e2e
-**Dependencies:** Task 9
-**Files:** `dashboard/src/misc/MiscList.tsx`, `dashboard/src/routes/_app.services.index.tsx`, `dashboard/src/strings.ts`, `dashboard/e2e/service-lists.spec.ts`
-**Scope:** M
-
----
-
-## Task 11: `SimpleList` deleted
-
-**Description:** Delete `components/service/SimpleList.tsx`; `InactiveBadge` moves into `ServiceList.tsx` (one badge
-markup for list and detail); the domain and misc detail pages import it from there. Strings only `SimpleList` used are
-removed.
-
-**Acceptance criteria:**
-- [x] No import of `SimpleList` left; detail-page e2e (`domains.spec.ts`, `misc.spec.ts`) and matrix pass unedited
-      (eea803b; no string was used by `SimpleList` alone, so `strings.ts` is unchanged); slowest CI e2e step 4m28s
-      (shard 2/3, run 50720729075)
-
-**Verification:** typecheck, vitest, build, e2e
-**Dependencies:** Task 10
-**Files:** `dashboard/src/components/service/{SimpleList,ServiceList}.tsx`, `dashboard/src/routes/{_app.domains.$id.index,_app.services.$id.index}.tsx`, `dashboard/src/strings.ts`
-**Scope:** S
-
----
-
-## Task 12: matrix every-column pass
-
-**Description:** `matrix.spec.ts`: like the servers pass, `/domains` and `/services` once more with every optional
-column on (stored before the app loads), light and dark: no overflow at any width, axe clean at 360 and 1440, the
-stored columns took effect.
-
-**Acceptance criteria:**
-- [x] Green on both browsers; slowest-CI-job e2e time recorded (< 5 min): 8 new tests (ce60ab5); slowest CI e2e
-      step 4m36s (shard 2/3, run 50721660411), past ≈ 4.5 min, so Task E runs next
+- [ ] Matrix green on both browsers: no overflow at any width, axe clean at 360 and 1440, the whois line present on
+      the seeded detail routes
+- [ ] Slowest-CI-job e2e time recorded (< 5 min)
 
 **Verification:** e2e
-**Dependencies:** Task 11
-**Files:** `dashboard/e2e/matrix.spec.ts`
+**Dependencies:** Task 7
+**Files:** `dashboard/e2e/{auth.setup,admin,matrix.spec}.ts`
 **Scope:** S
 
 ---
 
-## Task E (conditional): e2e in eighths
+## Task E (conditional): e2e in tenths
 
 **Trigger:** the slowest CI job's e2e step passes ≈ 4.5 min after any dashboard task; runs before the next task.
 
-**Description:** `.github/workflows/ci.yml`: the `dashboard-e2e` matrix from 3 jobs running sixths to 4 jobs running
-eighths (1 8 / 2 7 / 3 6 / 4 5) with `--shard=$q/8`; the merge job and the "every shard passed" check cover all four;
-typecheck / vitest stay on job 1. Commit `ci(ci): …` on its own.
+**Description:** `.github/workflows/ci.yml`: the `dashboard-e2e` matrix from 4 jobs running eighths to 5 jobs running
+tenths (1 10 / 2 9 / 3 8 / 4 7 / 5 6) with `--shard=$q/10`; the merge job and the "every shard passed" check cover
+all five. Commit `ci(ci): …` on its own.
 
 **Acceptance criteria:**
-- [x] CI green; per-job e2e step time recorded before and after (f63a78b, triggered by 4m36s after Task 12):
-      before, 3 × sixths (run 50721660411 at ce60ab5) 189 / 276 / 191 s; after, 4 × eighths (run 50722653311 at
-      f63a78b) 110 / 228 / 208 / 126 s, slowest 3m48s (shard 2/4)
-- [x] Per-eighth test counts equal local `playwright test --list --shard=k/8` (no test lost or doubled): 75 / 75 / 75 /
-      78 / 72 / 75 / 74 / 74 for 1/8 … 8/8 in both, each with the 6 setup tests; the eighths' 550 chromium + webkit
-      tests are the full list's 550, each once
+- [ ] CI green; per-job e2e step time recorded before and after; per-tenth test counts equal local
+      `playwright test --list --shard=k/10` (no test lost or doubled)
 
 **Verification:** CI run on the PR
 **Dependencies:** the trigger
@@ -275,17 +215,13 @@ typecheck / vitest stay on job 1. Commit `ci(ci): …` on its own.
 ---
 
 ## Checkpoint B
-- [x] ego-browser QA subagent at 1440 / 1024 / 768 / 390 / 320, light + dark: `/domains` and `/services` (stat row,
-      tabs, search, sort, chooser, resize, Reset, reload, cards, every column on), plus a servers list smoke check;
-      owner looks: QA on 533faad with 20 domains and 15 misc, 5 widths, light + dark, stat sums checked by hand, 0
-      blockers / 0 majors; fixed the column-fit overshoot that scrolled the frame when every column fits at 48 px
-      (322de23, also on /servers since 0.6.0) and a card due date breaking at the hyphen (cb39a3d); spec wording: the
-      card says "Due", as servers
+- [ ] ego-browser QA subagent at 1440 / 1024 / 768 / 390 / 320, light + dark: the IPs card on a server, a domain and a
+      misc detail page (IPv4 / IPv6 badges, not looked up, looked up, failed, private, stale, retry hint, long organisation, IPv6), against
+      the mock source; owner looks
 
 ---
 
 ## Checkpoint C
-- [x] CI green with every e2e job within 5 min; Success Criteria 8, 9, 10 met and mapped to tests in the spec; spec
-      status → "implemented": run 50726825968 on cb39a3d green, 4 jobs × eighths, e2e steps 123 / 227 / 155 / 134 s,
-      slowest 3m47s (shard 2/4)
-- [ ] Owner review; merge PR (rebase); release (core 0.8.0, dashboard 0.8.0 expected)
+- [ ] CI green with every e2e job within 5 min; Success Criteria 1–7 met and mapped to tests in the spec; spec status
+      → "implemented"; `HOSTLEDGER_WHOIS_URL` row in SPEC-foundation's Configuration table
+- [ ] Owner review; merge PR (rebase); release (core 0.9.0, dashboard 0.9.0 expected)

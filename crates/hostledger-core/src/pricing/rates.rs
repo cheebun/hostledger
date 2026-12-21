@@ -14,6 +14,7 @@ use url::Url;
 use super::convert::{Rates, USD_E10};
 use super::dates::parse_date;
 use crate::db::Db;
+use crate::outbound::{self, Failure, fail};
 
 /// Listed first by `/api/currencies` and the forms, in this order.
 pub const COMMON: [&str; 7] = ["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "CNY"];
@@ -74,7 +75,7 @@ impl Fetcher {
         Self {
             source: url.map(|url| Source {
                 url,
-                client: client(timing.timeout),
+                client: outbound::client(timing.timeout),
                 backoff: timing.backoff,
             }),
             running: tokio::sync::Mutex::new(()),
@@ -135,87 +136,24 @@ impl Fetcher {
     }
 }
 
-fn client(timeout: Duration) -> Result<reqwest::Client, String> {
-    // reqwest is built without a crypto provider (aws-lc does not cross-compile everywhere); ring
-    // is installed process-wide. Err means one is installed already, which is just as good.
-    // Deprecated for lacking post-quantum key exchange; acceptable for public rate data, and the
-    // only provider that builds for every image platform.
-    #[allow(deprecated)]
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    reqwest::Client::builder()
-        .user_agent(format!("hostledger-core/{}", crate::VERSION))
-        .timeout(timeout)
-        .connect_timeout(timeout)
-        // A redirect could downgrade to http or leave the configured host; the source is a fixed URL.
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|e| {
-            tracing::warn!(error = ?e.without_url(), "exchange rates: HTTPS client setup failed");
-            "HTTPS client setup failed".to_owned()
-        })
-}
-
-/// A failed try: the message to record and whether another try may help.
-struct Failure {
-    msg: String,
-    retry: bool,
-}
-
-fn fail(msg: impl Into<String>, retry: bool) -> Failure {
-    Failure {
-        msg: msg.into(),
-        retry,
-    }
-}
-
 /// Up to three tries; parse errors and 4xx are not retried. Messages never hold the URL or body.
 async fn download(src: &Source) -> Result<Parsed, String> {
     let client = src.client.as_ref().map_err(Clone::clone)?;
-    let mut waits = src.backoff.iter();
-    loop {
-        match try_once(client, &src.url).await {
-            Ok(parsed) => return Ok(parsed),
-            Err(f) => match waits.next() {
-                Some(wait) if f.retry => tokio::time::sleep(*wait).await,
-                _ => return Err(f.msg),
-            },
-        }
-    }
-}
-
-fn transport(e: &reqwest::Error) -> Failure {
-    let msg = if e.is_timeout() {
-        "request timed out"
-    } else if e.is_connect() {
-        "connection failed"
-    } else {
-        "request failed"
-    };
-    fail(msg, true)
+    outbound::with_retries(&src.backoff, || try_once(client, &src.url)).await
 }
 
 async fn try_once(client: &reqwest::Client, url: &Url) -> Result<Parsed, Failure> {
-    let mut res = client
+    let res = client
         .get(url.clone())
         .send()
         .await
-        .map_err(|e| transport(&e))?;
+        .map_err(|e| outbound::transport(&e))?;
     let status = res.status();
     if !status.is_success() {
         let retry = status.is_server_error() || status.as_u16() == 429;
         return Err(fail(format!("HTTP {}", status.as_u16()), retry));
     }
-    let too_large = || fail("response larger than 1 MiB", false);
-    if res.content_length().is_some_and(|n| n > BODY_CAP as u64) {
-        return Err(too_large());
-    }
-    let mut body = Vec::new();
-    while let Some(chunk) = res.chunk().await.map_err(|e| transport(&e))? {
-        if body.len() + chunk.len() > BODY_CAP {
-            return Err(too_large());
-        }
-        body.extend_from_slice(&chunk);
-    }
+    let body = outbound::read_capped(res, BODY_CAP, "response larger than 1 MiB").await?;
     parse(&body).map_err(|msg| fail(msg, false))
 }
 

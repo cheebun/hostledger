@@ -367,7 +367,7 @@ test.describe('the domain detail page and list', () => {
 
     // Labels in name order, case-insensitively.
     await expect(card(page, SV.labels).getByRole('listitem')).toHaveText([`Alpha-${id}`, `zeta-${id}`])
-    await expect(card(page, SV.ips).getByRole('listitem')).toHaveText(['203.0.113.4', '2001:db8::1'])
+    await expect(card(page, SV.ips).getByRole('listitem')).toHaveText([/203\.0\.113\.4/, /2001:db8::1/])
     const shown = card(page, SV.notes).getByText('not bold', { exact: false })
     expect(await shown.innerText()).toBe(notes)
     await expect(card(page, SV.notes).locator('b')).toHaveCount(0)
