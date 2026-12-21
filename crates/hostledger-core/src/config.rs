@@ -10,6 +10,7 @@ const DEFAULT_DATABASE_URL: &str = "sqlite://./data/hostledger.db";
 const DEFAULT_ADDR: &str = "127.0.0.1:8080";
 const DEFAULT_ADMIN_EMAIL: &str = "admin@localhost";
 const DEFAULT_RATES_URL: &str = "https://api.frankfurter.dev/v1/latest?base=USD";
+const DEFAULT_WHOIS_URL: &str = "https://ipwho.is";
 
 pub struct Config {
     /// Fully resolved: `HOSTLEDGER_DB_USER`/`HOSTLEDGER_DB_PASSWORD` applied.
@@ -22,6 +23,8 @@ pub struct Config {
     pub dashboard_dir: Option<PathBuf>,
     /// Exchange-rate source; `None` (set to empty) never fetches. May hold credentials.
     pub rates_url: Option<Url>,
+    /// IP whois source; `None` (set to empty) disables lookups. May hold credentials.
+    pub whois_url: Option<Url>,
 }
 
 /// Messages never echo `DATABASE_URL` or any password.
@@ -48,11 +51,23 @@ pub enum ConfigError {
     AdminPasswordLength,
     #[error("HOSTLEDGER_RATES_URL: {0}")]
     RatesUrl(&'static str),
+    #[error("HOSTLEDGER_WHOIS_URL: {0}")]
+    WhoisUrl(&'static str),
 }
 
-/// `https`, or `http` to a loopback host (local mock servers). Errors never echo the URL.
-fn rates_url(value: &str) -> Result<Url, ConfigError> {
-    let url = Url::parse(value).map_err(|_| ConfigError::RatesUrl("not a valid URL"))?;
+/// An outbound source URL: unset → `default`, empty → `None` (off); otherwise `https`, or `http`
+/// to a loopback host (local mock servers). `err` names the variable; errors never echo the URL.
+fn source_url(
+    raw: Option<String>,
+    default: &str,
+    err: fn(&'static str) -> ConfigError,
+) -> Result<Option<Url>, ConfigError> {
+    let value = match raw.as_deref() {
+        Some("") => return Ok(None),
+        Some(v) => v,
+        None => default,
+    };
+    let url = Url::parse(value).map_err(|_| err("not a valid URL"))?;
     let loopback = match url.host() {
         Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
         Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
@@ -60,10 +75,10 @@ fn rates_url(value: &str) -> Result<Url, ConfigError> {
         None => false,
     };
     match url.scheme() {
-        "https" => Ok(url),
-        "http" if loopback => Ok(url),
-        _ => Err(ConfigError::RatesUrl(
-            "must be an https URL (http only to a loopback host), or empty to disable fetching",
+        "https" => Ok(Some(url)),
+        "http" if loopback => Ok(Some(url)),
+        _ => Err(err(
+            "must be an https URL (http only to a loopback host), or empty to disable",
         )),
     }
 }
@@ -151,12 +166,17 @@ impl Config {
             return Err(ConfigError::AdminPasswordLength);
         }
 
-        // The one variable where empty differs from unset: it turns fetching off.
-        let rates_url = match raw("HOSTLEDGER_RATES_URL").as_deref() {
-            Some("") => None,
-            Some(v) => Some(rates_url(v)?),
-            None => Some(rates_url(DEFAULT_RATES_URL)?),
-        };
+        // The variables where empty differs from unset: empty turns the outbound source off.
+        let rates_url = source_url(
+            raw("HOSTLEDGER_RATES_URL"),
+            DEFAULT_RATES_URL,
+            ConfigError::RatesUrl,
+        )?;
+        let whois_url = source_url(
+            raw("HOSTLEDGER_WHOIS_URL"),
+            DEFAULT_WHOIS_URL,
+            ConfigError::WhoisUrl,
+        )?;
 
         Ok(Config {
             database_url,
@@ -171,6 +191,7 @@ impl Config {
             admin_password,
             dashboard_dir: get("HOSTLEDGER_DASHBOARD_DIR").map(PathBuf::from),
             rates_url,
+            whois_url,
         })
     }
 }
@@ -195,6 +216,7 @@ impl fmt::Debug for Config {
             )
             .field("dashboard_dir", &self.dashboard_dir)
             .field("rates_url", &self.rates_url.as_ref().map(redact_url))
+            .field("whois_url", &self.whois_url.as_ref().map(redact_url))
             .finish()
     }
 }
@@ -281,6 +303,62 @@ mod tests {
         );
         let off = format!("{:?}", load(&[("HOSTLEDGER_RATES_URL", "")]).unwrap());
         assert!(off.contains("rates_url: None"), "{off}");
+    }
+
+    #[test]
+    fn whois_url_defaults_to_ipwho_is_and_empty_disables() {
+        let c = load(&[]).unwrap();
+        assert_eq!(
+            c.whois_url.as_ref().map(Url::as_str),
+            Some("https://ipwho.is/")
+        );
+        let c = load(&[("HOSTLEDGER_WHOIS_URL", "")]).unwrap();
+        assert!(c.whois_url.is_none());
+        // Independent of the rates URL.
+        assert!(c.rates_url.is_some());
+    }
+
+    #[test]
+    fn whois_url_needs_https_or_loopback_http() {
+        for ok in [
+            "https://whois.example/",
+            "http://127.0.0.1:9000/",
+            "http://[::1]:9000/",
+            "http://localhost:9000/",
+        ] {
+            let c = load(&[("HOSTLEDGER_WHOIS_URL", ok)]).unwrap();
+            assert_eq!(c.whois_url.as_ref().map(Url::as_str), Some(ok), "{ok}");
+        }
+        for bad in [
+            "http://whois.example/",
+            "http://10.0.0.1/",
+            "ftp://whois.example/",
+            "file:///etc/passwd",
+            "not a url",
+            "http://u:whoissecret@whois.example/",
+        ] {
+            let e = load(&[("HOSTLEDGER_WHOIS_URL", bad)]).unwrap_err();
+            assert!(matches!(e, ConfigError::WhoisUrl(_)), "{bad}");
+            let msg = e.to_string();
+            assert!(msg.starts_with("HOSTLEDGER_WHOIS_URL: "), "{msg}");
+            assert!(!msg.contains("whoissecret"), "{msg}");
+            assert!(!msg.contains("whois.example"), "{msg}");
+        }
+    }
+
+    #[test]
+    fn debug_redacts_whois_url_credentials() {
+        let c = load(&[(
+            "HOSTLEDGER_WHOIS_URL",
+            "https://user:whoissecret@whois.example/?key=key456",
+        )])
+        .unwrap();
+        let dbg = format!("{c:?}");
+        assert!(!dbg.contains("whoissecret"), "{dbg}");
+        assert!(!dbg.contains("key456"), "{dbg}");
+        assert!(dbg.contains("https://user:***@whois.example/?***"), "{dbg}");
+        let off = format!("{:?}", load(&[("HOSTLEDGER_WHOIS_URL", "")]).unwrap());
+        assert!(off.contains("whois_url: None"), "{off}");
     }
 
     #[test]
