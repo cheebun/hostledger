@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react'
 import { DiscountBadge } from '@/components/price/DiscountBadge'
 import { formatMoney, type Discount, type Term } from '@/lib/money'
 import { strings } from '@/strings'
+import { IpWhoisList } from './IpWhois'
 import { priceText } from './price'
 
 const S = strings.service
@@ -110,13 +111,7 @@ export function AttachCards({ item }: { item: { labels: { id: number; name: stri
 
       <Card title={S.ips}>
         {item.ips.length > 0 ? (
-          <ul className="flex flex-col gap-1">
-            {item.ips.map((ip) => (
-              <li key={ip} className="wrap-anywhere font-mono text-sm">
-                {ip}
-              </li>
-            ))}
-          </ul>
+          <IpWhoisList ips={item.ips} />
         ) : (
           <p className="text-muted-foreground text-sm">{S.noIps}</p>
         )}

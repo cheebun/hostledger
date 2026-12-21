@@ -460,6 +460,32 @@ export const strings = {
     loadFailed: 'Could not load the exchange rates.',
     retry: 'Retry',
   },
+  /** Each address in the detail pages' IPs card (`components/service/IpWhois`); dates are UTC `YYYY-MM-DD`. */
+  whois: {
+    notLookedUp: 'Not looked up yet',
+    notPublic: 'Private address',
+    lookedUp: (date: string) => `Looked up ${date}`,
+    /** Follows the lookup date when the result is `STALE_DAYS` old. */
+    stale: 'may be out of date',
+    failed: (date: string) => `Last lookup failed ${date}`,
+    lookUp: 'Look up',
+    refresh: 'Refresh',
+    /** The buttons' accessible names: the visible word, then the address. */
+    lookUpName: (address: string) => `Look up ${address}`,
+    refreshName: (address: string) => `Refresh ${address}`,
+    source: (host: string) => `Lookups are sent to ${host}.`,
+    disabled: 'IP lookups are switched off on this server.',
+    retryIn: (seconds?: number) =>
+      seconds === undefined ? 'Try again in a minute.' : `Try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`,
+    loadFailed: 'Could not load the lookup results.',
+    retry: 'Retry',
+    /** The core's `422` messages for a lookup, in words. */
+    errors: {
+      'not a valid IP address': 'This is not a valid IP address.',
+      'not a public address': 'Private addresses are never looked up.',
+      'not attached to any service': 'This address is no longer attached to any item. Reload the page.',
+    } as Record<string, string>,
+  },
   login: {
     title: 'Sign in',
     email: 'Email',

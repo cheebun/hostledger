@@ -31,8 +31,8 @@ type Cell<Row> = (row: Row) => ReactNode
 /** The columns both service types share, by column id; the due date's id differs per type (`dueCell`). */
 type SharedId = 'name' | 'price' | 'labels' | 'flags' | 'ips' | 'yearly' | 'discount' | 'owned_since'
 
-// One badge's look, for the list's flags and the detail heading's Inactive badge.
-const BADGE = 'rounded-sm border px-1.5 py-0.5 font-medium text-foreground text-xs'
+// One badge's look, for the list's flags, the detail heading's Inactive badge and the IPs card's IPv4 / IPv6 badge.
+export const BADGE = 'rounded-sm border px-1.5 py-0.5 font-medium text-foreground text-xs'
 
 /** The "Inactive" badge of a detail page's heading. */
 export function InactiveBadge() {
