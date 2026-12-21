@@ -82,6 +82,19 @@ const service = {
   },
 } as const
 
+/** The dense list page's words that domains and misc share (`FilteredList`, the column chooser, the resize handles). */
+const serviceList = {
+  retry: service.retry,
+  /** List status tabs, by `?status=` value; each is followed by its count. */
+  statuses: { all: 'All', active: 'Active', inactive: 'Inactive' },
+  statusTabs: 'Status',
+  /** Name of the drag handle on a list column's end edge. */
+  resizeColumn: (column: string) => `Resize ${column}`,
+  /** The column chooser's button, and its item that restores the default columns and widths. */
+  columnsMenu: 'Columns',
+  resetColumns: 'Reset columns',
+} as const
+
 /** Every user-visible string in the shell. */
 export const strings = {
   app: { name: 'hostledger' },
@@ -284,6 +297,7 @@ export const strings = {
     },
   },
   domains: {
+    ...serviceList,
     new: 'New domain',
     edit: 'Edit domain',
     sections: { domain: 'Domain', status: 'Status' },
@@ -316,6 +330,10 @@ export const strings = {
       discount: 'Discount',
       owned_since: 'Owned since',
     },
+    /** Name of the table's frame, which scrolls sideways when the columns don't fit. */
+    tableRegion: 'Domains table',
+    search: 'Search domains',
+    noMatches: 'No domains match.',
     /** The stat row above the list. */
     stats: {
       ...service.stats,
