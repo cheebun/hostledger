@@ -31,6 +31,14 @@ type Cell<Row> = (row: Row) => ReactNode
 /** The columns both service types share, by column id; the due date's id differs per type (`dueCell`). */
 type SharedId = 'name' | 'price' | 'labels' | 'flags' | 'ips' | 'yearly' | 'discount' | 'owned_since'
 
+// One badge's look, for the list's flags and the detail heading's Inactive badge.
+const BADGE = 'rounded-sm border px-1.5 py-0.5 font-medium text-foreground text-xs'
+
+/** The "Inactive" badge of a detail page's heading. */
+export function InactiveBadge() {
+  return <span className={cn('w-fit', BADGE)}>{S.inactive}</span>
+}
+
 /** Inactive and Auto-renew as badges, in that order; nothing when neither is set. `inline` keeps them to one line
  * (table cells), as the servers flags do; the cards let them wrap. */
 export function ServiceFlags({ item, inline = false }: { item: ServiceItem; inline?: boolean }) {
@@ -40,7 +48,7 @@ export function ServiceFlags({ item, inline = false }: { item: ServiceItem; inli
     // h-5.5 is one badge: text-xs line (16 px) + py-0.5 + border.
     <ul aria-label={S.flags} className={cn('flex flex-wrap gap-x-1.5', inline ? 'h-5.5 overflow-hidden' : 'gap-y-1.5')}>
       {set.map((label) => (
-        <li key={label} className={cn('rounded-sm border px-1.5 py-0.5 font-medium text-foreground text-xs', inline && 'min-w-0 truncate')}>
+        <li key={label} className={cn(BADGE, inline && 'min-w-0 truncate')}>
           {label}
         </li>
       ))}
