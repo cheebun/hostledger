@@ -188,7 +188,7 @@ name, provider, labels, IPs, the URL schema, prefs under `hostledger:misc-list`.
 keyed under the misc list key.
 
 **Acceptance criteria:**
-- [ ] vitest and `misc/api.test.ts` as Task 7 for misc, incl. a service without a provider sorting last both ways and not matching "None"
+- [x] vitest and `misc/api.test.ts` as Task 7 for misc, incl. a service without a provider sorting last both ways and not matching "None"
       unless its other fields do
 
 **Verification:** typecheck, vitest
