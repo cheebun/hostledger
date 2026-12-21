@@ -223,7 +223,9 @@ markup for list and detail); the domain and misc detail pages import it from the
 removed.
 
 **Acceptance criteria:**
-- [ ] No import of `SimpleList` left; detail-page e2e (`domains.spec.ts`, `misc.spec.ts`) and matrix pass unedited
+- [x] No import of `SimpleList` left; detail-page e2e (`domains.spec.ts`, `misc.spec.ts`) and matrix pass unedited
+      (eea803b; no string was used by `SimpleList` alone, so `strings.ts` is unchanged); slowest CI e2e step 4m28s
+      (shard 2/3, run 50720729075)
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 10
