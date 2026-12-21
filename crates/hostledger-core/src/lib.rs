@@ -16,5 +16,6 @@ pub mod db;
 pub mod domains;
 pub mod http;
 pub mod misc;
+pub mod outbound;
 pub mod pricing;
 pub mod servers;
