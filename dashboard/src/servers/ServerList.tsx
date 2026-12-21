@@ -125,7 +125,12 @@ export function ServerList({ servers, ...sortProps }: { servers: Server[] } & So
           </span>
           <span className="text-sm">
             {priceText(s.price_cents, s.currency, s.term)}
-            {s.next_due_date && ` · ${S.due(s.next_due_date)}`}
+            {s.next_due_date && (
+              <>
+                {' · '}
+                <span className="whitespace-nowrap">{S.due(s.next_due_date)}</span>
+              </>
+            )}
           </span>
           <ServerFlags server={s} />
         </>
