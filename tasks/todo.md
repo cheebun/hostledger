@@ -275,13 +275,17 @@ typecheck / vitest stay on job 1. Commit `ci(ci): …` on its own.
 ---
 
 ## Checkpoint B
-- [ ] ego-browser QA subagent at 1440 / 1024 / 768 / 390 / 320, light + dark: `/domains` and `/services` (stat row,
+- [x] ego-browser QA subagent at 1440 / 1024 / 768 / 390 / 320, light + dark: `/domains` and `/services` (stat row,
       tabs, search, sort, chooser, resize, Reset, reload, cards, every column on), plus a servers list smoke check;
-      owner looks
+      owner looks: QA on 533faad with 20 domains and 15 misc, 5 widths, light + dark, stat sums checked by hand, 0
+      blockers / 0 majors; fixed the column-fit overshoot that scrolled the frame when every column fits at 48 px
+      (322de23, also on /servers since 0.6.0) and a card due date breaking at the hyphen (cb39a3d); spec wording: the
+      card says "Due", as servers
 
 ---
 
 ## Checkpoint C
-- [ ] CI green with every e2e job within 5 min; Success Criteria 8, 9, 10 met and mapped to tests in the spec; spec
-      status → "implemented"
+- [x] CI green with every e2e job within 5 min; Success Criteria 8, 9, 10 met and mapped to tests in the spec; spec
+      status → "implemented": run 50726825968 on cb39a3d green, 4 jobs × eighths, e2e steps 123 / 227 / 155 / 134 s,
+      slowest 3m47s (shard 2/4)
 - [ ] Owner review; merge PR (rebase); release (core 0.8.0, dashboard 0.8.0 expected)

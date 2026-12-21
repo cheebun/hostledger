@@ -86,11 +86,11 @@ Criteria 8, 9 and 10 (Part 2 half).
 - [x] Task E: CI e2e 3 jobs × sixths → 4 jobs × eighths, when the slowest job passes ≈ 4.5 min (S)
 
 ### Checkpoint B
-- [ ] Browser QA pass (ego-browser subagent at 1440 / 1024 / 768 / 390 / 320, light + dark) of both lists and stat
+- [x] Browser QA pass (ego-browser subagent at 1440 / 1024 / 768 / 390 / 320, light + dark) of both lists and stat
       rows (tabs, search, sort, chooser, resize, Reset, reload, cards), plus a servers list smoke check; owner looks
 
 ### Checkpoint C
-- [ ] CI green with every e2e job within 5 min; Success Criteria 8, 9, 10 met and mapped to tests in the spec; spec
+- [x] CI green with every e2e job within 5 min; Success Criteria 8, 9, 10 met and mapped to tests in the spec; spec
       status → "implemented"
 - [ ] Owner review; merge PR (rebase); release (core 0.8.0, dashboard 0.8.0 expected)
 

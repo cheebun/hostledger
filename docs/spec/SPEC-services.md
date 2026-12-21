@@ -1,7 +1,7 @@
 # Spec: services — V1
 
 Status: approved 2026-12-18 (owner decisions + delegated lead defaults); Part 1 implemented 2026-12-19 (in 0.7.0);
-Part 2 lead defaults added 2026-12-19
+Part 2 lead defaults added 2026-12-19; Part 2 implemented 2026-12-21 (in 0.8.0)
 Module: `services` ([capability map](capability-map.md)); builds on [SPEC-servers](SPEC-servers.md),
 [SPEC-catalogs](SPEC-catalogs.md) and [SPEC-pricing](SPEC-pricing.md). Requirements 4, 5, 7, 9, 10, 13 and 14 in the
 [intent](../intent/hostledger.md).
@@ -90,13 +90,13 @@ One spec, **two PRs and two releases** (owner decision 2026-12-18, as for server
     shape, so choices already saved in a browser survive the refactor.
 20. **Cut cells as servers**: one line ending in an ellipsis, the full value on the detail page and in the cards below
     `md`; no `title` tooltip on any cell (servers has none, and adding one would change servers). The Part 1 list's
-    name `title` goes away with that list.
+    name `title` goes away with that list. Owner confirmed 2026-12-21.
 21. **The Part 1 `SimpleList` is deleted** once both pages use the dense list; its `InactiveBadge` (used by the detail
     pages) moves to the shared flags component. The dense lists load with `limit=1000` as servers does (the Part 1
     `shortcut` stays).
 22. **Phone cards match servers**: name (wraps), registrar / provider ("None" for a misc service without one), price
-    · "Expires <date>" / "Next due <date>", then the Inactive and Auto-renew badges. Columns and widths apply to the
-    table only.
+    · "Expires <date>" / "Due <date>" (the misc card says "Due", as the servers card does; corrected 2026-12-21 from
+    "Next due"), then the Inactive and Auto-renew badges. Columns and widths apply to the table only.
 23. **Stat row grid**: two per row below `lg`, four from `lg` (three at `md` would leave one alone); a failed stats
     request shows the same inline alert as servers.
 24. **e2e budget** (extends decision 15): Part 2 adds the list checks for two types. Every dashboard task records the
@@ -285,6 +285,22 @@ Part 1 criteria → passing tests (Rust in `crates/hostledger-core/tests/`, Play
    green in CI.
 10. `matrix.spec.ts` with the six new routes (seeded domain and misc service), green in CI run 50346200362 on 1791ed6;
     slowest e2e step 3m35s of the 5 min budget.
+
+Part 2 criteria → passing tests (`service-lists.spec.ts` runs each test for `/domains` and `/services`):
+
+8. `service-lists.spec.ts` "each tab shows its rows and count, the counts follow the search…", "search is
+   case-insensitive over the search fields…", "a scalar header click sorts asc then desc with aria-sort…", "tab,
+   search and sort survive a reload…", "the column chooser lists every column in the fixed order… the choice survives a
+   reload", "Reset restores the default columns and widths, and survives a reload", "a pointer drag widens a column,
+   and the width survives a reload"; `src/domains/list.test.ts` "lives under its own key, apart from the servers
+   list", `src/misc/list.test.ts` "lives under its own key, apart from the servers and domains lists"; servers list
+   unchanged: `servers-list.spec.ts` and the servers vitest files have no diff since 0.7.0 and are green in CI.
+9. `services_api.rs` `stats_of_an_empty_inventory_are_zero`, `stats_count_and_sum_active_recurring_services`,
+   `stats_is_not_an_id_and_needs_auth`; `service-lists.spec.ts` "the stat row shows Total, Active, Monthly and Yearly
+   as GET … has them", "the not-converted note sits under Monthly and Yearly only…".
+10. `matrix.spec.ts` "/domains, every column on, …" and "/services, every column on, …" (light + dark, no overflow at
+    any width, axe clean at 360 and 1440); green in CI run 50726825968 on cb39a3d, 4 jobs × eighths, slowest e2e step
+    3m47s of the 5 min budget.
 
 ## Out of Scope (Deferred)
 
