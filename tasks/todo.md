@@ -260,8 +260,12 @@ eighths (1 8 / 2 7 / 3 6 / 4 5) with `--shard=$q/8`; the merge job and the "ever
 typecheck / vitest stay on job 1. Commit `ci(ci): …` on its own.
 
 **Acceptance criteria:**
-- [ ] CI green; per-job e2e step time recorded before and after
-- [ ] Per-eighth test counts equal local `playwright test --list --shard=k/8` (no test lost or doubled)
+- [x] CI green; per-job e2e step time recorded before and after (f63a78b, triggered by 4m36s after Task 12):
+      before, 3 × sixths (run 50721660411 at ce60ab5) 189 / 276 / 191 s; after, 4 × eighths (run 50722653311 at
+      f63a78b) 110 / 228 / 208 / 126 s, slowest 3m48s (shard 2/4)
+- [x] Per-eighth test counts equal local `playwright test --list --shard=k/8` (no test lost or doubled): 75 / 75 / 75 /
+      78 / 72 / 75 / 74 / 74 for 1/8 … 8/8 in both, each with the 6 setup tests; the eighths' 550 chromium + webkit
+      tests are the full list's 550, each once
 
 **Verification:** CI run on the PR
 **Dependencies:** the trigger

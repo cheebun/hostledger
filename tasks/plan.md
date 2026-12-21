@@ -83,7 +83,7 @@ Criteria 8, 9 and 10 (Part 2 half).
 - [x] Task 12: matrix every-column pass for `/domains` and `/services`, light + dark (S)
 
 ### Conditional
-- [ ] Task E: CI e2e 3 jobs × sixths → 4 jobs × eighths, when the slowest job passes ≈ 4.5 min (S)
+- [x] Task E: CI e2e 3 jobs × sixths → 4 jobs × eighths, when the slowest job passes ≈ 4.5 min (S)
 
 ### Checkpoint B
 - [ ] Browser QA pass (ego-browser subagent at 1440 / 1024 / 768 / 390 / 320, light + dark) of both lists and stat
