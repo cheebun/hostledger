@@ -35,24 +35,26 @@ jobs:
       - run: pnpm --dir dashboard exec tsc --noEmit
 
   # Typecheck, vitest, build, then Playwright (chromium + webkit) against the debug core serving the build,
-  # split into three jobs. Playwright cuts shards along the project order (all chromium, then all webkit), so
-  # each job runs two sixths, one of each browser: 1/6 + 6/6, 2/6 + 5/6 and 3/6 + 4/6. Every sixth runs the
-  # setup project against its own core.
+  # split into four jobs. Playwright cuts shards along the project order (all chromium, then all webkit), so
+  # each job runs two eighths, one of each browser: 1/8 + 8/8, 2/8 + 7/8, 3/8 + 6/8 and 4/8 + 5/8. Every eighth
+  # runs the setup project against its own core.
   dashboard-e2e:
-    name: dashboard (shard ${{ matrix.shard }}/3)
+    name: dashboard (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
         include:
           - shard: 1
-            sixths: 1 6
+            eighths: 1 8
           - shard: 2
-            sixths: 2 5
+            eighths: 2 7
           - shard: 3
-            sixths: 3 4
+            eighths: 3 6
+          - shard: 4
+            eighths: 4 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,19 +89,19 @@ jobs:
       # The cache holds the browsers only; their system packages are installed every run.
       - if: steps.browsers.outputs.cache-hit == 'true'
         run: pnpm --dir dashboard exec playwright install-deps chromium webkit
-      # Both sixths run even if the first fails; each writes its own blob report (a run empties its blob dir),
+      # Both eighths run even if the first fails; each writes its own blob report (a run empties its blob dir),
       # then the zips go into one flat dir for merge-reports.
       - run: |
           status=0
-          for q in $SIXTHS; do
-            PLAYWRIGHT_BLOB_OUTPUT_DIR="$RUNNER_TEMP/blob/$q" pnpm --dir dashboard e2e --shard="$q/6" || status=1
+          for q in $EIGHTHS; do
+            PLAYWRIGHT_BLOB_OUTPUT_DIR="$RUNNER_TEMP/blob/$q" pnpm --dir dashboard e2e --shard="$q/8" || status=1
           done
           mkdir -p dashboard/blob-report
           mv "$RUNNER_TEMP"/blob/*/*.zip dashboard/blob-report/
           exit "$status"
         env:
           CI: true
-          SIXTHS: ${{ matrix.sixths }}
+          EIGHTHS: ${{ matrix.eighths }}
       # The blob report carries the traces; the dashboard job merges the shards' into one HTML report.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
