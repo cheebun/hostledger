@@ -124,7 +124,12 @@ export function ServiceList<Row extends ServiceItem, Id extends string, Sortable
           <span className="text-sm">{provider(r)}</span>
           <span className="text-sm">
             {priceText(r.price_cents, r.currency, r.term)}
-            {r.next_due_date && ` · ${dueOn(r.next_due_date)}`}
+            {r.next_due_date && (
+              <>
+                {' · '}
+                <span className="whitespace-nowrap">{dueOn(r.next_due_date)}</span>
+              </>
+            )}
           </span>
           <ServiceFlags item={r} />
         </>

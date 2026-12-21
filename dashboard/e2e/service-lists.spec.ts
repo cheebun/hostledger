@@ -718,6 +718,41 @@ for (const L of ENTRIES) {
       await expectNoSeriousAxeViolations(page)
     })
 
+    test('below md a card date never breaks across lines, however narrow the card', async ({ page }) => {
+      // Its own dated item: the read-only dataset has no due dates.
+      const id = Math.random().toString(36).slice(2, 10)
+      await page.setViewportSize({ width: 320, height: 800 })
+      await open(page)
+      await L.create(page, id, '2028-02-10')
+      await open(page, `?q=${id}&status=inactive`)
+      const list = main(page).locator('ul').filter({ has: page.getByRole('link', { name: new RegExp(id) }) })
+      await expect(list.getByRole('link').first()).toBeVisible()
+      await expectNoHorizontalOverflow(page)
+      // Narrowing the list in steps moves each line end across every date, so a break inside one shows at some width.
+      const { seen, broken } = await list.evaluate((ul) => {
+        const found = new Set<string>()
+        let dates = 0
+        for (let width = 400; width >= 120; width -= 2) {
+          ul.style.width = `${width}px`
+          const walker = document.createTreeWalker(ul, NodeFilter.SHOW_TEXT)
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            for (const m of (node.textContent ?? '').matchAll(/\d{4}-\d{2}-\d{2}/g)) {
+              const range = document.createRange()
+              range.setStart(node, m.index)
+              range.setEnd(node, m.index + m[0].length)
+              const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)))
+              if (lines.size > 1) found.add(`${m[0]} at ${width}px`)
+              dates++
+            }
+          }
+        }
+        ul.style.width = ''
+        return { seen: dates, broken: [...found] }
+      })
+      expect(seen, 'card dates checked').toBeGreaterThan(0)
+      expect(broken, 'dates broken across lines').toEqual([])
+    })
+
     test('a scalar header click sorts asc then desc with aria-sort; Labels, IPs and list headers are not buttons', async ({
       page,
     }) => {
