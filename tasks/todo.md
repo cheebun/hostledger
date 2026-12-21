@@ -111,7 +111,7 @@ waits 1 s and 2 s through `outbound`).
       fields.address` and no upstream request; disabled → `409` and `GET` says `enabled: false, source: null`;
       throttled → `429` with `Retry-After`; signed out `401`; Bearer allowed; cookie `POST` without CSRF `403`
 - [x] Scheduler unit test or repo test proves the prune runs with the sweep
-- [ ] curl walk-through for Checkpoint A recorded
+- [x] curl walk-through for Checkpoint A recorded
 
 **Verification:** `make test && make lint`; curl against `make run` with a local mock source
 **Dependencies:** Task 4
@@ -121,7 +121,7 @@ waits 1 s and 2 s through `outbound`).
 ---
 
 ## Checkpoint A
-- [ ] All green; curl walk-through (lookup success, failure keeping data, private, unattached, throttled, source `429`
+- [x] All green; curl walk-through (lookup success, failure keeping data, private, unattached, throttled, source `429`
       cooldown, disabled, signed out) against a mock source in the PR description
 
 ---

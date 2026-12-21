@@ -56,7 +56,7 @@ There is no Part 2: DNS records were removed by the owner (spec owner decision 1
 - [x] Task 5: `/api/whois` routes, `AppState` wiring, daily prune (M)
 
 ### Checkpoint A
-- [ ] `make test && make lint` green; curl walk-through against a mock source in the PR description
+- [x] `make test && make lint` green; curl walk-through against a mock source in the PR description
 
 ### Phase 2: Dashboard
 - [ ] Task 6: whois Zod schemas, query + mutation, line / date / IP-version formatting (S)
