@@ -92,7 +92,8 @@ Criteria 8, 9 and 10 (Part 2 half).
 ### Checkpoint C
 - [x] CI green with every e2e job within 5 min; Success Criteria 8, 9, 10 met and mapped to tests in the spec; spec
       status → "implemented"
-- [ ] Owner review; merge PR (rebase); release (core 0.8.0, dashboard 0.8.0 expected)
+- [x] Owner review; merge PR (rebase); release (core 0.8.0, dashboard 0.8.0 expected): PR #17 merged
+      2026-12-21; release PR #18 merged as cc57492; tags core-v0.8.0 and dashboard-v0.8.0 on cc57492
 
 ## Risks and Mitigations
 

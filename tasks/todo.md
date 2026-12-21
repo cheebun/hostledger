@@ -288,4 +288,5 @@ typecheck / vitest stay on job 1. Commit `ci(ci): …` on its own.
 - [x] CI green with every e2e job within 5 min; Success Criteria 8, 9, 10 met and mapped to tests in the spec; spec
       status → "implemented": run 50726825968 on cb39a3d green, 4 jobs × eighths, e2e steps 123 / 227 / 155 / 134 s,
       slowest 3m47s (shard 2/4)
-- [ ] Owner review; merge PR (rebase); release (core 0.8.0, dashboard 0.8.0 expected)
+- [x] Owner review; merge PR (rebase); release (core 0.8.0, dashboard 0.8.0 expected): PR #17 merged
+      2026-12-21; release PR #18 merged as cc57492; tags core-v0.8.0 and dashboard-v0.8.0 on cc57492
