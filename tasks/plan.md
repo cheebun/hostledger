@@ -59,7 +59,7 @@ There is no Part 2: DNS records were removed by the owner (spec owner decision 1
 - [x] `make test && make lint` green; curl walk-through against a mock source in the PR description
 
 ### Phase 2: Dashboard
-- [ ] Task 6: whois Zod schemas, query + mutation, line / date / IP-version formatting (S)
+- [x] Task 6: whois Zod schemas, query + mutation, line / date / IP-version formatting (S)
 - [ ] Task 7: IPs card rows with IPv4 / IPv6 badge, whois line and Look up / Refresh; e2e mock source;
       `whois.spec.ts` (M)
 - [ ] Task 8: seeded looked-up IPs in the e2e setup; matrix detail routes cover them (S)

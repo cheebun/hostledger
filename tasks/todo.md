@@ -136,7 +136,7 @@ looked up, 90-day staleness, failure newer than success; `ipVersion(address)` â†
 IPv6, lead default 15)).
 
 **Acceptance criteria:**
-- [ ] vitest: schema accepts the spec shapes and refuses a fractional `asn` / missing `public`; query reads
+- [x] vitest: schema accepts the spec shapes and refuses a fractional `asn` / missing `public`; query reads
       `/api/whois?addresses=` with commas and IPv6 unencoded colons as the core expects; mutation updates the cache;
       format cases (missing parts, ISP fallback, region equal to city, staleness at 89 / 90 days, failure older or newer
       than success); `ipVersion` for IPv4, IPv6 and IPv4-mapped IPv6 (`::ffff:192.0.2.1` â†’ IPv6)
