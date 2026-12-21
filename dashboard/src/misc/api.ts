@@ -2,6 +2,7 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { notFound } from '@tanstack/react-router'
 import { ApiError, apiFetch } from '@/api/client'
 import { CATALOGS_KEY } from '@/catalogs/api'
+import { ServiceStats } from '@/components/service/stats'
 import type { Term } from '@/lib/money'
 import { z } from '@/lib/zod'
 import { Misc, MiscList } from './schemas'
@@ -33,6 +34,12 @@ export type MiscRequest = {
 export const miscListQuery = queryOptions({
   queryKey: [...MISC_KEY, 'list'],
   queryFn: ({ signal }) => apiFetch('/api/misc?limit=1000', MiscList, { signal }),
+})
+
+/** Under `MISC_KEY`, so `onMiscChanged` refreshes it with the list. */
+export const miscStatsQuery = queryOptions({
+  queryKey: [...MISC_KEY, 'stats'],
+  queryFn: ({ signal }) => apiFetch('/api/misc/stats', ServiceStats, { signal }),
 })
 
 export function miscQuery(id: number) {

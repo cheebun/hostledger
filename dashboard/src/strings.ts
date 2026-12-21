@@ -370,6 +370,26 @@ export const strings = {
     deleteBody: 'Its labels, IP addresses and notes go with it. This cannot be undone.',
     deleteFailed: (reason: string) => `Could not delete the service: ${reason}.`,
     loadFailed: 'Could not load the services.',
+    /** List column headers, by column id (`misc/list.ts`). */
+    columns: {
+      name: 'Name',
+      provider: 'Provider',
+      price: 'Price',
+      next_due: 'Next due',
+      labels: 'Labels',
+      flags: 'Flags',
+      ips: 'IPs',
+      yearly: 'Yearly',
+      discount: 'Discount',
+      owned_since: 'Owned since',
+    },
+    /** The stat row above the list. */
+    stats: {
+      ...service.stats,
+      /** Name of the row's region. */
+      label: 'Service totals',
+      loadFailed: 'Could not load the service totals.',
+    },
     errors: {
       required: { name: 'Enter a name.' },
       /** The core's `422` messages for misc services, where the words differ from `service.errors.core`. */
