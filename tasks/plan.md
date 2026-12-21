@@ -80,7 +80,7 @@ Criteria 8, 9 and 10 (Part 2 half).
 - [x] Task 9: misc list config (provider null last, search fields, URL schema, prefs key) + stats query (S)
 - [x] Task 10: `/services` dense list + stat row; list e2e for misc (M)
 - [x] Task 11: `SimpleList` deleted; `InactiveBadge` moves to `ServiceList`; detail pages re-pointed (S)
-- [ ] Task 12: matrix every-column pass for `/domains` and `/services`, light + dark (S)
+- [x] Task 12: matrix every-column pass for `/domains` and `/services`, light + dark (S)
 
 ### Conditional
 - [ ] Task E: CI e2e 3 jobs × sixths → 4 jobs × eighths, when the slowest job passes ≈ 4.5 min (S)
