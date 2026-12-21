@@ -57,12 +57,12 @@ variable and never echoing the value. `Debug` redacts the password and query as 
 only `last_error*`), `prune()` (deletes rows whose address is attached nowhere; returns the count).
 
 **Acceptance criteria:**
-- [ ] Schema test: the table and columns exist on a fresh SQLite database; migrations idempotent on a second start
-- [ ] Repo tests: success then failure keeps the data and records the error; failure on a new address creates a row
+- [x] Schema test: the table and columns exist on a fresh SQLite database; migrations idempotent on a second start
+- [x] Repo tests: success then failure keeps the data and records the error; failure on a new address creates a row
       with null data; success clears the error; `load` returns only stored rows, in one query; `is_attached` true for
       an address on a server, a domain and a misc service, false otherwise; `prune` removes orphans only, incl. after a
       service edit drops an address and after a delete
-- [ ] PG paths compile
+- [x] PG paths compile
 
 **Verification:** `make test && make lint`
 **Dependencies:** Task 2
@@ -82,14 +82,14 @@ returns `Throttled(retry_after)` / `Disabled` / the stored item after a success 
 waits 1 s and 2 s through `outbound`).
 
 **Acceptance criteria:**
-- [ ] Unit tests: every range in and out at its edges; IPv6 path in the URL; parse cases (success, reserved, other
+- [x] Unit tests: every range in and out at its edges; IPv6 path in the URL; parse cases (success, reserved, other
       failure, invalid JSON, non-object, `success` missing, overlong and control-character strings, `country_code`
       checks, ASN 0 / negative / ≥ 2³² / string)
-- [ ] Mock-source tests (`tests/extras_whois.rs`, axum on an ephemeral port, request counter): success stored; 5xx
+- [x] Mock-source tests (`tests/extras_whois.rs`, axum on an ephemeral port, request counter): success stored; 5xx
       then success → 2 requests; transport error retried; 4xx, malformed and oversize not retried; failure keeps the
       old data; `429` with and without `Retry-After` starts the cooldown and the next lookup makes no request until it
       ends (clock advanced, no sleep); second lookup inside a second → throttled, no request
-- [ ] Error messages never contain the URL, the body or the address
+- [x] Error messages never contain the URL, the body or the address
 
 **Verification:** `make test && make lint`
 **Dependencies:** Task 3
