@@ -204,8 +204,10 @@ keyed under the misc list key.
 `FilteredList`, the stat row and the chooser. The misc entry joins `service-lists.spec.ts`.
 
 **Acceptance criteria:**
-- [ ] The misc entry green on both browsers (every check listed in Task 8, plus "None" in cell and card)
-- [ ] Local and slowest-CI-job e2e time recorded
+- [x] The misc entry green on both browsers (every check listed in Task 8, plus "None" in cell and card; the three
+      Part 1 list tests in `misc.spec.ts` replaced under spec decision 20, owner 2026-12-21, see d937852)
+- [x] Local and slowest-CI-job e2e time recorded: local 8.5 min (service-lists + misc + domains + servers-list +
+      matrix, `--workers=2`, chromium + webkit); slowest CI e2e step 4m00s (shard 1/3, run 50718019400 at d937852)
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 9
