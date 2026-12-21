@@ -159,13 +159,15 @@ failing address, a counter endpoint) before the core and sets `HOSTLEDGER_WHOIS_
 first.
 
 **Acceptance criteria:**
-- [ ] `whois.spec.ts` green on both browsers: on a server, a domain and a misc detail page, each address shows its "IPv4" /
+- [x] `whois.spec.ts` green on both browsers: on a server, a domain and a misc detail page, each address shows its "IPv4" /
       "IPv6" badge as text (also with whois disabled); look up → line shown and
       kept after a reload; the same address on two items shows one result; a failing address keeps its old line and
       shows the failure; a private address has no button; a fast second click shows the retry hint; the source note
       names the mock's host
-- [ ] Existing detail-page e2e (`servers.spec.ts`, `domains.spec.ts`, `misc.spec.ts`) and the matrix pass unedited
-- [ ] Local and slowest-CI-job e2e time recorded
+- [x] Existing detail-page e2e (`servers.spec.ts`, `domains.spec.ts`, `misc.spec.ts`) and the matrix pass unedited
+      (except the three IPs-card row assertions, matched by address since dcd0599, approved by the lead)
+- [x] Local and slowest-CI-job e2e time recorded: local (2 workers, chromium + webkit) whois + servers + domains +
+      misc + matrix 272 tests in 7.5 min; CI run 50751507549 slowest e2e step 2m59s (shard 3/4)
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 6
