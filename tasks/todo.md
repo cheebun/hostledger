@@ -105,12 +105,12 @@ waits 1 s and 2 s through `outbound`).
 `Config.whois_url` in `http/mod.rs`; routes merged there. `due_loop` calls `extras::repo::prune` after the sweep.
 
 **Acceptance criteria:**
-- [ ] API tests: `GET` with stored, never-looked-up and private addresses (one item each, request order, duplicates
+- [x] API tests: `GET` with stored, never-looked-up and private addresses (one item each, request order, duplicates
       once, canonical form); 0 or 257 addresses and an invalid one → `422 fields.addresses`; `GET` makes no upstream
       request; `POST` success, recorded failure (`200` with old data), invalid / private / unattached → `422
       fields.address` and no upstream request; disabled → `409` and `GET` says `enabled: false, source: null`;
       throttled → `429` with `Retry-After`; signed out `401`; Bearer allowed; cookie `POST` without CSRF `403`
-- [ ] Scheduler unit test or repo test proves the prune runs with the sweep
+- [x] Scheduler unit test or repo test proves the prune runs with the sweep
 - [ ] curl walk-through for Checkpoint A recorded
 
 **Verification:** `make test && make lint`; curl against `make run` with a local mock source

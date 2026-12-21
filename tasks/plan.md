@@ -53,7 +53,7 @@ There is no Part 2: DNS records were removed by the owner (spec owner decision 1
       (S)
 - [x] Task 3: migration `0007_ip_whois` (SQLite + PG) and `extras::repo` (M)
 - [x] Task 4: `extras::whois` lookup client: classification, URL, parsing, retries, throttle, cooldown (M)
-- [ ] Task 5: `/api/whois` routes, `AppState` wiring, daily prune (M)
+- [x] Task 5: `/api/whois` routes, `AppState` wiring, daily prune (M)
 
 ### Checkpoint A
 - [ ] `make test && make lint` green; curl walk-through against a mock source in the PR description
