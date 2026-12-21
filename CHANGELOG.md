@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/cheebun/hostledger/compare/core-v0.7.0...core-v0.8.0) (2026-12-21)
+
+
+### Features
+
+* **services:** domain and misc stats endpoints ([3831bab](https://github.com/cheebun/hostledger/commit/3831bab363300fd8260a8a77aa342a762672290d))
+
 ## [0.7.0](https://github.com/cheebun/hostledger/compare/core-v0.6.0...core-v0.7.0) (2026-12-18)
 
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.8.0](https://github.com/cheebun/hostledger/compare/dashboard-v0.7.0...dashboard-v0.8.0) (2026-12-21)
+
+
+### Features
+
+* **dashboard:** domains dense list and stat row ([37e50a2](https://github.com/cheebun/hostledger/commit/37e50a2f7b84d085b0eb4b65ba3daf02b1da0001))
+* **dashboard:** domains list config, prefs and stats query ([11761ad](https://github.com/cheebun/hostledger/commit/11761adfd42b6012c33f3da99494f470e4e98720))
+* **dashboard:** misc list config, prefs and stats query ([2141706](https://github.com/cheebun/hostledger/commit/214170610ebc351ed4339d9dc964641a4397938a))
+* **dashboard:** services dense list and stat row ([8f18338](https://github.com/cheebun/hostledger/commit/8f183388c7a02922266b176bb09a4bfdcd694875))
+
+
+### Bug Fixes
+
+* **dashboard:** fit list columns to the frame without overshooting it ([8dfd6ae](https://github.com/cheebun/hostledger/commit/8dfd6ae59e0d2218d50e7b3b73bd201a43bdbb2c))
+* **dashboard:** keep a card's due date on one line ([3478904](https://github.com/cheebun/hostledger/commit/3478904b19b3a190b746e0ca64f95bb8991a95a2))
+
 ## [0.7.0](https://github.com/cheebun/hostledger/compare/dashboard-v0.6.0...dashboard-v0.7.0) (2026-12-18)
 
 
