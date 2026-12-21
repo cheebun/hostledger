@@ -48,8 +48,8 @@ There is no Part 2: DNS records were removed by the owner (spec owner decision 1
 ## Task List
 
 ### Phase 1: Core
-- [ ] Task 1: shared outbound client in `src/outbound.rs`; rates uses it; rates tests unedited (S)
-- [ ] Task 2: `HOSTLEDGER_WHOIS_URL` config (on by default, owner decision 2), validator shared with the rates URL
+- [x] Task 1: shared outbound client in `src/outbound.rs`; rates uses it; rates tests unedited (S)
+- [x] Task 2: `HOSTLEDGER_WHOIS_URL` config (on by default, owner decision 2), validator shared with the rates URL
       (S)
 - [ ] Task 3: migration `0007_ip_whois` (SQLite + PG) and `extras::repo` (M)
 - [ ] Task 4: `extras::whois` lookup client: classification, URL, parsing, retries, throttle, cooldown (M)

@@ -20,8 +20,8 @@ backoff waits (retry only when the attempt says so), the transport-error message
 storing and `Timing` and calls the shared code. No behaviour change.
 
 **Acceptance criteria:**
-- [ ] `tests/rates.rs` and the rates unit tests pass unedited
-- [ ] Unit tests next to the moved code: the loop stops on success, retries only retryable failures, gives up after the
+- [x] `tests/rates.rs` and the rates unit tests pass unedited
+- [x] Unit tests next to the moved code: the loop stops on success, retries only retryable failures, gives up after the
       last wait; the body cap refuses by `content-length` and by streamed size
 
 **Verification:** `make test && make lint`
@@ -38,9 +38,9 @@ storing and `Timing` and calls the shared code. No behaviour change.
 variable and never echoing the value. `Debug` redacts the password and query as for the rates URL.
 
 **Acceptance criteria:**
-- [ ] Unit tests: default, empty disables, https and loopback http accepted, plain http / other schemes / garbage
+- [x] Unit tests: default, empty disables, https and loopback http accepted, plain http / other schemes / garbage
       refused with the variable named, a password in the URL never in the error or `Debug`
-- [ ] Existing rates URL tests pass unedited
+- [x] Existing rates URL tests pass unedited
 
 **Verification:** `make test && make lint`
 **Dependencies:** Task 1
