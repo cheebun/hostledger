@@ -168,9 +168,11 @@ parameters, chooser order / show / hide / reload, drag and keyboard resize + 48 
 below `md` with 44 px targets, stat-row values (poll pattern), note, layout and failed-stats alert.
 
 **Acceptance criteria:**
-- [ ] The domains entry of `service-lists.spec.ts` green on both browsers; servers e2e unchanged
-- [ ] Long names and labels end in an ellipsis in cells and wrap in cards; no `title` on cells (spec decision 20)
-- [ ] Local and slowest-CI-job e2e time recorded
+- [x] The domains entry of `service-lists.spec.ts` green on both browsers; servers e2e unchanged
+- [x] Long names and labels end in an ellipsis in cells and wrap in cards; no `title` on cells (spec decision 20,
+      confirmed by the owner 2026-12-21; the three Part 1 list tests in `domains.spec.ts` replaced, see d4a0d57)
+- [x] Local and slowest-CI-job e2e time recorded: local 5.8 min (service-lists + domains + servers-list + matrix,
+      `--workers=2`, chromium + webkit); slowest CI e2e step 3m29s (shard 2/3, run 50713494490 at d4a0d57)
 
 **Verification:** typecheck, vitest, build, e2e
 **Dependencies:** Task 7
