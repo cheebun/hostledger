@@ -74,7 +74,7 @@ Criteria 8, 9 and 10 (Part 2 half).
 
 ### Phase 3: Domains
 - [x] Task 7: domains list config (columns, sort keys incl. suffix, search fields, URL schema, prefs key) + stats query (S)
-- [ ] Task 8: `/domains` dense list + stat row via shared `ServiceList`; list e2e for domains (M)
+- [x] Task 8: `/domains` dense list + stat row via shared `ServiceList`; list e2e for domains (M)
 
 ### Phase 4: Misc
 - [ ] Task 9: misc list config (provider null last, search fields, URL schema, prefs key) + stats query (S)
